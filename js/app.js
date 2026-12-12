@@ -5,46 +5,60 @@ import {
   renderLibrary, handleLibraryAction, handleLibrarySubmit,
   handleLibraryInput, handleLibraryChange,
 } from './library.js';
+import {
+  renderPractice, teardownPractice, loadPracticeSong,
+  handlePracticeAction, handlePracticeSubmit,
+  handlePracticeInput, handlePracticeChange,
+} from './practice.js';
 
 const view = document.getElementById('view');
 const tabs = document.querySelectorAll('.tab');
 let current = 'today';
-
-const PLACEHOLDERS = {
-  practice: ['Practice', 'The player lives here — coming soon.'],
-  notes: ['Notes', 'Weeks, months, and song notes — coming soon.'],
-};
 
 function render() {
   if (current === 'today') {
     renderToday(view);
   } else if (current === 'library') {
     renderLibrary(view);
+  } else if (current === 'practice') {
+    renderPractice(view);
   } else {
-    const [title, line] = PLACEHOLDERS[current];
-    view.innerHTML = `<div class="placeholder"><h1>${title}</h1><p>${line}</p></div>`;
+    view.innerHTML = '<div class="placeholder"><h1>Notes</h1>'
+      + '<p>Weeks, months, and song notes — coming soon.</p></div>';
   }
 }
 
+function switchTab(name) {
+  if (current === 'practice' && name !== 'practice') teardownPractice();
+  current = name;
+  tabs.forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  render();
+}
+
 tabs.forEach((tab) => {
-  tab.addEventListener('click', () => {
-    current = tab.dataset.tab;
-    tabs.forEach((t) => t.classList.toggle('active', t === tab));
-    render();
-  });
+  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
 });
 
 view.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
   if (!el) return;
+  // Cross-module hook: Library song card -> Practice tab with song loaded.
+  if (el.dataset.action === 'practice-song') {
+    loadPracticeSong(el.dataset.id);
+    switchTab('practice');
+    return;
+  }
   if (current === 'today') handleTodayAction(el.dataset.action, el, render);
   else if (current === 'library') handleLibraryAction(el.dataset.action, el, render);
+  else if (current === 'practice') handlePracticeAction(el.dataset.action, el);
 });
 
 view.addEventListener('submit', (e) => {
   e.preventDefault();
   if (current === 'library') {
     handleLibrarySubmit(e.target, render);
+  } else if (current === 'practice') {
+    handlePracticeSubmit(e.target);
   } else if (e.target.classList.contains('day-note-form')) {
     handleDayNoteSubmit(e.target, render);
   } else if (e.target.classList.contains('note-form')) {
@@ -54,10 +68,12 @@ view.addEventListener('submit', (e) => {
 
 view.addEventListener('input', (e) => {
   if (current === 'library') handleLibraryInput(e.target, render);
+  else if (current === 'practice') handlePracticeInput(e.target);
 });
 
 view.addEventListener('change', (e) => {
   if (current === 'library') handleLibraryChange(e.target);
+  else if (current === 'practice') handlePracticeChange(e.target);
 });
 
 render();

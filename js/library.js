@@ -7,6 +7,7 @@ import {
   songById, addCollection, addSong, updateSong, deleteSong,
   toggleSongCollection,
 } from './store.js';
+import { deleteAudio } from './audio-store.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -216,6 +217,7 @@ function songView(songId, from) {
       autocomplete="off" aria-label="Song title">
     <input class="song-artist-input" type="text" data-field="artist" value="${esc(song.artist)}"
       placeholder="Artist" autocomplete="off" aria-label="Artist">
+    <button class="accent-btn practice-song-btn" data-action="practice-song" data-id="${song.id}">▶ Practice</button>
     ${chipRow('Status', 'set-status', STATUS, song.status)}
     ${chipRow('耳コピー', 'set-earcopy', EAR_COPY, song.earCopy)}
     ${fieldRow('Tuning', 'tuning', song.tuning, 'placeholder="EADGBE, Drop D…"')}
@@ -317,6 +319,7 @@ export function handleLibraryAction(action, el, rerender) {
       ui.deleteConfirm = false;
       rerender();
     } else if (action === 'delete-song-confirm') {
+      deleteAudio(song.id).catch(() => {});
       deleteSong(song.id);
       ui.deleteConfirm = false;
       ui.view = { type: 'list', collectionId: v.from || 'all' };

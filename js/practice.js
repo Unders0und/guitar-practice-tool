@@ -1,0 +1,926 @@
+// Practice tab (goal 3: make it easy to practice).
+// The player: waveform, Set A / Set B loop, speed control, sections
+// as named loop regions. Audio per song: local file (IndexedDB),
+// direct URL stream, or YouTube embed fallback.
+
+import { state, save, uid, songById, updateSong } from './store.js';
+import { putAudio, getAudio, deleteAudio } from './audio-store.js';
+
+const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+));
+
+// --- Pure helpers (unit-tested in Node) ---
+
+// "1:23" -> 83, "01:02:03" -> 3723, "83" -> 83, "1:23.5" -> 83.5, junk -> null
+export function parseTime(str) {
+  if (typeof str === 'number') return Number.isFinite(str) && str >= 0 ? str : null;
+  const s = String(str ?? '').trim();
+  if (!s) return null;
+  if (/^\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+  const parts = s.split(':');
+  if (parts.length < 2 || parts.length > 3) return null;
+  if (!parts.every((p) => /^\d+(\.\d+)?$/.test(p.trim()))) return null;
+  const nums = parts.map((p) => parseFloat(p));
+  if (nums.slice(1).some((n) => n >= 60)) return null;
+  return nums.reduce((acc, n) => acc * 60 + n, 0);
+}
+
+export function formatTime(sec) {
+  if (!Number.isFinite(sec) || sec == null || sec < 0) return '--:--';
+  const total = Math.floor(sec);
+  const s = total % 60;
+  const m = Math.floor(total / 60) % 60;
+  const h = Math.floor(total / 3600);
+  const p = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
+}
+
+export function youtubeIdFromUrl(url) {
+  const s = String(url ?? '').trim();
+  if (!s) return null;
+  const m = s.match(
+    /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/,
+  );
+  return m ? m[1] : null;
+}
+
+// Setting A at/after B (or B at/before A) swaps, preserving the region.
+export function applySetA(practice, t) {
+  const p = { ...practice };
+  if (p.b != null && t >= p.b) { p.a = p.b; p.b = t; } else { p.a = t; }
+  return p;
+}
+
+export function applySetB(practice, t) {
+  const p = { ...practice };
+  if (p.a != null && t <= p.a) { p.b = p.a; p.a = t; } else { p.b = t; }
+  return p;
+}
+
+// Returns the time to loop back to, or null. Only A set: loop at track end.
+export function loopBackTarget(t, practice, duration) {
+  if (!practice.loop || practice.a == null) return null;
+  const end = practice.b != null ? practice.b : duration;
+  if (!end || !Number.isFinite(end)) return null;
+  return t >= end - 0.03 ? practice.a : null;
+}
+
+const YT_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
+export function snapRate(rate, allowed = YT_RATES) {
+  return allowed.reduce((best, r) => (
+    Math.abs(r - rate) < Math.abs(best - rate) ? r : best
+  ), allowed[0]);
+}
+
+export function defaultPractice() {
+  return { a: null, b: null, speed: 1, loop: false };
+}
+
+export function defaultAudio() {
+  return { kind: null, url: null, youtubeId: null, fileName: null };
+}
+
+// --- Player state (module-level; survives re-renders, not tab switches) ---
+
+const ui = {
+  search: '',
+  pickerOpen: false,
+  attachOpen: false,
+  addSectionOpen: false,
+  error: '',
+};
+
+const player = {
+  root: null,
+  songId: null,
+  kind: null, // 'file' | 'url' | 'youtube' | null
+  audio: null, // HTMLAudioElement for file/url
+  objectUrl: null,
+  peaks: null,
+  duration: 0,
+  playing: false,
+  scrubbing: false,
+  scrubTime: null,
+  rafId: null,
+  yt: null,
+  ytReady: false,
+  missingFile: false,
+};
+
+function currentSong() {
+  return player.songId ? songById(player.songId) : null;
+}
+
+function practiceOf(song) {
+  return { ...defaultPractice(), ...(song.practice || {}) };
+}
+
+function persistPractice(song, practice) {
+  updateSong(song.id, { practice });
+}
+
+function getTime() {
+  if (player.scrubbing && player.scrubTime != null) return player.scrubTime;
+  if (player.kind === 'youtube') {
+    return player.ytReady && player.yt.getCurrentTime ? player.yt.getCurrentTime() || 0 : 0;
+  }
+  return player.audio ? player.audio.currentTime || 0 : 0;
+}
+
+function getDuration() {
+  if (player.kind === 'youtube') {
+    return player.ytReady && player.yt.getDuration ? player.yt.getDuration() || 0 : player.duration;
+  }
+  if (player.audio && Number.isFinite(player.audio.duration)) return player.audio.duration;
+  return player.duration || 0;
+}
+
+function seek(t) {
+  const dur = getDuration();
+  const target = Math.max(0, dur ? Math.min(t, dur) : t);
+  if (player.kind === 'youtube') {
+    if (player.ytReady && player.yt.seekTo) player.yt.seekTo(target, true);
+  } else if (player.audio) {
+    player.audio.currentTime = target;
+  }
+  syncUI();
+}
+
+function play() {
+  if (player.kind === 'youtube') {
+    if (player.ytReady && player.yt.playVideo) player.yt.playVideo();
+  } else if (player.audio) {
+    player.audio.play().catch(() => { /* autoplay policy; user can tap again */ });
+  }
+}
+
+function pause() {
+  if (player.kind === 'youtube') {
+    if (player.ytReady && player.yt.pauseVideo) player.yt.pauseVideo();
+  } else if (player.audio) {
+    player.audio.pause();
+  }
+}
+
+function applySpeed(song) {
+  const { speed } = practiceOf(song);
+  if (player.kind === 'youtube') {
+    if (player.ytReady && player.yt.setPlaybackRate) {
+      const allowed = player.yt.getAvailablePlaybackRates
+        ? player.yt.getAvailablePlaybackRates() : YT_RATES;
+      player.yt.setPlaybackRate(snapRate(speed, allowed.length ? allowed : YT_RATES));
+    }
+  } else if (player.audio) {
+    player.audio.playbackRate = speed;
+    player.audio.preservesPitch = true;
+    player.audio.webkitPreservesPitch = true;
+  }
+}
+
+function effectiveSpeed(song) {
+  const { speed } = practiceOf(song);
+  return player.kind === 'youtube' ? snapRate(speed) : speed;
+}
+
+// --- Loading / teardown ---
+
+export function teardownPractice() {
+  pause();
+  player.playing = false;
+  if (player.rafId) cancelAnimationFrame(player.rafId);
+  player.rafId = null;
+  if (player.yt && player.yt.destroy) { try { player.yt.destroy(); } catch { /* already gone */ } }
+  player.yt = null;
+  player.ytReady = false;
+  if (player.objectUrl) URL.revokeObjectURL(player.objectUrl);
+  player.objectUrl = null;
+  if (player.audio) { player.audio.removeAttribute('src'); player.audio.load(); }
+  player.peaks = null;
+  player.duration = 0;
+  player.missingFile = false;
+  player.root = null;
+}
+
+export function loadPracticeSong(songId) {
+  state.lastPracticeSongId = songId;
+  save();
+  ui.pickerOpen = false;
+  ui.attachOpen = false;
+  ui.addSectionOpen = false;
+  ui.error = '';
+  // Full setup happens in renderPractice -> setupPlayer.
+  player.songId = songId;
+  player.needsSetup = true;
+}
+
+async function decodePeaks(arrayBuffer) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  const ctx = new Ctx();
+  try {
+    const buffer = await ctx.decodeAudioData(arrayBuffer);
+    const data = buffer.getChannelData(0);
+    const buckets = 240;
+    const per = Math.max(1, Math.floor(data.length / buckets));
+    const peaks = [];
+    for (let i = 0; i < buckets; i++) {
+      let max = 0;
+      const start = i * per;
+      for (let j = start; j < Math.min(start + per, data.length); j += 16) {
+        const v = Math.abs(data[j]);
+        if (v > max) max = v;
+      }
+      peaks.push(max);
+    }
+    const top = Math.max(...peaks, 0.01);
+    return { peaks: peaks.map((p) => p / top), duration: buffer.duration };
+  } catch {
+    return null;
+  } finally {
+    ctx.close().catch(() => {});
+  }
+}
+
+let ytApiPromise = null;
+function loadYouTubeApi() {
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  if (!ytApiPromise) {
+    ytApiPromise = new Promise((resolve) => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { if (prev) prev(); resolve(); };
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(tag);
+    });
+  }
+  return ytApiPromise;
+}
+
+async function setupPlayer(song) {
+  // Clean previous source but keep root/song.
+  const root = player.root;
+  teardownPractice();
+  player.root = root;
+  player.songId = song.id;
+  player.needsSetup = false;
+  const audio = { ...defaultAudio(), ...(song.audio || {}) };
+  player.kind = audio.kind;
+  if (!audio.kind) { startLoop(); syncUI(); return; }
+
+  if (audio.kind === 'youtube') {
+    await loadYouTubeApi();
+    if (player.songId !== song.id || !player.root) return; // navigated away
+    const mount = player.root.querySelector('#yt-mount');
+    if (!mount) return;
+    player.yt = new window.YT.Player(mount, {
+      videoId: audio.youtubeId,
+      playerVars: { rel: 0, playsinline: 1 },
+      events: {
+        onReady: () => {
+          player.ytReady = true;
+          player.duration = player.yt.getDuration() || 0;
+          applySpeed(song);
+          syncUI();
+        },
+        onStateChange: (e) => {
+          const S = window.YT.PlayerState;
+          player.playing = e.data === S.PLAYING;
+          if (e.data === S.ENDED) {
+            const p = practiceOf(song);
+            if (p.loop && p.a != null) { seek(p.a); play(); }
+          }
+          syncUI();
+        },
+      },
+    });
+    startLoop();
+    return;
+  }
+
+  // file / url via <audio>
+  if (!player.audio) {
+    player.audio = new Audio();
+    player.audio.preload = 'metadata';
+    player.audio.addEventListener('loadedmetadata', () => {
+      player.duration = player.audio.duration || player.duration;
+      syncUI();
+    });
+    player.audio.addEventListener('play', () => { player.playing = true; syncUI(); });
+    player.audio.addEventListener('pause', () => { player.playing = false; syncUI(); });
+    player.audio.addEventListener('ended', () => {
+      const s = currentSong();
+      if (!s) return;
+      const p = practiceOf(s);
+      if (p.loop && p.a != null) { seek(p.a); play(); }
+      else { player.playing = false; syncUI(); }
+    });
+  }
+
+  if (audio.kind === 'file') {
+    let blob = null;
+    try { blob = await getAudio(song.id); } catch { blob = null; }
+    if (player.songId !== song.id) return;
+    if (!blob) {
+      player.missingFile = true;
+      ui.attachOpen = true;
+      if (player.root) renderPractice(player.root);
+      return;
+    }
+    player.objectUrl = URL.createObjectURL(blob);
+    player.audio.src = player.objectUrl;
+    blob.arrayBuffer().then(decodePeaks).then((res) => {
+      if (res && player.songId === song.id) {
+        player.peaks = res.peaks;
+        player.duration = res.duration || player.duration;
+        drawWave();
+        syncUI();
+      }
+    });
+  } else if (audio.kind === 'url') {
+    player.audio.src = audio.url;
+    // Waveform if the host allows CORS; silently absent otherwise.
+    fetch(audio.url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('fetch failed'))))
+      .then(decodePeaks)
+      .then((res) => {
+        if (res && player.songId === song.id) {
+          player.peaks = res.peaks;
+          player.duration = res.duration || player.duration;
+          drawWave();
+          syncUI();
+        }
+      })
+      .catch(() => { /* progress bar fallback */ });
+  }
+  applySpeed(song);
+  startLoop();
+  syncUI();
+}
+
+// rAF engine: smooth playhead + A/B loop enforcement (audio + YouTube).
+function startLoop() {
+  if (typeof requestAnimationFrame === 'undefined') return;
+  if (player.rafId) cancelAnimationFrame(player.rafId);
+  const tick = () => {
+    player.rafId = requestAnimationFrame(tick);
+    const song = currentSong();
+    if (!song || !player.root) return;
+    if (player.playing && !player.scrubbing) {
+      const target = loopBackTarget(getTime(), practiceOf(song), getDuration());
+      if (target != null) seek(target);
+    }
+    if (player.playing || player.scrubbing) syncTimeUI();
+  };
+  player.rafId = requestAnimationFrame(tick);
+}
+
+// --- Rendering ---
+
+const STATUS_LABEL = { want: 'Want', learning: 'Learning', learned: 'Learned' };
+
+function pickerListHtml() {
+  const q = ui.search.trim().toLowerCase();
+  let songs = [...state.songs].sort((a, b) => a.title.localeCompare(b.title));
+  if (q) {
+    songs = songs.filter((s) => [s.title, s.artist]
+      .some((f) => (f || '').toLowerCase().includes(q)));
+  }
+  if (!songs.length) {
+    return `<p class="empty-line">${q ? 'No songs match that search.' : 'No songs yet.'}</p>`;
+  }
+  return `<div class="song-list">${songs.map((s) => `
+    <button class="song-row${s.id === player.songId ? ' current-song' : ''}"
+        data-action="practice-pick" data-id="${s.id}">
+      <span class="song-row-main">
+        <span class="song-row-title">${esc(s.title)}</span>
+        ${s.artist ? `<span class="song-row-artist">${esc(s.artist)}</span>` : ''}
+        ${s.audio && s.audio.kind ? '<span class="song-row-chips"><span class="mini-chip key-chip">▶ audio</span></span>' : ''}
+      </span>
+      <span class="status-pill status-${s.status}">${STATUS_LABEL[s.status] || 'Want'}</span>
+    </button>`).join('')}</div>`;
+}
+
+function pickerHtml() {
+  return `<div class="picker-panel">
+    <input class="text-input search-input practice-search" type="search"
+      placeholder="Search songs…" value="${esc(ui.search)}" autocomplete="off">
+    <div class="practice-picker-list">${pickerListHtml()}</div>
+  </div>`;
+}
+
+function attachHtml(song) {
+  const audio = { ...defaultAudio(), ...(song.audio || {}) };
+  const sourceYt = !audio.kind ? youtubeIdFromUrl(song.sourceUrl) : null;
+  const current = audio.kind
+    ? `<p class="attach-current">${audio.kind === 'file'
+      ? `♪ ${esc(audio.fileName || 'Audio file')}`
+      : audio.kind === 'youtube' ? '▶ YouTube video' : `♪ ${esc(audio.url || '')}`}
+      <button class="attach-remove" data-action="practice-remove-audio">Remove</button></p>`
+    : '';
+  if (audio.kind && !ui.attachOpen) {
+    return `<div class="attach-block">${current}
+      <button class="note-pill-btn" data-action="practice-attach-toggle">Change audio</button>
+    </div>`;
+  }
+  return `<div class="attach-block">
+    ${player.missingFile ? '<p class="attach-error">That audio file is missing on this device — attach it again.</p>' : ''}
+    ${current}
+    <h2 class="block-heading">${audio.kind ? 'Change audio' : 'Add audio'}</h2>
+    ${sourceYt ? '<button class="accent-btn attach-wide" data-action="practice-use-source">Use source link (YouTube)</button>' : ''}
+    <label class="accent-btn attach-wide file-btn">Pick audio file
+      <input type="file" accept="audio/*" class="practice-file" hidden>
+    </label>
+    <form class="attach-form practice-url-form">
+      <input class="text-input" type="url" name="url" placeholder="Paste audio URL (mp3…)"
+        autocomplete="off" inputmode="url">
+      <button class="cancel-btn" type="submit">Attach</button>
+    </form>
+    <form class="attach-form practice-yt-form">
+      <input class="text-input" type="url" name="url" placeholder="Paste YouTube link"
+        autocomplete="off" inputmode="url">
+      <button class="cancel-btn" type="submit">Attach</button>
+    </form>
+    ${ui.error ? `<p class="attach-error">${esc(ui.error)}</p>` : ''}
+    ${audio.kind ? '<button class="cancel-btn" data-action="practice-attach-toggle">Cancel</button>' : ''}
+  </div>`;
+}
+
+function sectionsHtml(song) {
+  const p = practiceOf(song);
+  const rows = song.sections.map((sec) => {
+    const start = parseTime(sec.start);
+    const end = parseTime(sec.end);
+    const active = start != null && p.a != null && Math.abs(p.a - start) < 0.5
+      && ((end == null && p.b == null) || (end != null && p.b != null && Math.abs(p.b - end) < 0.5));
+    return `<button class="section-play${active ? ' active' : ''}"
+        data-action="practice-section" data-id="${sec.id}" ${start == null ? 'disabled' : ''}>
+      <span class="section-play-name">${esc(sec.name || 'Section')}</span>
+      <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
+      <span class="section-play-icon">↻</span>
+    </button>`;
+  }).join('');
+  const addForm = ui.addSectionOpen
+    ? `<form class="attach-form practice-add-section-form">
+        <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
+          autocomplete="off" autofocus>
+        <button class="accent-btn" type="submit">Save</button>
+        <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
+      </form>`
+    : (p.a != null && p.b != null
+      ? `<button class="note-pill-btn" data-action="practice-add-section-open">+ Add section from A/B (${formatTime(p.a)} – ${formatTime(p.b)})</button>`
+      : '');
+  return `<div class="song-block practice-sections">
+    <h2 class="block-heading">Sections</h2>
+    ${rows || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
+    ${addForm}
+  </div>`;
+}
+
+function playerHtml(song) {
+  const p = practiceOf(song);
+  const audio = { ...defaultAudio(), ...(song.audio || {}) };
+  const chips = [
+    `<span class="status-pill status-${song.status}">${STATUS_LABEL[song.status] || 'Want'}</span>`,
+    song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
+    song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
+    song.bpm ? `<span class="mini-chip">${esc(song.bpm)} BPM</span>` : '',
+  ].join('');
+  const speed = effectiveSpeed(song);
+  return `
+    <button class="change-song-btn" data-action="practice-picker-toggle">
+      ♪ ${esc(song.title)} <span class="chev small">${ui.pickerOpen ? '▴' : '▾'}</span>
+    </button>
+    ${ui.pickerOpen ? pickerHtml() : ''}
+    <h1 class="lib-title practice-title">${esc(song.title)}<span class="focus-dot">.</span></h1>
+    ${song.artist ? `<p class="practice-artist">${esc(song.artist)}</p>` : ''}
+    <div class="practice-chips">${chips}</div>
+    ${audio.kind === 'youtube' ? '<div class="yt-wrap"><div id="yt-mount"></div></div>' : ''}
+    ${audio.kind ? `
+    <div class="wave-wrap">
+      <canvas class="wave" height="96" aria-label="Seek"></canvas>
+      <div class="progress-track" hidden>
+        <div class="progress-region"></div>
+        <div class="progress-fill"></div>
+        <div class="progress-marker marker-a" hidden>A</div>
+        <div class="progress-marker marker-b" hidden>B</div>
+      </div>
+    </div>
+    <div class="time-row">
+      <span class="time-current">0:00</span>
+      <span class="time-ab">${p.a != null ? `A ${formatTime(p.a)}` : ''}${p.b != null ? ` · B ${formatTime(p.b)}` : ''}</span>
+      <span class="time-duration">--:--</span>
+    </div>
+    <div class="transport">
+      <button class="skip-btn" data-action="practice-back" aria-label="Back 5 seconds">−5s</button>
+      <button class="play-btn" data-action="practice-play" aria-label="Play or pause">▶</button>
+      <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
+    </div>
+    <div class="loop-row">
+      <button class="loop-btn${p.a != null ? ' set' : ''}" data-action="practice-set-a">Set A</button>
+      <button class="loop-btn${p.b != null ? ' set' : ''}" data-action="practice-set-b">Set B</button>
+      <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
+      <button class="loop-btn loop-toggle${p.loop ? ' on' : ''}" data-action="practice-loop"
+        aria-pressed="${p.loop}">↻ Loop</button>
+    </div>
+    <div class="speed-block">
+      <div class="speed-head">
+        <span class="field-label">Speed</span>
+        <span class="speed-value">${speed.toFixed(2)}×</span>
+      </div>
+      <input class="speed-slider" type="range" min="0.25" max="1.5" step="0.05"
+        value="${p.speed}" aria-label="Playback speed">
+      <div class="chip-wrap speed-chips">
+        ${[0.5, 0.75, 1].map((r) => `<button class="chip small${Math.abs(p.speed - r) < 0.001 ? ' on' : ''}"
+          data-action="practice-speed-chip" data-value="${r}">${r.toFixed(2)}×</button>`).join('')}
+      </div>
+      ${audio.kind === 'youtube' ? '<p class="speed-note">YouTube snaps to its own rates.</p>' : ''}
+    </div>` : ''}
+    ${attachHtml(song)}
+    ${audio.kind ? sectionsHtml(song) : ''}`;
+}
+
+export function renderPractice(root) {
+  player.root = root;
+  if (!state.songs.length) {
+    root.innerHTML = `<div class="placeholder">
+      <h1>Practice</h1>
+      <p>No songs yet — add some in the Library, then come drill them here.</p>
+    </div>`;
+    return;
+  }
+  // Restore last practiced song.
+  if (!player.songId || !songById(player.songId)) {
+    const last = state.lastPracticeSongId && songById(state.lastPracticeSongId);
+    if (last) {
+      player.songId = last.id;
+      player.needsSetup = true;
+    } else {
+      player.songId = null;
+    }
+  }
+  const song = currentSong();
+  if (!song) {
+    root.innerHTML = `<h1 class="lib-title">Practice</h1>
+      <p class="lib-sub">Pick a song to drill</p>${pickerHtml()}`;
+    return;
+  }
+  root.innerHTML = playerHtml(song);
+  bindSeekSurface(root);
+  if (player.needsSetup) {
+    setupPlayer(song);
+  } else {
+    // Re-render of the same song: YT iframe was recreated, rebuild it.
+    if (player.kind === 'youtube') { player.needsSetup = true; setupPlayer(song); }
+    else { drawWave(); syncUI(); }
+  }
+}
+
+// --- UI sync (partial updates; never full re-render while playing) ---
+
+function el(sel) {
+  return player.root ? player.root.querySelector(sel) : null;
+}
+
+function syncTimeUI() {
+  const t = getTime();
+  const dur = getDuration();
+  const cur = el('.time-current');
+  if (cur) cur.textContent = formatTime(t);
+  const durEl = el('.time-duration');
+  if (durEl) durEl.textContent = dur ? formatTime(dur) : '--:--';
+  drawWave();
+  const fill = el('.progress-fill');
+  if (fill && dur) fill.style.width = `${Math.min(100, (t / dur) * 100)}%`;
+}
+
+function syncUI() {
+  const song = currentSong();
+  if (!song || !player.root) return;
+  const p = practiceOf(song);
+  const playBtn = el('.play-btn');
+  if (playBtn) {
+    playBtn.textContent = player.playing ? '❚❚' : '▶';
+    playBtn.classList.toggle('playing', player.playing);
+  }
+  const ab = el('.time-ab');
+  if (ab) {
+    ab.textContent = `${p.a != null ? `A ${formatTime(p.a)}` : ''}${p.b != null ? ` · B ${formatTime(p.b)}` : ''}`;
+  }
+  const setA = el('[data-action="practice-set-a"]');
+  if (setA) setA.classList.toggle('set', p.a != null);
+  const setB = el('[data-action="practice-set-b"]');
+  if (setB) setB.classList.toggle('set', p.b != null);
+  const loopBtn = el('[data-action="practice-loop"]');
+  if (loopBtn) {
+    loopBtn.classList.toggle('on', p.loop);
+    loopBtn.setAttribute('aria-pressed', String(p.loop));
+  }
+  const speedVal = el('.speed-value');
+  if (speedVal) speedVal.textContent = `${effectiveSpeed(song).toFixed(2)}×`;
+  // Progress-bar fallback markers/region.
+  const dur = getDuration();
+  const region = el('.progress-region');
+  if (region && dur) {
+    if (p.a != null) {
+      const end = p.b != null ? p.b : dur;
+      region.style.left = `${(p.a / dur) * 100}%`;
+      region.style.width = `${Math.max(0, ((end - p.a) / dur) * 100)}%`;
+      region.hidden = false;
+    } else region.hidden = true;
+  }
+  const mA = el('.marker-a');
+  if (mA && dur) { mA.hidden = p.a == null; if (p.a != null) mA.style.left = `${(p.a / dur) * 100}%`; }
+  const mB = el('.marker-b');
+  if (mB && dur) { mB.hidden = p.b == null; if (p.b != null) mB.style.left = `${(p.b / dur) * 100}%`; }
+  syncTimeUI();
+}
+
+function drawWave() {
+  const canvas = el('.wave');
+  const track = el('.progress-track');
+  if (!canvas) return;
+  const song = currentSong();
+  if (!player.peaks) {
+    canvas.hidden = true;
+    if (track) track.hidden = false;
+    return;
+  }
+  canvas.hidden = false;
+  if (track) track.hidden = true;
+  const dpr = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth;
+  const height = 96;
+  if (!width) return;
+  if (canvas.width !== width * dpr) { canvas.width = width * dpr; canvas.height = height * dpr; }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const dur = getDuration() || player.duration;
+  const t = getTime();
+  const p = song ? practiceOf(song) : defaultPractice();
+  const x = (sec) => (dur ? (sec / dur) * width : 0);
+
+  if (p.a != null && dur) {
+    ctx.fillStyle = 'rgba(5, 217, 232, 0.13)';
+    const end = p.b != null ? p.b : dur;
+    ctx.fillRect(x(p.a), 0, Math.max(0, x(end) - x(p.a)), height);
+  }
+  const peaks = player.peaks;
+  const barW = width / peaks.length;
+  for (let i = 0; i < peaks.length; i++) {
+    const frac = i / peaks.length;
+    const played = dur && frac <= t / dur;
+    ctx.fillStyle = played ? '#ff2a6d' : '#3a3a6e';
+    const h = Math.max(2, peaks[i] * (height - 12));
+    ctx.fillRect(i * barW, (height - h) / 2, Math.max(1, barW - 1), h);
+  }
+  const marker = (sec, color, label) => {
+    if (sec == null || !dur) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(x(sec) - 1, 0, 2, height);
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.fillText(label, Math.min(width - 12, x(sec) + 4), 13);
+  };
+  marker(p.a, '#05d9e8', 'A');
+  marker(p.b, '#ff2a6d', 'B');
+  if (dur) {
+    ctx.fillStyle = '#f0f0ff';
+    ctx.fillRect(x(t) - 1, 0, 2, height);
+  }
+}
+
+function bindSeekSurface(root) {
+  const surface = root.querySelector('.wave-wrap');
+  if (!surface) return;
+  const ratioAt = (e) => {
+    const rect = surface.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  };
+  surface.addEventListener('pointerdown', (e) => {
+    const dur = getDuration();
+    if (!dur) return;
+    player.scrubbing = true;
+    player.scrubTime = ratioAt(e) * dur;
+    surface.setPointerCapture(e.pointerId);
+    syncTimeUI();
+  });
+  surface.addEventListener('pointermove', (e) => {
+    if (!player.scrubbing) return;
+    const dur = getDuration();
+    if (!dur) return;
+    player.scrubTime = ratioAt(e) * dur;
+    if (player.kind !== 'youtube') seek(player.scrubTime);
+    syncTimeUI();
+  });
+  const finish = (e) => {
+    if (!player.scrubbing) return;
+    const dur = getDuration();
+    if (dur) seek(ratioAt(e) * dur);
+    player.scrubbing = false;
+    player.scrubTime = null;
+    syncUI();
+  };
+  surface.addEventListener('pointerup', finish);
+  surface.addEventListener('pointercancel', finish);
+}
+
+// Spacebar toggles play on desktop (not while typing).
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || !player.root || !player.songId || !player.kind) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    e.preventDefault();
+    if (player.playing) pause(); else play();
+  });
+}
+
+// --- Handlers (delegated from app.js) ---
+
+function rerender() {
+  if (player.root) renderPractice(player.root);
+}
+
+function attachAudio(song, audio) {
+  updateSong(song.id, { audio });
+  ui.attachOpen = false;
+  ui.error = '';
+  player.missingFile = false;
+  player.needsSetup = true;
+  buzz(15);
+  rerender();
+}
+
+export function handlePracticeAction(action, elBtn) {
+  const song = currentSong();
+  if (action === 'practice-pick') {
+    loadPracticeSong(elBtn.dataset.id);
+    buzz(10);
+    rerender();
+    return;
+  }
+  if (action === 'practice-picker-toggle') {
+    ui.pickerOpen = !ui.pickerOpen;
+    rerender();
+    return;
+  }
+  if (!song) return;
+  const p = practiceOf(song);
+
+  if (action === 'practice-play') {
+    buzz(12);
+    if (player.playing) pause(); else play();
+  } else if (action === 'practice-back') {
+    seek(getTime() - 5);
+  } else if (action === 'practice-forward') {
+    seek(getTime() + 5);
+  } else if (action === 'practice-set-a') {
+    persistPractice(song, applySetA(p, getTime()));
+    buzz(12);
+    syncUI();
+    refreshSections(song);
+  } else if (action === 'practice-set-b') {
+    persistPractice(song, applySetB(p, getTime()));
+    buzz(12);
+    syncUI();
+    refreshSections(song);
+  } else if (action === 'practice-clear-ab') {
+    persistPractice(song, { ...p, a: null, b: null });
+    buzz(10);
+    syncUI();
+    refreshSections(song);
+  } else if (action === 'practice-loop') {
+    persistPractice(song, { ...p, loop: !p.loop });
+    buzz(12);
+    syncUI();
+  } else if (action === 'practice-speed-chip') {
+    const speed = parseFloat(elBtn.dataset.value);
+    persistPractice(song, { ...p, speed });
+    const slider = el('.speed-slider');
+    if (slider) slider.value = speed;
+    document.querySelectorAll('.speed-chips .chip').forEach((c) => {
+      c.classList.toggle('on', Math.abs(parseFloat(c.dataset.value) - speed) < 0.001);
+    });
+    applySpeed(song);
+    buzz(10);
+    syncUI();
+  } else if (action === 'practice-section') {
+    const sec = song.sections.find((s) => s.id === elBtn.dataset.id);
+    if (!sec) return;
+    const start = parseTime(sec.start);
+    const end = parseTime(sec.end);
+    if (start == null) return;
+    persistPractice(song, {
+      ...p, a: start, b: end != null && end > start ? end : null, loop: true,
+    });
+    buzz(15);
+    seek(start);
+    play();
+    syncUI();
+    refreshSections(song);
+  } else if (action === 'practice-add-section-open') {
+    ui.addSectionOpen = true;
+    refreshSections(song);
+    const input = el('.practice-add-section-form input');
+    if (input) input.focus();
+  } else if (action === 'practice-add-section-cancel') {
+    ui.addSectionOpen = false;
+    refreshSections(song);
+  } else if (action === 'practice-attach-toggle') {
+    ui.attachOpen = !ui.attachOpen;
+    ui.error = '';
+    rerender();
+  } else if (action === 'practice-use-source') {
+    const id = youtubeIdFromUrl(song.sourceUrl);
+    if (id) attachAudio(song, { kind: 'youtube', url: null, youtubeId: id, fileName: null });
+  } else if (action === 'practice-remove-audio') {
+    const audio = { ...defaultAudio(), ...(song.audio || {}) };
+    if (audio.kind === 'file') deleteAudio(song.id).catch(() => {});
+    attachAudio(song, defaultAudio());
+  }
+}
+
+// Sections block re-render only (keeps player/YT iframe untouched).
+function refreshSections(song) {
+  const block = el('.practice-sections');
+  if (!block) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = sectionsHtml(song);
+  block.replaceWith(tmp.firstElementChild);
+}
+
+export function handlePracticeSubmit(form) {
+  const song = currentSong();
+  if (!song) return;
+  if (form.classList.contains('practice-url-form')) {
+    const url = form.elements.url.value.trim();
+    if (!url) return;
+    const ytId = youtubeIdFromUrl(url);
+    if (ytId) {
+      attachAudio(song, { kind: 'youtube', url: null, youtubeId: ytId, fileName: null });
+    } else {
+      attachAudio(song, {
+        kind: 'url',
+        url: /^https?:\/\//i.test(url) ? url : `https://${url}`,
+        youtubeId: null,
+        fileName: null,
+      });
+    }
+  } else if (form.classList.contains('practice-yt-form')) {
+    const id = youtubeIdFromUrl(form.elements.url.value);
+    if (!id) {
+      ui.error = "That doesn't look like a YouTube link.";
+      rerender();
+      return;
+    }
+    attachAudio(song, { kind: 'youtube', url: null, youtubeId: id, fileName: null });
+  } else if (form.classList.contains('practice-add-section-form')) {
+    const p = practiceOf(song);
+    if (p.a == null || p.b == null) return;
+    const name = form.elements.name.value.trim() || 'Section';
+    song.sections.push({
+      id: uid(), name, start: formatTime(p.a), end: formatTime(p.b),
+    });
+    save();
+    ui.addSectionOpen = false;
+    buzz(15);
+    refreshSections(song);
+  }
+}
+
+export function handlePracticeInput(target) {
+  if (target.classList.contains('practice-search')) {
+    ui.search = target.value;
+    const list = el('.practice-picker-list');
+    if (list) list.innerHTML = pickerListHtml();
+  } else if (target.classList.contains('speed-slider')) {
+    const song = currentSong();
+    if (!song) return;
+    const speed = parseFloat(target.value);
+    persistPractice(song, { ...practiceOf(song), speed });
+    applySpeed(song);
+    const speedVal = el('.speed-value');
+    if (speedVal) speedVal.textContent = `${effectiveSpeed(song).toFixed(2)}×`;
+    document.querySelectorAll('.speed-chips .chip').forEach((c) => {
+      c.classList.toggle('on', Math.abs(parseFloat(c.dataset.value) - speed) < 0.001);
+    });
+  }
+}
+
+export async function handlePracticeChange(target) {
+  if (!target.classList.contains('practice-file')) return;
+  const song = currentSong();
+  const file = target.files && target.files[0];
+  if (!song || !file) return;
+  try {
+    await putAudio(song.id, file);
+    attachAudio(song, {
+      kind: 'file', url: null, youtubeId: null, fileName: file.name,
+    });
+  } catch {
+    ui.error = 'Could not store that file on this device.';
+    rerender();
+  }
+}

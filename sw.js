@@ -1,4 +1,4 @@
-const CACHE = 'gpt-v3';
+const CACHE = 'gpt-v4';
 const SHELL = [
   './',
   'index.html',
@@ -10,6 +10,8 @@ const SHELL = [
   'js/store.js',
   'js/today.js',
   'js/library.js',
+  'js/practice.js',
+  'js/audio-store.js',
 ];
 
 self.addEventListener('install', (e) => {
@@ -26,6 +28,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // Media streaming uses Range requests; Cache API can't store 206s.
+  if (e.request.headers.has('range')) return;
   e.respondWith(
     caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
       const copy = res.clone();

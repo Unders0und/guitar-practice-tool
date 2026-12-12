@@ -123,6 +123,9 @@ export function addSong({ title, artist = '', collectionId = null }) {
     sections: [],
     collectionIds: [],
     sourceUrl: '',
+    // Practice (slice 3): audio source + remembered A/B, speed, loop.
+    audio: { kind: null, url: null, youtubeId: null, fileName: null },
+    practice: { a: null, b: null, speed: 1, loop: false },
     createdAt: Date.now(),
   };
   if (collectionId === 'ear-in-progress') song.earCopy = 'in-progress';
@@ -175,7 +178,7 @@ export function workoutSong(collectionId) {
 function load() {
   const fresh = {
     focus: null, focusPickedDate: null, crossed: [], touches: {}, notes: [],
-    songs: [], collections: seedCollections(),
+    songs: [], collections: seedCollections(), lastPracticeSongId: null,
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -186,6 +189,12 @@ function load() {
       // Migrate pre-Library state: seed collections, empty songs.
       if (!Array.isArray(s.songs)) s.songs = [];
       if (!Array.isArray(s.collections) || !s.collections.length) s.collections = seedCollections();
+      // Migrate pre-Practice songs: audio source + practice settings.
+      for (const song of s.songs) {
+        if (!song.audio) song.audio = { kind: null, url: null, youtubeId: null, fileName: null };
+        if (!song.practice) song.practice = { a: null, b: null, speed: 1, loop: false };
+      }
+      if (!('lastPracticeSongId' in s)) s.lastPracticeSongId = null;
       return s;
     }
   } catch { /* corrupted state -> start clean */ }
