@@ -107,13 +107,22 @@ export function addCollection(name) {
   return collection;
 }
 
-export function addSong({ title, artist = '', collectionId = null }) {
+export function songByYoutubeId(videoId) {
+  if (!videoId) return null;
+  return state.songs.find((s) => (s.audio && s.audio.youtubeId === videoId)
+    || (s.sourceUrl || '').includes(`v=${videoId}`)) || null;
+}
+
+export function addSong({
+  title, artist = '', collectionId = null,
+  status = 'want', earCopy = 'none', audio = null, sourceUrl = '',
+}) {
   const song = {
     id: uid(),
     title,
     artist,
-    status: 'want',
-    earCopy: 'none',
+    status,
+    earCopy,
     tuning: '',
     key: '',
     bpm: '',
@@ -122,9 +131,9 @@ export function addSong({ title, artist = '', collectionId = null }) {
     tone: '',
     sections: [],
     collectionIds: [],
-    sourceUrl: '',
+    sourceUrl,
     // Practice (slice 3): audio source + remembered A/B, speed, loop.
-    audio: { kind: null, url: null, youtubeId: null, fileName: null },
+    audio: audio || { kind: null, url: null, youtubeId: null, fileName: null },
     practice: { a: null, b: null, speed: 1, loop: false },
     createdAt: Date.now(),
   };

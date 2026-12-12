@@ -707,3 +707,63 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .section-play-name { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .section-play-time { color: var(--dim); font-size: .86rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .section-play-icon { color: var(--accent-2); font-weight: 900; font-size: 1.05rem; }
+
+/* --- In-app search & add (slice 4) --- */
+.yt-search-form { display: flex; gap: 8px; }
+.yt-search-input { flex: 1; min-width: 0; }
+.yt-search-input:focus { border-color: var(--accent-2); }
+.yt-search-btn { flex-shrink: 0; }
+.add-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.yt-row {
+  display: flex; align-items: stretch; gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  animation: fold-in .25s ease;
+}
+.yt-row-main {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 12px;
+  text-align: left; transition: transform .12s ease;
+}
+.yt-row-main:active { transform: scale(.985); }
+.yt-thumb {
+  width: 96px; height: 54px; flex-shrink: 0;
+  object-fit: cover; border-radius: var(--radius);
+  background: var(--bg); border: 1px solid var(--border);
+}
+.yt-thumb-empty {
+  display: grid; place-items: center;
+  color: var(--dim); font-size: 1.3rem;
+}
+.mini-chip.official-chip {
+  color: var(--accent-2);
+  border-color: color-mix(in srgb, var(--accent-2) 45%, transparent);
+}
+.yt-add-btn {
+  flex-shrink: 0; align-self: center;
+  width: 48px; height: 48px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 1.5rem; font-weight: 800; line-height: 1;
+  display: grid; place-items: center;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: transform .12s ease;
+}
+.yt-add-btn:active { transform: scale(.9); }
+.yt-added {
+  flex-shrink: 0; align-self: center;
+  color: #6ab04c; font-weight: 800; font-size: .82rem;
+  padding: 0 6px; white-space: nowrap;
+}
+.yt-loading { animation: yt-pulse 1s ease-in-out infinite alternate; }
+@keyframes yt-pulse { from { opacity: .45; } to { opacity: 1; } }
+.yt-error {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--radius);
+  padding: 18px 16px;
+  display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
+}
+.yt-error-sub { color: var(--dim); font-size: .9rem; }
+.yt-hint { color: var(--dim); font-size: .8rem; text-align: center; }

@@ -1,4 +1,4 @@
-const CACHE = 'gpt-v5';
+const CACHE = 'gpt-v6';
 const SHELL = [
   './',
   'index.html',
@@ -10,6 +10,7 @@ const SHELL = [
   'js/store.js',
   'js/today.js',
   'js/library.js',
+  'js/search.js',
   'js/practice.js',
   'js/audio-store.js',
 ];

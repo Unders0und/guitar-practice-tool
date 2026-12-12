@@ -4,10 +4,11 @@
 
 import {
   state, save, uid, SMART_COLLECTIONS, collectionById, songsInCollection,
-  songById, addCollection, addSong, updateSong, deleteSong,
+  songById, songByYoutubeId, addCollection, addSong, updateSong, deleteSong,
   toggleSongCollection,
 } from './store.js';
 import { deleteAudio } from './audio-store.js';
+import { searchSongs, parseSongTitle, formatDuration } from './search.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -17,13 +18,15 @@ const plural = (n) => `${n} song${n === 1 ? '' : 's'}`;
 
 // Ephemeral UI state (not persisted).
 const ui = {
-  view: { type: 'collections' }, // | {type:'list', collectionId} | {type:'song', songId, from}
+  view: { type: 'collections' }, // | {type:'list', collectionId} | {type:'song', songId, from} | {type:'search', collectionId}
   search: '',
   sort: 'title',
   addSongOpen: false,
   addCollectionOpen: false,
   deleteConfirm: false,
   keepSearchFocus: false,
+  // In-app YouTube search (slice 4). collectionId null = Library top.
+  yt: { status: 'idle', query: '', results: [], collectionId: null, token: 0, added: new Set() },
 };
 
 const STATUS = [
@@ -61,6 +64,7 @@ function collectionsView() {
   return `
     <h1 class="lib-title">Library</h1>
     <p class="lib-sub">${plural(total)} in your repertoire</p>
+    ${ytSearchBar('', 'Search songs to add…')}
     <div class="collection-grid">
       ${cards}
       <button class="collection-card add-card" data-action="add-collection-open">
@@ -140,7 +144,108 @@ function listView(collectionId) {
       value="${esc(ui.search)}" autocomplete="off">
     <div class="sort-row">${sortChips}</div>
     ${body}
-    ${addForm || '<button class="note-pill-btn add-song-btn" data-action="add-song-open">+ Song</button>'}`;
+    ${addForm || `<div class="add-row">
+      <button class="note-pill-btn" data-action="search-to-add">⌕ Search to add</button>
+      <button class="note-pill-btn" data-action="add-song-open">+ Song</button>
+    </div>`}`;
+}
+
+// --- In-app search & add (slice 4) ---
+
+function ytSearchBar(value, placeholder, autofocus = false) {
+  return `<form class="yt-search-form">
+    <input class="text-input yt-search-input" type="search" name="q"
+      placeholder="${placeholder}" value="${esc(value)}"
+      autocomplete="off" enterkeyhint="search"${autofocus ? ' autofocus' : ''}>
+    <button class="accent-btn yt-search-btn" type="submit">Search</button>
+  </form>`;
+}
+
+function resultRow(r) {
+  const existing = songByYoutubeId(r.videoId);
+  const meta = [r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · ');
+  const badge = r.official ? '<span class="mini-chip official-chip">official</span>' : '';
+  const addBtn = existing
+    ? `<span class="yt-added">${ui.yt.added.has(r.videoId) ? '✓ Added' : 'In library'}</span>`
+    : `<button class="yt-add-btn" data-action="search-add" data-video-id="${r.videoId}"
+        aria-label="Add to library">+</button>`;
+  return `<div class="yt-row">
+    <button class="yt-row-main" data-action="search-open" data-video-id="${r.videoId}">
+      ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt=""
+        loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
+      <span class="song-row-main">
+        <span class="song-row-title">${esc(r.title)}</span>
+        <span class="song-row-artist">${esc(meta)}</span>
+        ${badge ? `<span class="song-row-chips">${badge}</span>` : ''}
+      </span>
+    </button>
+    ${addBtn}
+  </div>`;
+}
+
+function searchView() {
+  const { status, query, results, collectionId } = ui.yt;
+  const collection = collectionId ? collectionById(collectionId) : null;
+  const heading = collection ? `Add to ${collection.name}` : 'Add songs';
+  let body = '';
+  if (status === 'loading') {
+    body = '<p class="empty-line yt-loading">Searching…</p>';
+  } else if (status === 'error') {
+    body = `<div class="yt-error">
+      <p>Search is down right now — the public instances aren't answering.</p>
+      <p class="yt-error-sub">You can still add a song manually with + Song,
+        then paste a YouTube link on its card.</p>
+      <button class="accent-btn" data-action="search-retry">Try again</button>
+    </div>`;
+  } else if (status === 'done' && !results.length) {
+    body = `<p class="empty-line">No results for “${esc(query)}”.</p>`;
+  } else if (status === 'done') {
+    body = `<div class="song-list">${results.map(resultRow).join('')}</div>
+      <p class="yt-hint">Tap a result to add &amp; open it · + adds it in place</p>`;
+  } else {
+    body = '<p class="empty-line">Search YouTube without leaving the app.</p>';
+  }
+  return `
+    <button class="back-btn" data-action="search-back">‹ ${collection ? esc(collection.name) : 'Library'}</button>
+    <h1 class="lib-title">${esc(heading)}<span class="focus-dot">.</span></h1>
+    ${ytSearchBar(query, 'Song, artist…', status === 'idle')}
+    ${body}`;
+}
+
+async function runYtSearch(query, rerender) {
+  const token = ++ui.yt.token;
+  ui.yt.query = query;
+  ui.yt.status = 'loading';
+  ui.yt.results = [];
+  ui.yt.added = new Set();
+  rerender();
+  try {
+    const { results } = await searchSongs(query);
+    if (token !== ui.yt.token) return; // a newer search superseded this one
+    ui.yt.results = results;
+    ui.yt.status = 'done';
+  } catch {
+    if (token !== ui.yt.token) return;
+    ui.yt.status = 'error';
+  }
+  rerender();
+}
+
+// Create (or fetch) the library song for a search result.
+function songFromResult(videoId) {
+  const existing = songByYoutubeId(videoId);
+  if (existing) return existing;
+  const r = ui.yt.results.find((x) => x.videoId === videoId);
+  if (!r) return null;
+  const { title, artist } = parseSongTitle(r.title, r.channel);
+  return addSong({
+    title: title || r.title,
+    artist,
+    collectionId: ui.yt.collectionId,
+    status: 'want',
+    audio: { kind: 'youtube', url: null, youtubeId: r.videoId, fileName: null },
+    sourceUrl: `https://www.youtube.com/watch?v=${r.videoId}`,
+  });
 }
 
 // --- Song card ---
@@ -197,7 +302,8 @@ function collectionsBlock(song) {
 function songView(songId, from) {
   const song = songById(songId);
   if (!song) { ui.view = { type: 'collections' }; return collectionsView(); }
-  const fromName = from && collectionById(from) ? collectionById(from).name : 'Library';
+  const fromName = from === 'search' ? 'Search results'
+    : from && collectionById(from) ? collectionById(from).name : 'Library';
 
   const sourceLink = song.sourceUrl
     ? `<a class="source-link" href="${esc(song.sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source ↗</a>`
@@ -241,6 +347,7 @@ export function renderLibrary(root) {
   const v = ui.view;
   if (v.type === 'list') root.innerHTML = listView(v.collectionId);
   else if (v.type === 'song') root.innerHTML = songView(v.songId, v.from);
+  else if (v.type === 'search') root.innerHTML = searchView();
   else root.innerHTML = collectionsView();
 
   if (ui.keepSearchFocus) {
@@ -269,9 +376,43 @@ export function handleLibraryAction(action, el, rerender) {
     ui.deleteConfirm = false;
     rerender();
   } else if (action === 'back-list') {
-    ui.view = { type: 'list', collectionId: v.from || 'all' };
+    ui.view = v.from === 'search'
+      ? { type: 'search', collectionId: ui.yt.collectionId }
+      : { type: 'list', collectionId: v.from || 'all' };
     ui.deleteConfirm = false;
     rerender();
+  } else if (action === 'search-to-add') {
+    ui.yt.collectionId = v.collectionId || null;
+    ui.yt.status = 'idle';
+    ui.yt.query = '';
+    ui.yt.results = [];
+    ui.view = { type: 'search', collectionId: ui.yt.collectionId };
+    rerender();
+  } else if (action === 'search-back') {
+    ui.view = ui.yt.collectionId
+      ? { type: 'list', collectionId: ui.yt.collectionId }
+      : { type: 'collections' };
+    rerender();
+  } else if (action === 'search-retry') {
+    runYtSearch(ui.yt.query, rerender);
+  } else if (action === 'search-add') {
+    const song = songFromResult(el.dataset.videoId);
+    if (song) {
+      ui.yt.added.add(el.dataset.videoId);
+      buzz(15);
+      const y = window.scrollY;
+      rerender();
+      window.scrollTo(0, y);
+    }
+  } else if (action === 'search-open') {
+    const song = songFromResult(el.dataset.videoId);
+    if (song) {
+      buzz(10);
+      ui.view = { type: 'song', songId: song.id, from: 'search' };
+      ui.deleteConfirm = false;
+      rerender();
+      window.scrollTo(0, 0);
+    }
   } else if (action === 'sort') {
     ui.sort = el.dataset.sort;
     rerender();
@@ -322,14 +463,24 @@ export function handleLibraryAction(action, el, rerender) {
       deleteAudio(song.id).catch(() => {});
       deleteSong(song.id);
       ui.deleteConfirm = false;
-      ui.view = { type: 'list', collectionId: v.from || 'all' };
+      ui.view = v.from === 'search'
+        ? { type: 'search', collectionId: ui.yt.collectionId }
+        : { type: 'list', collectionId: v.from || 'all' };
       rerender();
     }
   }
 }
 
 export function handleLibrarySubmit(form, rerender) {
-  if (form.classList.contains('add-song-form')) {
+  if (form.classList.contains('yt-search-form')) {
+    const q = form.elements.q.value.trim();
+    if (!q) return;
+    // From the collections grid: no collection. From the search view:
+    // keep whichever collection we came from.
+    if (ui.view.type !== 'search') ui.yt.collectionId = null;
+    ui.view = { type: 'search', collectionId: ui.yt.collectionId };
+    runYtSearch(q, rerender);
+  } else if (form.classList.contains('add-song-form')) {
     const title = form.elements.title.value.trim();
     if (!title) return;
     const song = addSong({
