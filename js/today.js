@@ -1,10 +1,12 @@
-// Today tab: week strip, focus hero + rotation picker, daily suggestion,
-// three check-out cards. Goal 1: encourage you to play.
+// Today tab, in Guitar Space order: week range, focus header, rotation
+// picker, today heading + daily suggestion, three check-out cards,
+// week strip, day notes. Goal 1: encourage you to play.
 
 import {
   CATEGORIES, TRACK_COLORS, state, save, day, peekDay, dateKey,
-  titleCase, categoryColor, suggestedNext, pickFocus, uncross,
-  dailySuggestion, addNote, todaysNotes,
+  titleCase, categoryColor, suggestedNext, pickFocus, toggleCross,
+  untilDate, dailySuggestion, addNote, todaysNotes, allTodaysNotes,
+  deleteNote,
 } from './store.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -17,61 +19,94 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => (
 const ui = {
   weekOpen: false,
   pickerOpen: null, // null = decide from focus on first render
-  noteOpen: null,   // track key with note capture open
+  noteOpen: null,   // track key with note panel open
+  dayNoteOpen: false,
   whatOpen: new Set(), // tracks whose "What did you do?" chips are reopened
   justPicked: null,
   justChecked: null,
 };
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-function weekStrip() {
-  const now = new Date();
-  if (!ui.weekOpen) {
-    return `<button class="week-closed" data-action="week-toggle" aria-expanded="false">
-      <span>${DAY_NAMES[now.getDay()]} ${now.getDate()}</span>
-      <span class="chev">⌄</span>
-    </button>`;
-  }
-  const sunday = new Date(now);
-  sunday.setDate(now.getDate() - now.getDay());
-  const cells = DAY_LETTERS.map((letter, i) => {
-    const d = new Date(sunday);
-    d.setDate(sunday.getDate() + i);
-    const t = peekDay(dateKey(d));
-    const touched = t && (t.weekly.checked || t.jam.checked || t.freedom.checked);
-    const isToday = i === now.getDay();
-    return `<div class="week-cell${isToday ? ' today' : ''}">
-      <span class="week-letter">${letter}</span>
-      <span class="week-date">${d.getDate()}</span>
-      <span class="week-dot${touched ? ' on' : ''}"></span>
-    </div>`;
-  }).join('');
-  return `<button class="week-open" data-action="week-toggle" aria-expanded="true">${cells}</button>`;
+const fmtDay = (d) => `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+const fmtDM = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+function sundayOf(now) {
+  const s = new Date(now);
+  s.setDate(now.getDate() - now.getDay());
+  return s;
 }
 
+// 1. Week-range line.
+function weekRange() {
+  const sun = sundayOf(new Date());
+  const sat = new Date(sun);
+  sat.setDate(sun.getDate() + 6);
+  return `<p class="week-range">${fmtDay(sun)} — ${fmtDay(sat)}</p>`;
+}
+
+// 2–4. Focus header: eyebrow, h1, until pill + chevron. Whole block toggles picker.
+function focusHeader() {
+  const chev = `<span class="chev-circle"><span class="chev">⌄</span></span>`;
+  if (!state.focus) {
+    const suggested = suggestedNext() || 'SPEED';
+    const name = titleCase(suggested);
+    return `<div class="focus-header${ui.pickerOpen ? ' open' : ''}" data-action="hero"
+        role="button" aria-expanded="${ui.pickerOpen}" aria-label="Pick this week's focus">
+      <p class="eyebrow">This week's focus</p>
+      <h1>No focus picked yet</h1>
+      <p class="focus-sub">The rotation suggests ${name} next — tap to pick anything
+        from the rotation. This setup will run until ${fmtDM(untilDate())}.</p>
+      <div class="focus-row">
+        <button class="pick-pill" data-action="pick-suggested" data-name="${suggested}">Pick ${name}</button>
+        ${chev}
+      </div>
+    </div>`;
+  }
+  const color = categoryColor(state.focus);
+  return `<div class="focus-header${ui.pickerOpen ? ' open' : ''}" data-action="hero"
+      role="button" aria-expanded="${ui.pickerOpen}" aria-label="Change this week's focus"
+      style="--cat:${color}">
+    <p class="eyebrow">This week's focus</p>
+    <h1>${titleCase(state.focus)}<span class="focus-dot">.</span></h1>
+    <div class="focus-row">
+      <span class="until-pill">until ${fmtDM(untilDate())}</span>
+      ${chev}
+    </div>
+  </div>`;
+}
+
+// 5. Rotation panel.
 function rotationPicker() {
   const suggested = suggestedNext();
   const tiles = CATEGORIES.map((cat, i) => {
     const crossed = state.crossed.includes(cat.name);
     const isFocus = state.focus === cat.name;
+    let status = '';
+    if (isFocus) status = 'This week';
+    else if (cat.name === suggested && !crossed) status = 'Suggested next';
+    else if (crossed) status = 'Done this cycle';
     const classes = ['tile'];
     if (crossed) classes.push('crossed');
-    if (isFocus) classes.push('focus');
+    if (isFocus) classes.push('current');
     if (ui.justPicked === cat.name) classes.push('picked');
-    return `<button class="${classes.join(' ')}" data-action="tile" data-name="${cat.name}"
-      style="--cat:${cat.color};--i:${i}" aria-label="${titleCase(cat.name)}${crossed ? ', crossed out, tap to uncross' : ''}">
-      <span class="tile-bar"></span>
+    return `<div class="${classes.join(' ')}" data-action="tile" data-name="${cat.name}"
+      role="button" style="--cat:${cat.color};--i:${i}"
+      aria-label="${titleCase(cat.name)}${crossed ? ', done this cycle' : ''}">
       <span class="tile-name">${titleCase(cat.name)}</span>
-      ${cat.name === suggested && !crossed ? '<span class="tile-suggested">Suggested next</span>' : ''}
-      ${crossed ? '<span class="tile-x" aria-hidden="true">×</span>' : ''}
-      <span class="tile-check" aria-hidden="true">✓</span>
-    </button>`;
+      <span class="tile-status${status === 'Suggested next' ? ' suggested' : ''}">${status}</span>
+      <button class="tile-x" data-action="cross" data-name="${cat.name}"
+        aria-label="${crossed ? 'Uncross' : 'Cross out'} ${titleCase(cat.name)}">${crossed ? '+' : '×'}</button>
+      ${isFocus ? '<span class="tile-check" aria-hidden="true">✓</span>' : ''}
+    </div>`;
   }).join('');
   return `<div class="picker">
+    <p class="picker-hint">Tap a category to make it this week's focus. The × crosses it out —
+      tap again to uncross. When all eight are crossed, the cycle starts over.</p>
     <div class="tiles">${tiles}</div>
-    <p class="picker-hint">Tap a crossed category to uncross it.</p>
   </div>`;
 }
 
@@ -84,19 +119,62 @@ function statusLine(track, t) {
   return 'Checked out today';
 }
 
-function card(track) {
-  const today = day();
-  const t = today[track];
+function trackMeta(track) {
   const focusName = state.focus ? titleCase(state.focus) : null;
-  const meta = {
-    weekly: { title: 'Weekly', sub: focusName || 'Pick a focus above', color: categoryColor(state.focus) },
-    jam: { title: 'Jam', sub: 'Jam repertoire', color: TRACK_COLORS.jam },
-    freedom: { title: 'Freedom', sub: 'Whatever inspires you', color: TRACK_COLORS.freedom },
+  return {
+    weekly: {
+      label: focusName ? `Weekly · ${focusName}` : 'Weekly',
+      playlist: 'No playlist linked yet',
+      workingOn: 'Working on: No workout song yet',
+      color: categoryColor(state.focus),
+    },
+    jam: {
+      label: 'Jam',
+      playlist: 'No jam playlist linked yet',
+      workingOn: 'Working on: No workout song yet',
+      color: TRACK_COLORS.jam,
+    },
+    freedom: {
+      label: 'Freedom',
+      playlist: 'Whatever inspires you',
+      workingOn: null,
+      color: TRACK_COLORS.freedom,
+    },
   }[track];
+}
 
+function noteTag(note) {
+  if (note.track === 'weekly') {
+    return {
+      label: note.category ? `Weekly · ${titleCase(note.category)}` : 'Weekly',
+      color: categoryColor(note.category),
+    };
+  }
+  if (note.track === 'jam') return { label: 'Jam', color: TRACK_COLORS.jam };
+  if (note.track === 'freedom') return { label: 'Freedom', color: TRACK_COLORS.freedom };
+  return { label: 'Today', color: 'var(--accent)' };
+}
+
+// 7. One check-out card.
+function card(track) {
+  const t = day()[track];
+  const meta = trackMeta(track);
   const notes = todaysNotes(track);
-  const showWhat = track !== 'freedom' && t.checked &&
-    ((!t.played && !t.workedOn) || ui.whatOpen.has(track));
+  const answered = track !== 'freedom' && t.checked && (t.played || t.workedOn);
+  const showWhat = track !== 'freedom' && t.checked && (!answered || ui.whatOpen.has(track));
+
+  const notePanel = ui.noteOpen === track ? `<div class="note-area">
+      ${notes.map((n) => `<div class="note-item">
+        <span class="tag-dot"></span>
+        <span class="note-text">${esc(n.text)}</span>
+        <button class="trash-btn" data-action="delete-note" data-id="${n.id}" aria-label="Delete note">🗑</button>
+      </div>`).join('')}
+      <form class="note-form" data-track="${track}">
+        <input class="note-input" type="text" placeholder="One line about ${esc(meta.label)} today…"
+          autocomplete="off" enterkeyhint="done">
+        <button class="note-save" type="submit">Save</button>
+      </form>
+    </div>` : '';
 
   const whatChips = showWhat ? `<div class="what">
       <span class="what-label">What did you do?</span>
@@ -104,58 +182,128 @@ function card(track) {
       <button class="chip${t.workedOn ? ' on' : ''}" data-action="part" data-track="${track}" data-part="workedOn">Worked on</button>
     </div>` : '';
 
-  const noteArea = ui.noteOpen === track ? `<div class="note-area">
-      ${notes.map((n) => `<p class="note-item">${esc(n.text)}</p>`).join('')}
-      <form class="note-form" data-track="${track}">
-        <input class="note-input" type="text" placeholder="One-line note…" autocomplete="off" enterkeyhint="done">
-        <button class="note-save" type="submit">Save</button>
-      </form>
-    </div>` : '';
-
   return `<section class="card${t.checked ? ' checked' : ''}${ui.justChecked === track ? ' pop' : ''}"
       style="--card:${meta.color}">
     <div class="card-main">
+      <span class="card-dot" aria-hidden="true"></span>
       <div class="card-text">
-        <h2>${meta.title}</h2>
-        <p class="card-sub">${meta.sub}</p>
+        <h3 class="card-label">${meta.label}</h3>
+        <p class="card-line">${meta.playlist}</p>
+        ${meta.workingOn ? `<p class="card-line">${meta.workingOn}</p>` : ''}
         <button class="card-status" data-action="status" data-track="${track}"
-          ${track === 'freedom' || !t.checked ? 'disabled' : ''}>${statusLine(track, t)}${track !== 'freedom' && t.checked ? ' <span class="chev small">›</span>' : ''}</button>
+          ${answered ? '' : 'disabled'}>${statusLine(track, t)}${answered ? ' <span class="chev small">›</span>' : ''}</button>
       </div>
-      <div class="card-actions">
-        <button class="note-btn" data-action="note" data-track="${track}" aria-label="Notes for ${meta.title}">
-          ✎${notes.length ? `<span class="note-badge">${notes.length}</span>` : ''}
-        </button>
-        <button class="circle${t.checked ? ' filled' : ''}" data-action="check" data-track="${track}"
-          aria-label="${t.checked ? 'Undo check-out' : 'Check out'} ${meta.title}" aria-pressed="${t.checked}">
-          <span class="circle-check">✓</span>
-        </button>
-      </div>
+      <button class="note-btn${t.checked || notes.length ? ' tinted' : ''}" data-action="note"
+        data-track="${track}" aria-label="Notes for ${meta.label}">
+        ✎${notes.length ? `<span class="note-badge">${notes.length}</span>` : ''}
+      </button>
+      <button class="circle${t.checked ? ' filled' : ''}" data-action="check" data-track="${track}"
+        aria-label="${t.checked ? 'Undo check-out' : 'Check out'} ${meta.label}" aria-pressed="${t.checked}">
+        <span class="circle-check">✓</span>
+      </button>
     </div>
+    ${notePanel}
     ${whatChips}
-    ${noteArea}
   </section>`;
+}
+
+// 8. Week strip below the cards.
+function weekDots(d) {
+  const t = peekDay(dateKey(d));
+  const on = (track) => (t && t[track].checked ? ` on-${track}` : '');
+  return `<span class="week-dots">
+    <span class="week-dot${on('weekly')}"></span>
+    <span class="week-dot${on('jam')}"></span>
+    <span class="week-dot${on('freedom')}"></span>
+  </span>`;
+}
+
+function weekStrip() {
+  const now = new Date();
+  if (!ui.weekOpen) {
+    return `<div class="week-strip">
+      <button class="week-cell week-closed" data-action="week-toggle" aria-expanded="false">
+        <span class="week-dayname">${DAY_NAMES[now.getDay()]}</span>
+        <span class="week-date">${now.getDate()}</span>
+        ${weekDots(now)}
+      </button>
+    </div>`;
+  }
+  const sunday = sundayOf(now);
+  const cells = DAY_LETTERS.map((letter, i) => {
+    const d = new Date(sunday);
+    d.setDate(sunday.getDate() + i);
+    const isToday = i === now.getDay();
+    const future = i > now.getDay();
+    const inner = `<span class="week-letter">${letter}</span>
+      <span class="week-date">${d.getDate()}</span>
+      ${weekDots(d)}`;
+    return isToday
+      ? `<button class="week-cell today" data-action="week-toggle" aria-expanded="true">${inner}</button>`
+      : `<div class="week-cell${future ? ' future' : ''}">${inner}</div>`;
+  }).join('');
+  return `<div class="week-strip"><div class="week-open">${cells}</div></div>`;
+}
+
+// 9. Day-note block.
+function dayNotes() {
+  const notes = allTodaysNotes();
+  const cards = notes.map((n) => {
+    const tag = noteTag(n);
+    return `<div class="day-note-card" style="--card:${tag.color}">
+      <p class="day-note-text">${esc(n.text)}</p>
+      <div class="day-note-meta">
+        <span class="tag-dot"></span><span>${tag.label}</span>
+        <button class="trash-btn" data-action="delete-note" data-id="${n.id}" aria-label="Delete note">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  const editor = ui.dayNoteOpen ? `<form class="day-note-editor day-note-form">
+      <textarea class="day-note-input" placeholder="Anything worth remembering about today's practice…"></textarea>
+      <div class="editor-actions">
+        <button class="save-note-btn" type="submit">Save note</button>
+        <button class="cancel-btn" type="button" data-action="day-note-cancel">Cancel</button>
+      </div>
+    </form>` : `<button class="note-pill-btn" data-action="day-note-open">
+      ${notes.length ? 'Add another note' : 'Note for today'}</button>`;
+
+  return `<div class="day-notes">${cards}${editor}</div>`;
 }
 
 export function renderToday(root) {
   if (ui.pickerOpen === null) ui.pickerOpen = !state.focus;
   const suggestion = dailySuggestion();
   const order = [...suggestion.order, 'freedom'];
-  const heroName = state.focus ? `${titleCase(state.focus)}.` : 'Pick your focus.';
+  const suggestionHtml = suggestion.text.startsWith('Daily suggestion: ')
+    ? `<strong>Daily suggestion:</strong> ${esc(suggestion.text.slice('Daily suggestion: '.length))}`
+    : esc(suggestion.text);
 
   root.innerHTML = `
-    ${weekStrip()}
-    <button class="hero${ui.pickerOpen ? ' open' : ''}" data-action="hero"
-      style="--cat:${categoryColor(state.focus)}" aria-expanded="${ui.pickerOpen}">
-      <span class="hero-eyebrow">This week's focus</span>
-      <span class="hero-row"><span class="hero-name">${heroName}</span><span class="chev hero-chev">⌄</span></span>
-    </button>
+    ${weekRange()}
+    ${focusHeader()}
     ${ui.pickerOpen ? rotationPicker() : ''}
-    <p class="suggestion">${suggestion.text}</p>
+    <h2 class="today-heading">Today — ${fmtDay(new Date())}</h2>
+    <p class="suggestion">${suggestionHtml}</p>
     <div class="cards">${order.map(card).join('')}</div>
+    ${weekStrip()}
+    ${dayNotes()}
   `;
 
-  const input = root.querySelector('.note-input');
+  const input = root.querySelector('.note-input, .day-note-input');
   if (input) input.focus();
+}
+
+function pick(name, rerender) {
+  buzz(20);
+  pickFocus(name);
+  ui.justPicked = name;
+  rerender();
+  setTimeout(() => {
+    ui.justPicked = null;
+    ui.pickerOpen = false;
+    rerender();
+  }, reducedMotion ? 60 : 650);
 }
 
 export function handleTodayAction(action, el, rerender) {
@@ -167,22 +315,11 @@ export function handleTodayAction(action, el, rerender) {
   } else if (action === 'hero') {
     ui.pickerOpen = !ui.pickerOpen;
     rerender();
-  } else if (action === 'tile') {
-    const name = el.dataset.name;
-    if (state.crossed.includes(name) && ui.justPicked !== name) {
-      uncross(name);
-      rerender();
-      return;
-    }
-    buzz(20);
-    pickFocus(name);
-    ui.justPicked = name;
+  } else if (action === 'pick-suggested' || action === 'tile') {
+    pick(el.dataset.name, rerender);
+  } else if (action === 'cross') {
+    toggleCross(el.dataset.name);
     rerender();
-    setTimeout(() => {
-      ui.justPicked = null;
-      ui.pickerOpen = false;
-      rerender();
-    }, reducedMotion ? 60 : 650);
   } else if (action === 'check') {
     const track = el.dataset.track;
     const t = today[track];
@@ -215,6 +352,15 @@ export function handleTodayAction(action, el, rerender) {
     const track = el.dataset.track;
     ui.noteOpen = ui.noteOpen === track ? null : track;
     rerender();
+  } else if (action === 'delete-note') {
+    deleteNote(el.dataset.id);
+    rerender();
+  } else if (action === 'day-note-open') {
+    ui.dayNoteOpen = true;
+    rerender();
+  } else if (action === 'day-note-cancel') {
+    ui.dayNoteOpen = false;
+    rerender();
   }
 }
 
@@ -223,5 +369,13 @@ export function handleNoteSubmit(form, rerender) {
   const text = input.value.trim();
   if (text) addNote(form.dataset.track, text);
   ui.noteOpen = null;
+  rerender();
+}
+
+export function handleDayNoteSubmit(form, rerender) {
+  const input = form.querySelector('.day-note-input');
+  const text = input.value.trim();
+  if (text) addNote('day', text);
+  ui.dayNoteOpen = false;
   rerender();
 }

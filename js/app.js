@@ -1,6 +1,6 @@
 // App shell: tab bar, view switching, service worker.
 
-import { renderToday, handleTodayAction, handleNoteSubmit } from './today.js';
+import { renderToday, handleTodayAction, handleNoteSubmit, handleDayNoteSubmit } from './today.js';
 
 const view = document.getElementById('view');
 const tabs = document.querySelectorAll('.tab');
@@ -36,7 +36,8 @@ view.addEventListener('click', (e) => {
 
 view.addEventListener('submit', (e) => {
   e.preventDefault();
-  if (e.target.classList.contains('note-form')) handleNoteSubmit(e.target, render);
+  if (e.target.classList.contains('day-note-form')) handleDayNoteSubmit(e.target, render);
+  else if (e.target.classList.contains('note-form')) handleNoteSubmit(e.target, render);
 });
 
 render();
