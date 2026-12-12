@@ -6,7 +6,8 @@ import {
   CATEGORIES, TRACK_COLORS, state, save, day, peekDay, dateKey,
   titleCase, categoryColor, suggestedNext, pickFocus, toggleCross,
   untilDate, dailySuggestion, addNote, todaysNotes, allTodaysNotes,
-  deleteNote,
+  deleteNote, collectionById, songsInCollection, focusCollectionId,
+  workoutSong,
 } from './store.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -119,19 +120,33 @@ function statusLine(track, t) {
   return 'Checked out today';
 }
 
+function playlistLine(collectionId, fallback) {
+  if (!collectionId) return fallback;
+  const collection = collectionById(collectionId);
+  if (!collection) return fallback;
+  const n = songsInCollection(collectionId).length;
+  return `${collection.name} · ${n} song${n === 1 ? '' : 's'}`;
+}
+
+function workingOnLine(collectionId) {
+  const song = workoutSong(collectionId);
+  return song ? `Working on: ${song.title}` : 'Working on: No workout song yet';
+}
+
 function trackMeta(track) {
   const focusName = state.focus ? titleCase(state.focus) : null;
+  const focusCollection = focusCollectionId();
   return {
     weekly: {
       label: focusName ? `Weekly · ${focusName}` : 'Weekly',
-      playlist: 'No playlist linked yet',
-      workingOn: 'Working on: No workout song yet',
+      playlist: playlistLine(focusCollection, 'No playlist linked yet'),
+      workingOn: workingOnLine(focusCollection),
       color: categoryColor(state.focus),
     },
     jam: {
       label: 'Jam',
-      playlist: 'No jam playlist linked yet',
-      workingOn: 'Working on: No workout song yet',
+      playlist: playlistLine('jam', 'No jam playlist linked yet'),
+      workingOn: workingOnLine('jam'),
       color: TRACK_COLORS.jam,
     },
     freedom: {
@@ -188,8 +203,8 @@ function card(track) {
       <span class="card-dot" aria-hidden="true"></span>
       <div class="card-text">
         <h3 class="card-label">${meta.label}</h3>
-        <p class="card-line">${meta.playlist}</p>
-        ${meta.workingOn ? `<p class="card-line">${meta.workingOn}</p>` : ''}
+        <p class="card-line">${esc(meta.playlist)}</p>
+        ${meta.workingOn ? `<p class="card-line">${esc(meta.workingOn)}</p>` : ''}
         <button class="card-status" data-action="status" data-track="${track}"
           ${answered ? '' : 'disabled'}>${statusLine(track, t)}${answered ? ' <span class="chev small">›</span>' : ''}</button>
       </div>

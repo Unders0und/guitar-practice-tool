@@ -1,4 +1,4 @@
-const CACHE = 'gpt-v2';
+const CACHE = 'gpt-v3';
 const SHELL = [
   './',
   'index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   'js/app.js',
   'js/store.js',
   'js/today.js',
+  'js/library.js',
 ];
 
 self.addEventListener('install', (e) => {

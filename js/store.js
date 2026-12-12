@@ -39,14 +39,153 @@ function emptyDay() {
   };
 }
 
+// --- Library (slice 2): songs as rich objects, collections of songs. ---
+
+export function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+const STANDING = [
+  ['jw', 'JW', '#d64545'],
+  ['rei', 'REI', '#e07a5f'],
+  ['rhythm', 'RHYTHM', '#2a9d8f'],
+  ['speed', 'SPEED', '#e9c46a'],
+  ['jam', 'JAM', '#ff2a6d'],
+];
+
+function seedCollections() {
+  return [
+    ...STANDING.map(([id, name, color]) => ({ id, name, kind: 'standing', color })),
+    ...STANDING.map(([id, name, color]) => (
+      { id: `${id}-workout`, name: `${name} Workout`, kind: 'workout', color }
+    )),
+    { id: 'techniques', name: 'Techniques', kind: 'custom', color: '#8b7fd4' },
+    { id: 'solo', name: 'Solo', kind: 'custom', color: '#5b8dd9' },
+  ];
+}
+
+// Smart collections are computed from song fields, never stored.
+export const SMART_COLLECTIONS = [
+  { id: 'all', name: 'All Songs', color: '#05d9e8', test: () => true },
+  { id: 'ear-completed', name: '耳コピー完了', color: '#6ab04c', test: (s) => s.earCopy === 'completed' },
+  { id: 'ear-in-progress', name: '耳コピー中', color: '#e9c46a', test: (s) => s.earCopy === 'in-progress' },
+  { id: 'want', name: 'Want', color: '#d470a8', test: (s) => s.status === 'want' },
+];
+
+export function isSmartCollection(id) {
+  return SMART_COLLECTIONS.some((c) => c.id === id);
+}
+
+export function collectionById(id) {
+  return SMART_COLLECTIONS.find((c) => c.id === id)
+    || state.collections.find((c) => c.id === id)
+    || null;
+}
+
+export function songsInCollection(id) {
+  const smart = SMART_COLLECTIONS.find((c) => c.id === id);
+  if (smart) return state.songs.filter(smart.test);
+  return state.songs.filter((s) => s.collectionIds.includes(id));
+}
+
+export function songById(id) {
+  return state.songs.find((s) => s.id === id) || null;
+}
+
+const CUSTOM_COLORS = ['#05d9e8', '#ff2a6d', '#e9c46a', '#6ab04c', '#8b7fd4', '#d470a8', '#2a9d8f'];
+
+export function addCollection(name) {
+  const customCount = state.collections.filter((c) => c.kind === 'custom').length;
+  const collection = {
+    id: uid(),
+    name,
+    kind: 'custom',
+    color: CUSTOM_COLORS[customCount % CUSTOM_COLORS.length],
+  };
+  state.collections.push(collection);
+  save();
+  return collection;
+}
+
+export function addSong({ title, artist = '', collectionId = null }) {
+  const song = {
+    id: uid(),
+    title,
+    artist,
+    status: 'want',
+    earCopy: 'none',
+    tuning: '',
+    key: '',
+    bpm: '',
+    chords: '',
+    notes: '',
+    tone: '',
+    sections: [],
+    collectionIds: [],
+    sourceUrl: '',
+    createdAt: Date.now(),
+  };
+  if (collectionId === 'ear-in-progress') song.earCopy = 'in-progress';
+  if (collectionId === 'ear-completed') song.earCopy = 'completed';
+  if (collectionId && !isSmartCollection(collectionId)) song.collectionIds.push(collectionId);
+  state.songs.push(song);
+  save();
+  return song;
+}
+
+export function updateSong(id, patch) {
+  const song = songById(id);
+  if (!song) return null;
+  Object.assign(song, patch);
+  save();
+  return song;
+}
+
+export function deleteSong(id) {
+  state.songs = state.songs.filter((s) => s.id !== id);
+  save();
+}
+
+export function toggleSongCollection(songId, collectionId) {
+  const song = songById(songId);
+  if (!song) return;
+  if (song.collectionIds.includes(collectionId)) {
+    song.collectionIds = song.collectionIds.filter((id) => id !== collectionId);
+  } else {
+    song.collectionIds.push(collectionId);
+  }
+  save();
+}
+
+// Focus category -> standing collection id (others have no playlist yet).
+const FOCUS_COLLECTION = { SPEED: 'speed', 'JACK WHITE': 'jw', REI: 'rei', RHYTHM: 'rhythm' };
+
+export function focusCollectionId() {
+  return (state.focus && FOCUS_COLLECTION[state.focus]) || null;
+}
+
+// First 'learning' song in a workout collection = current workout song.
+export function workoutSong(collectionId) {
+  if (!collectionId) return null;
+  return songsInCollection(`${collectionId}-workout`)
+    .filter((s) => s.status === 'learning')
+    .sort((a, b) => a.createdAt - b.createdAt)[0] || null;
+}
+
 function load() {
-  const fresh = { focus: null, focusPickedDate: null, crossed: [], touches: {}, notes: [] };
+  const fresh = {
+    focus: null, focusPickedDate: null, crossed: [], touches: {}, notes: [],
+    songs: [], collections: seedCollections(),
+  };
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = { ...fresh, ...JSON.parse(raw) };
       // Migrate pre-focusPickedDate state gracefully.
       if (s.focus && !s.focusPickedDate) s.focusPickedDate = dateKey();
+      // Migrate pre-Library state: seed collections, empty songs.
+      if (!Array.isArray(s.songs)) s.songs = [];
+      if (!Array.isArray(s.collections) || !s.collections.length) s.collections = seedCollections();
       return s;
     }
   } catch { /* corrupted state -> start clean */ }
