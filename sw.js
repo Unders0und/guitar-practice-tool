@@ -1,4 +1,4 @@
-const CACHE = 'gpt-v4';
+const CACHE = 'gpt-v5';
 const SHELL = [
   './',
   'index.html',
@@ -30,11 +30,15 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   // Media streaming uses Range requests; Cache API can't store 206s.
   if (e.request.headers.has('range')) return;
+  // Network-first for the app shell so updates land immediately;
+  // cache is the offline fallback.
   e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+    fetch(e.request).then((res) => {
+      if (res.ok && new URL(e.request.url).origin === self.location.origin) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+      }
       return res;
-    }).catch(() => caches.match('index.html')))
+    }).catch(() => caches.match(e.request).then((hit) => hit || caches.match('index.html')))
   );
 });
