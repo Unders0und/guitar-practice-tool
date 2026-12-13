@@ -1196,3 +1196,5 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .attach-change { color: var(--dim); font-size: .85rem; padding: 8px 10px; cursor: pointer; }
 .card-text { width: 100%; }
 .card-link { box-sizing: border-box; align-self: stretch; }
+.view[data-tab="today"] .card { cursor: pointer; }
+.view[data-tab="today"] .card.expanded .card-link { animation: fold-in .2s ease; }

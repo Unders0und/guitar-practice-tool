@@ -25,6 +25,7 @@ const ui = {
   whatOpen: new Set(), // tracks whose "What did you do?" chips are reopened
   justPicked: null,
   justChecked: null,
+  expandedCards: new Set(),
 };
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -210,13 +211,14 @@ function card(track) {
       <button class="chip${t.workedOn ? ' on' : ''}" data-action="part" data-track="${track}" data-part="workedOn">Worked on</button>
     </div>` : '';
 
-  return `<section class="card${t.checked ? ' checked' : ''}${ui.justChecked === track ? ' pop' : ''}"
-      style="--card:${meta.color}">
+  const expanded = ui.expandedCards.has(track);
+  return `<section class="card${t.checked ? ' checked' : ''}${ui.justChecked === track ? ' pop' : ''}${expanded ? ' expanded' : ''}"
+      style="--card:${meta.color}" data-action="card-toggle" data-track="${track}">
     <div class="card-main">
       <span class="card-dot" aria-hidden="true"></span>
       <div class="card-text">
         <h3 class="card-label">${meta.label}</h3>
-        ${meta.links.map((link) => (link.action
+        ${meta.links.map((link) => (link.action && expanded
           ? `<button class="card-line card-link" data-action="${link.action}"${link.id ? ` data-id="${link.id}"` : ''}>${esc(link.label)} <span class="card-link-chev">›</span></button>`
           : `<p class="card-line">${esc(link.label)}</p>`)).join('')}
         <button class="card-status" data-action="status" data-track="${track}"
@@ -338,7 +340,12 @@ function pick(name, rerender) {
 export function handleTodayAction(action, el, rerender) {
   const today = day();
 
-  if (action === 'week-toggle') {
+  if (action === 'card-toggle') {
+    const track = el.dataset.track;
+    if (ui.expandedCards.has(track)) ui.expandedCards.delete(track);
+    else ui.expandedCards.add(track);
+    rerender();
+  } else if (action === 'week-toggle') {
     ui.weekOpen = !ui.weekOpen;
     rerender();
   } else if (action === 'hero') {
