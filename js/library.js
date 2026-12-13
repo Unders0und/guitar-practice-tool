@@ -9,6 +9,10 @@ import {
 } from './store.js';
 import { deleteAudio } from './audio-store.js';
 import { searchSongs, parseSongTitle, formatDuration } from './search.js';
+import {
+  spotifyState, isConnected, redirectUri, beginSpotifyLogin, fetchMyPlaylists,
+  syncSpotify, saveClientId, saveMapping, disconnectSpotify, suggestCollectionId,
+} from './spotify.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -27,6 +31,7 @@ const ui = {
   keepSearchFocus: false,
   // In-app YouTube search (slice 4). collectionId null = Library top.
   yt: { status: 'idle', query: '', results: [], collectionId: null, token: 0, added: new Set() },
+  spotify: { busy: '', error: '', notice: '', setupOpen: false },
 };
 
 const EAR_COPY = [
@@ -59,6 +64,75 @@ function shelfRow(c, hint = '') {
     <span class="shelf-row-count">${count || ''}</span>
     <span class="shelf-chev">›</span>
   </button>`;
+}
+
+// --- Spotify sync (PKCE) ---
+
+function spotifySection() {
+  const sp = spotifyState();
+  const u = ui.spotify;
+  const error = u.error || sp.lastError || '';
+  const head = `<section class="lib-section spotify-section">
+      <h2 class="lib-section-title">Spotify sync</h2>`;
+  const messages = `${error ? `<p class="spotify-error">${esc(error)}</p>` : ''}
+    ${u.notice ? `<p class="spotify-notice">${esc(u.notice)}</p>` : ''}`;
+  if (!sp.clientId || u.setupOpen) {
+    return `${head}
+      <p class="lib-section-sub">One-time setup: create a free app at
+        <a class="week-inline-link" href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a>,
+        add this exact Redirect URI, then paste the Client ID here.</p>
+      <p class="spotify-redirect">${esc(redirectUri())}</p>
+      <form class="inline-form spotify-client-form">
+        <input class="text-input" type="text" name="clientId" placeholder="Spotify Client ID"
+          value="${esc(sp.clientId || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="accent-btn" type="submit">Save</button>
+        ${sp.clientId ? '<button class="cancel-btn" type="button" data-action="spotify-setup-close">Cancel</button>' : ''}
+      </form>
+      ${messages}
+    </section>`;
+  }
+  if (!isConnected()) {
+    return `${head}
+      <p class="lib-section-sub">Connect Spotify, map playlists to shelves, sync. Songs keep their notes and audio.</p>
+      <div class="spotify-actions">
+        <button class="accent-btn" data-action="spotify-connect" ${u.busy ? 'disabled' : ''}>Connect Spotify</button>
+        <button class="quiet-btn" data-action="spotify-setup-open">Change Client ID</button>
+      </div>
+      ${messages}
+    </section>`;
+  }
+  const playlists = sp.playlists || [];
+  const mappings = sp.mappings || {};
+  const shelves = state.collections;
+  const rows = playlists.map((pl) => {
+    const mapped = mappings[pl.id] || '';
+    const suggested = !mapped ? suggestCollectionId(pl.name) : null;
+    const options = [`<option value="">— not synced —</option>`]
+      .concat(shelves.map((c) => `<option value="${c.id}"${mapped === c.id ? ' selected' : ''}>${esc(c.name)}</option>`))
+      .join('');
+    return `<div class="spotify-playlist-row">
+      <span class="spotify-playlist-main">
+        <span class="spotify-playlist-name">${esc(pl.name)}</span>
+        <span class="spotify-playlist-sub">${pl.total} songs${suggested ? ` · suggested: ${esc((collectionById(suggested) || {}).name || suggested)}` : ''}</span>
+      </span>
+      <select class="spotify-map-select" data-playlist="${pl.id}" aria-label="Shelf for ${esc(pl.name)}">${options}</select>
+    </div>`;
+  }).join('');
+  const last = sp.lastSyncAt
+    ? `<p class="spotify-last">Last sync ${new Date(sp.lastSyncAt).toLocaleString()}</p>` : '';
+  const results = (sp.lastSyncResults || []).map((r) =>
+    `<p class="spotify-result">${esc(r.name)} → ${esc((collectionById(r.collectionId) || {}).name || r.collectionId)}: ${r.total} songs, +${r.added} new${r.removed ? `, −${r.removed} left shelf` : ''}</p>`).join('');
+  return `${head}
+    <p class="lib-section-sub">Map each playlist to a shelf, then sync. Removed songs only lose shelf membership.</p>
+    <div class="spotify-actions">
+      <button class="accent-btn" data-action="spotify-sync" ${u.busy ? 'disabled' : ''}>${u.busy === 'sync' ? 'Syncing…' : 'Sync now'}</button>
+      <button class="quiet-btn" data-action="spotify-refresh-playlists" ${u.busy ? 'disabled' : ''}>${u.busy === 'playlists' ? 'Loading…' : playlists.length ? 'Refresh playlists' : 'Load playlists'}</button>
+      <button class="quiet-btn" data-action="spotify-disconnect">Disconnect</button>
+    </div>
+    ${messages}${last}${results}
+    ${playlists.length ? `<div class="spotify-playlist-list">${rows}</div>`
+      : '<p class="spotify-last">No playlists loaded yet — tap Load playlists.</p>'}
+  </section>`;
 }
 
 function collectionsView() {
@@ -117,7 +191,8 @@ function collectionsView() {
         </button>
       </div>
     </section>
-    ${addForm}`;
+    ${addForm}
+    ${spotifySection()}`;
 }
 
 // --- Song list ---
@@ -479,6 +554,35 @@ export function handleLibraryAction(action, el, rerender) {
       rerender();
       window.scrollTo(0, 0);
     }
+  } else if (action === 'spotify-setup-open') {
+    ui.spotify.setupOpen = true;
+    rerender();
+  } else if (action === 'spotify-setup-close') {
+    ui.spotify.setupOpen = false;
+    rerender();
+  } else if (action === 'spotify-connect') {
+    ui.spotify.error = '';
+    beginSpotifyLogin().catch((e) => { ui.spotify.error = e.message; rerender(); });
+  } else if (action === 'spotify-disconnect') {
+    disconnectSpotify();
+    ui.spotify.notice = 'Disconnected. Mappings kept for next time.';
+    rerender();
+  } else if (action === 'spotify-refresh-playlists') {
+    ui.spotify.busy = 'playlists'; ui.spotify.error = ''; rerender();
+    fetchMyPlaylists()
+      .then((list) => { ui.spotify.notice = `${list.length} playlists loaded.`; })
+      .catch((e) => { ui.spotify.error = e.message; })
+      .finally(() => { ui.spotify.busy = ''; rerender(); });
+  } else if (action === 'spotify-sync') {
+    ui.spotify.busy = 'sync'; ui.spotify.error = ''; ui.spotify.notice = ''; rerender();
+    syncSpotify()
+      .then((results) => {
+        const added = results.reduce((n, r) => n + r.added, 0);
+        ui.spotify.notice = `Synced ${results.length} playlists · +${added} new songs.`;
+        buzz(20);
+      })
+      .catch((e) => { ui.spotify.error = e.message; })
+      .finally(() => { ui.spotify.busy = ''; rerender(); });
   } else if (action === 'sort') {
     ui.sort = el.dataset.sort;
     rerender();
@@ -534,6 +638,13 @@ export function handleLibraryAction(action, el, rerender) {
 }
 
 export function handleLibrarySubmit(form, rerender) {
+  if (form.classList.contains('spotify-client-form')) {
+    saveClientId(form.elements.clientId.value);
+    ui.spotify.setupOpen = false;
+    ui.spotify.notice = 'Client ID saved — now connect Spotify.';
+    rerender();
+    return;
+  }
   if (form.classList.contains('yt-search-form')) {
     const q = form.elements.q.value.trim();
     if (!q) return;
@@ -578,6 +689,10 @@ export function handleLibraryInput(el, rerender) {
 // Song-card field edits save on change (blur) without re-rendering,
 // so tabbing through fields never loses focus.
 export function handleLibraryChange(el) {
+  if (el.classList.contains('spotify-map-select')) {
+    saveMapping(el.dataset.playlist, el.value || null);
+    return;
+  }
   const v = ui.view;
   if (v.type !== 'song') return;
   const song = songById(v.songId);

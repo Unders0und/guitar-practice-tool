@@ -9,6 +9,7 @@ import {
   renderNotes, handleNotesAction, handleNotesSubmit, handleNotesInput,
 } from './notes.js';
 import { renderWeek, handleWeekAction, handleWeekSubmit } from './week.js';
+import { handleSpotifyCallback } from './spotify.js';
 import {
   renderPractice, teardownPractice, loadPracticeSong,
   handlePracticeAction, handlePracticeSubmit,
@@ -110,6 +111,11 @@ view.addEventListener('change', (e) => {
 
 render();
 
+// Spotify PKCE callback: exchange code, land in Library.
+handleSpotifyCallback().then((handled) => {
+  if (handled) switchTab('library');
+}).catch(() => {});
+
 if ('serviceWorker' in navigator) {
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -117,7 +123,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=13')
+  navigator.serviceWorker.register('sw.js?v=14')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }
