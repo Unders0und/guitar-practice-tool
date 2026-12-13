@@ -29,25 +29,13 @@ const ui = {
   yt: { status: 'idle', query: '', results: [], collectionId: null, token: 0, added: new Set() },
 };
 
-const STATUS = [
-  ['want', 'Want'],
-  ['learning', 'Learning'],
-  ['learned', 'Learned'],
-];
 const EAR_COPY = [
   ['none', '—'],
   ['in-progress', '耳コピー中'],
   ['completed', '耳コピー完了'],
 ];
-const statusLabel = (s) => (STATUS.find(([v]) => v === s) || STATUS[0])[1];
 
 // --- Collections grid ---
-
-function statusCounts(songs) {
-  const c = { learned: 0, learning: 0, want: 0 };
-  for (const song of songs) if (song.status in c) c[song.status] += 1;
-  return c;
-}
 
 function shelfCard(c) {
   const songs = songsInCollection(c.id);
@@ -75,7 +63,6 @@ function shelfRow(c, hint = '') {
 
 function collectionsView() {
   const total = state.songs.length;
-  const counts = statusCounts(state.songs);
   const standing = state.collections.filter((c) => c.kind === 'standing');
   const workouts = state.collections.filter((c) => c.kind === 'workout');
   const custom = state.collections.filter((c) => c.kind === 'custom');
@@ -91,13 +78,13 @@ function collectionsView() {
     <header class="lib-header">
       <p class="eyebrow">Repertoire</p>
       <h1 class="lib-title">Library</h1>
-      <p class="lib-sub">${total ? `${plural(total)} · ${counts.learned} learned · ${counts.learning} learning` : 'Your songs live here, not in a streaming catalogue.'}</p>
+      <p class="lib-sub">${total ? plural(total) : 'Your songs live here, not in a streaming catalogue.'}</p>
     </header>
     ${ytSearchBar('', 'Search songs to add…')}
     <button class="all-songs-card" data-action="open-collection" data-id="all" style="--cat:${all.color}">
       <span class="all-songs-main">
         <span class="all-songs-name">All Songs</span>
-        <span class="all-songs-sub">${total ? `${counts.want} want · ${counts.learning} learning · ${counts.learned} learned` : 'Start with a search above'}</span>
+        <span class="all-songs-sub">${total ? 'Everything in your repertoire' : 'Start with a search above'}</span>
       </span>
       <span class="all-songs-count">${total}</span>
     </button>
@@ -163,7 +150,6 @@ function songRow(song, color = '#05d9e8') {
       ${song.artist ? `<span class="song-row-artist">${esc(song.artist)}</span>` : ''}
       ${chips ? `<span class="song-row-chips">${chips}</span>` : ''}
     </span>
-    <span class="status-pill status-${song.status}">${statusLabel(song.status)}</span>
   </button>`;
 }
 
@@ -305,7 +291,6 @@ function songFromResult(videoId) {
     title: title || r.title,
     artist,
     collectionId: ui.yt.collectionId,
-    status: 'want',
     audio: { kind: 'youtube', url: null, youtubeId: r.videoId, fileName: null },
     sourceUrl: `https://www.youtube.com/watch?v=${r.videoId}`,
   });
@@ -388,7 +373,6 @@ function songView(songId, from) {
       placeholder="Artist" autocomplete="off" aria-label="Artist">
     <button class="accent-btn practice-song-btn" data-action="practice-song" data-id="${song.id}">▶ Practice</button>
     <div class="song-block">
-      ${chipRow('Status', 'set-status', STATUS, song.status)}
       ${chipRow('耳コピー', 'set-earcopy', EAR_COPY, song.earCopy)}
     </div>
     <div class="song-block">
@@ -513,11 +497,7 @@ export function handleLibraryAction(action, el, rerender) {
   } else if (v.type === 'song') {
     const song = songById(v.songId);
     if (!song) return;
-    if (action === 'set-status') {
-      updateSong(song.id, { status: el.dataset.value });
-      buzz(10);
-      rerender();
-    } else if (action === 'set-earcopy') {
+    if (action === 'set-earcopy') {
       updateSong(song.id, { earCopy: el.dataset.value });
       buzz(10);
       rerender();

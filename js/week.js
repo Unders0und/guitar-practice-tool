@@ -6,7 +6,7 @@ import {
   CATEGORIES, TRACK_COLORS, state, titleCase, categoryColor,
   pickFocus, toggleCross, suggestedNext, untilDate,
   collectionById, songsInCollection, focusCollectionId,
-  workoutSong, jamSong, weekSetup, setWeekSetup, updateSong,
+  workoutSong, jamSong, weekSetup, setWeekSetup,
 } from './store.js';
 
 const buzz = (ms = 15) => { if (navigator.vibrate) navigator.vibrate(ms); };
@@ -69,7 +69,6 @@ function songPicker({ collectionId, pickedId, action, emptyText }) {
         <span class="week-pick-title">${esc(song.title)}</span>
         ${song.artist ? `<span class="week-pick-artist">${esc(song.artist)}</span>` : ''}
       </span>
-      <span class="status-pill status-${song.status}">${esc(song.status)}</span>
     </button>`).join('')}</div>`;
 }
 
@@ -160,7 +159,6 @@ export function handleWeekAction(action, el, rerender) {
     rerender();
   } else if (action === 'week-pick-weekly-workout') {
     setWeekSetup({ weeklyWorkoutSongId: el.dataset.id });
-    updateSong(el.dataset.id, { status: 'learning' });
     buzz(15);
     rerender();
   } else if (action === 'week-pick-jam-song') {
@@ -169,7 +167,6 @@ export function handleWeekAction(action, el, rerender) {
     rerender();
   } else if (action === 'week-pick-jam-workout') {
     setWeekSetup({ jamWorkoutSongId: el.dataset.id });
-    updateSong(el.dataset.id, { status: 'learning' });
     buzz(15);
     rerender();
   }

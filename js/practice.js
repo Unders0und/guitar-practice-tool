@@ -378,8 +378,6 @@ function startLoop() {
 
 // --- Rendering ---
 
-const STATUS_LABEL = { want: 'Want', learning: 'Learning', learned: 'Learned' };
-
 function pickerListHtml() {
   const q = ui.search.trim().toLowerCase();
   let songs = [...state.songs].sort((a, b) => a.title.localeCompare(b.title));
@@ -398,7 +396,6 @@ function pickerListHtml() {
         ${s.artist ? `<span class="song-row-artist">${esc(s.artist)}</span>` : ''}
         ${s.audio && s.audio.kind ? '<span class="song-row-chips"><span class="mini-chip key-chip">▶ audio</span></span>' : ''}
       </span>
-      <span class="status-pill status-${s.status}">${STATUS_LABEL[s.status] || 'Want'}</span>
     </button>`).join('')}</div>`;
 }
 
@@ -482,7 +479,6 @@ function playerHtml(song) {
   const p = practiceOf(song);
   const audio = { ...defaultAudio(), ...(song.audio || {}) };
   const chips = [
-    `<span class="status-pill status-${song.status}">${STATUS_LABEL[song.status] || 'Want'}</span>`,
     song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
     song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
     song.bpm ? `<span class="mini-chip">${esc(song.bpm)} BPM</span>` : '',

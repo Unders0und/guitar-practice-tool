@@ -70,7 +70,6 @@ export const SMART_COLLECTIONS = [
   { id: 'all', name: 'All Songs', color: '#05d9e8', test: () => true },
   { id: 'ear-completed', name: '耳コピー完了', color: '#6ab04c', test: (s) => s.earCopy === 'completed' },
   { id: 'ear-in-progress', name: '耳コピー中', color: '#e9c46a', test: (s) => s.earCopy === 'in-progress' },
-  { id: 'want', name: 'Want', color: '#d470a8', test: (s) => s.status === 'want' },
 ];
 
 export function isSmartCollection(id) {
@@ -188,7 +187,7 @@ export function weekSetup() {
 }
 
 // Current workout song: the This-week pick if it is still in the workout
-// shelf, else the first 'learning' song there.
+// shelf, else the first song there. (No learning/learned/want tags.)
 export function workoutSong(collectionId) {
   if (!collectionId) return null;
   const shelf = songsInCollection(`${collectionId}-workout`);
@@ -198,9 +197,7 @@ export function workoutSong(collectionId) {
     : setup.weeklyWorkoutSongId;
   const picked = shelf.find((s) => s.id === pickedId);
   if (picked) return picked;
-  return shelf
-    .filter((s) => s.status === 'learning')
-    .sort((a, b) => a.createdAt - b.createdAt)[0] || null;
+  return [...shelf].sort((a, b) => a.createdAt - b.createdAt)[0] || null;
 }
 
 export function jamSong() {
