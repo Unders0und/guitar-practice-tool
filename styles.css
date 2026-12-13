@@ -1198,3 +1198,17 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .card-link { box-sizing: border-box; align-self: stretch; }
 .view[data-tab="today"] .card { cursor: pointer; }
 .view[data-tab="today"] .card.expanded .card-link { animation: fold-in .2s ease; }
+
+/* Practice source toggle + tiny change audio */
+.source-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.source-toggle {
+  display: flex; border: 1px solid #26263a; border-radius: 999px; overflow: hidden;
+}
+.source-btn {
+  padding: 9px 14px; font-weight: 700; font-size: .88rem; color: var(--dim);
+  background: #15151f; cursor: pointer;
+}
+.source-btn.on { background: var(--accent); color: var(--on-accent); }
+.cover-btn { border: 1px solid #26263a; border-radius: 999px; }
+.attach-tiny { display: flex; justify-content: flex-end; margin-top: -4px; }
+.attach-tiny .attach-change { font-size: .78rem; padding: 4px 6px; opacity: .75; }

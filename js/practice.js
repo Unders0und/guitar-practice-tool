@@ -80,7 +80,7 @@ export function defaultPractice() {
 }
 
 export function defaultAudio() {
-  return { kind: null, url: null, youtubeId: null, fileName: null };
+  return { kind: null, url: null, youtubeId: null, fileName: null, backingId: null, active: 'original' };
 }
 
 // --- Player state (module-level; survives re-renders, not tab switches) ---
@@ -93,6 +93,8 @@ const ui = {
   error: '',
   finder: { status: 'idle', results: [], songId: null },
   autoTried: new Set(),
+  backingSearch: false,
+  cover: { status: 'idle', results: [], songId: null },
 };
 
 const player = {
@@ -306,7 +308,7 @@ async function setupPlayer(song) {
     const mount = player.root.querySelector('#yt-mount');
     if (!mount) return;
     player.yt = new window.YT.Player(mount, {
-      videoId: audio.youtubeId,
+      videoId: audio.active === 'backing' && audio.backingId ? audio.backingId : audio.youtubeId,
       playerVars: { rel: 0, playsinline: 1 },
       events: {
         onReady: () => {
@@ -474,8 +476,8 @@ function attachHtml(song) {
       <button class="attach-remove" data-action="practice-remove-audio">Remove</button></p>`
     : '';
   if (audio.kind && !ui.attachOpen) {
-    return `<div class="attach-block attach-compact">${current}
-      <button class="attach-change" data-action="practice-attach-toggle">Change</button>
+    return `<div class="attach-tiny">
+      <button class="attach-change" data-action="practice-attach-toggle">Change audio</button>
     </div>`;
   }
   return `<div class="attach-block">
@@ -533,6 +535,41 @@ function sectionsHtml(song) {
     ${rows || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
     ${addForm}
   </div>`;
+}
+
+
+function sourceRowHtml(song) {
+  const audio = { ...defaultAudio(), ...(song.audio || {}) };
+  if (audio.kind !== 'youtube') return '';
+  const backing = audio.active === 'backing';
+  const cover = ui.cover.songId === song.id ? ui.cover : { status: 'idle', results: [] };
+  const coverHtml = cover.status === 'loading'
+    ? '<p class="empty-line small">Searching cover + tab videos…</p>'
+    : cover.status === 'error'
+      ? '<p class="attach-error">Search is down right now.</p>'
+      : cover.status === 'done'
+        ? (cover.results.length
+          ? `<div class="finder-list">${cover.results.slice(0, 6).map((r) => `
+              <a class="finder-row" href="https://www.youtube.com/watch?v=${r.videoId}"
+                target="_blank" rel="noopener noreferrer">
+                ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
+                <span class="song-row-main">
+                  <span class="song-row-title">${esc(r.title)}</span>
+                  <span class="song-row-artist">${esc([r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · '))}</span>
+                </span>
+                <span class="shelf-chev">↗</span>
+              </a>`).join('')}</div>`
+          : '<p class="empty-line small">No cover + tab videos found.</p>')
+        : '';
+  return `<div class="source-row">
+      <div class="source-toggle" role="group" aria-label="Audio source">
+        <button class="source-btn${!backing ? ' on' : ''}" data-action="practice-source-original">Original</button>
+        <button class="source-btn${backing ? ' on' : ''}" data-action="practice-source-backing">
+          ${ui.backingSearch ? 'Finding…' : '🎸 Backing track'}</button>
+      </div>
+      <button class="source-btn cover-btn" data-action="practice-cover-search">Cover + tabs</button>
+    </div>
+    ${coverHtml}`;
 }
 
 function playerHtml(song) {
@@ -593,6 +630,7 @@ function playerHtml(song) {
       </div>
       ${audio.kind === 'youtube' ? '<p class="speed-note">YouTube snaps to its own rates.</p>' : ''}
     </div>` : ''}
+    ${sourceRowHtml(song)}
     ${attachHtml(song)}
     ${audio.kind ? sectionsHtml(song) : ''}`;
 }
@@ -888,6 +926,63 @@ export function handlePracticeAction(action, elBtn) {
     ui.attachOpen = !ui.attachOpen;
     ui.error = '';
     rerender();
+  } else if (action === 'practice-source-original') {
+    const audio = { ...defaultAudio(), ...(song.audio || {}) };
+    if (audio.active !== 'original') attachAudio(song, { ...audio, active: 'original' });
+  } else if (action === 'practice-source-backing') {
+    const audio = { ...defaultAudio(), ...(song.audio || {}) };
+    if (audio.backingId) {
+      attachAudio(song, { ...audio, active: 'backing' });
+    } else if (!ui.backingSearch) {
+      ui.backingSearch = true;
+      rerender();
+      searchSongs(`${[song.artist, song.title].filter(Boolean).join(' ')} backing track no guitar`)
+        .then(({ results }) => {
+          ui.backingSearch = false;
+          const ranked = [...results].sort((a, b) => {
+            const bonus = (r) => (/backing track/i.test(r.title) ? 10 : 0)
+              + (/no guitar|without guitar|guitarless/i.test(r.title) ? 6 : 0);
+            return (scoreSongMatch(song, b) + bonus(b)) - (scoreSongMatch(song, a) + bonus(a));
+          });
+          const best = ranked[0];
+          if (best) {
+            const current = { ...defaultAudio(), ...(songById(song.id).audio || {}) };
+            attachAudio(songById(song.id), { ...current, backingId: best.videoId, active: 'backing' });
+          } else {
+            ui.error = 'No backing track found for this song.';
+            rerender();
+          }
+        })
+        .catch(() => {
+          ui.backingSearch = false;
+          ui.error = 'Backing track search is down right now.';
+          rerender();
+        });
+    }
+  } else if (action === 'practice-cover-search') {
+    if (ui.cover.songId === song.id && ui.cover.status === 'done') {
+      ui.cover = { status: 'idle', results: [], songId: null };
+      rerender();
+      return;
+    }
+    ui.cover = { status: 'loading', results: [], songId: song.id };
+    rerender();
+    searchSongs(`${[song.artist, song.title].filter(Boolean).join(' ')} guitar cover tab`)
+      .then(({ results }) => {
+        if (ui.cover.songId !== song.id) return;
+        const ranked = [...results].sort((a, b) => {
+          const bonus = (r) => (/\btab\b|tabs|tablature/i.test(r.title) ? 8 : 0)
+            + (/cover/i.test(r.title) ? 5 : 0);
+          return (scoreSongMatch(song, b) + bonus(b)) - (scoreSongMatch(song, a) + bonus(a));
+        });
+        ui.cover = { status: 'done', results: ranked, songId: song.id };
+        rerender();
+      })
+      .catch(() => {
+        if (ui.cover.songId !== song.id) return;
+        ui.cover = { status: 'error', results: [], songId: song.id };
+        rerender();
+      });
   } else if (action === 'practice-find-audio') {
     ui.finder = { status: 'loading', results: [], songId: song.id };
     rerender();
