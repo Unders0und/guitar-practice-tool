@@ -11,6 +11,7 @@ import {
   workoutSong, weekSetup, setWeekSetup, addNote, deleteNote,
 } from './store.js';
 import { spotifyEmbedHtml } from './spotify.js';
+import { renderSpotifySection } from './library.js';
 
 const buzz = (ms = 15) => { if (navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => (
@@ -336,11 +337,11 @@ export function renderWeek(root) {
         <span class="chev${ui.shelvesOpen ? ' open' : ''}">›</span>
       </button>
       ${ui.shelvesOpen ? `<div class="week-notes-body">
-        <p class="week-empty-line">Playlist management lives in Library — search to add songs with audio attached.</p>
+        ${renderSpotifySection()}
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v18</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v19</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');

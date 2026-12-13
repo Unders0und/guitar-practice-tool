@@ -19,6 +19,7 @@ import {
 const view = document.getElementById('view');
 const tabs = document.querySelectorAll('.tab');
 let current = 'today';
+let practiceReturn = 'today';
 
 function render() {
   if (current === 'today') {
@@ -29,6 +30,8 @@ function render() {
     renderLibrary(view);
   } else if (current === 'practice') {
     renderPractice(view);
+    view.insertAdjacentHTML('afterbegin',
+      '<button class="back-btn" data-action="practice-exit">‹ Back</button>');
   } else {
     renderNotes(view);
   }
@@ -50,8 +53,14 @@ view.addEventListener('click', (e) => {
   if (!el) return;
   // Cross-module hook: Library song card -> Practice tab with song loaded.
   if (el.dataset.action === 'practice-song') {
+    if (current !== 'practice') practiceReturn = current;
     loadPracticeSong(el.dataset.id);
     switchTab('practice');
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (el.dataset.action === 'practice-exit') {
+    switchTab(practiceReturn);
     return;
   }
   // Cross-module hook: Notes song note -> Library song card.
@@ -78,7 +87,9 @@ view.addEventListener('click', (e) => {
   else if (current === 'library') handleLibraryAction(el.dataset.action, el, render);
   else if (current === 'practice') handlePracticeAction(el.dataset.action, el);
   else if (current === 'notes') handleNotesAction(el.dataset.action, el, render);
-  else if (current === 'week') handleWeekAction(el.dataset.action, el, render);
+  else if (current === 'week' && el.dataset.action.startsWith('spotify-')) {
+    handleLibraryAction(el.dataset.action, el, render);
+  } else if (current === 'week') handleWeekAction(el.dataset.action, el, render);
 });
 
 view.addEventListener('submit', (e) => {
@@ -89,6 +100,8 @@ view.addEventListener('submit', (e) => {
     handlePracticeSubmit(e.target);
   } else if (current === 'notes') {
     handleNotesSubmit(e.target, render);
+  } else if (current === 'week' && e.target.classList.contains('spotify-client-form')) {
+    handleLibrarySubmit(e.target, render);
   } else if (current === 'week') {
     handleWeekSubmit(e.target, render);
   } else if (e.target.classList.contains('day-note-form')) {
@@ -105,7 +118,7 @@ view.addEventListener('input', (e) => {
 });
 
 view.addEventListener('change', (e) => {
-  if (current === 'library') handleLibraryChange(e.target);
+  if (current === 'library' || current === 'week') handleLibraryChange(e.target);
   else if (current === 'practice') handlePracticeChange(e.target);
 });
 
@@ -123,7 +136,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=18')
+  navigator.serviceWorker.register('sw.js?v=19')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }
