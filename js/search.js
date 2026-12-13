@@ -154,3 +154,23 @@ export function formatDuration(sec) {
   const r = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
 }
+
+// Score a YouTube result as the audio for a library song.
+export function scoreSongMatch(song, r) {
+  let score = 0;
+  const hay = `${r.title} ${r.channel}`.toLowerCase();
+  const tokens = (text) => String(text || '').toLowerCase()
+    .split(/[^a-z0-9]+/).filter((t) => t.length > 2);
+  for (const t of tokens(song.title)) if (hay.includes(t)) score += 3;
+  for (const t of tokens(song.artist)) if (hay.includes(t)) score += 2;
+  if (r.official) score += 4;
+  if (song.durationMs && r.durationSec) {
+    const diff = Math.abs(song.durationMs / 1000 - r.durationSec);
+    if (diff <= 3) score += 8;
+    else if (diff <= 8) score += 5;
+    else if (diff <= 20) score += 2;
+    else if (diff > 60) score -= 6;
+  }
+  if (/\b(live|cover|karaoke|instrumental|remix|sped up|slowed)\b/i.test(r.title)) score -= 4;
+  return score;
+}

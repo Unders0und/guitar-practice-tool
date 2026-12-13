@@ -8,7 +8,7 @@ import {
   toggleSongCollection,
 } from './store.js';
 import { deleteAudio } from './audio-store.js';
-import { searchSongs, parseSongTitle, formatDuration } from './search.js';
+import { searchSongs, parseSongTitle, formatDuration, scoreSongMatch } from './search.js';
 import {
   spotifyState, isConnected, redirectUri, beginSpotifyLogin, fetchMyPlaylists,
   syncSpotify, saveClientId, saveMapping, disconnectSpotify, suggestCollectionId,
@@ -70,6 +70,72 @@ function shelfRow(c, hint = '') {
 }
 
 // --- Spotify sync (PKCE) ---
+
+
+// --- Bulk audio finder ---
+const bulk = { running: false, stop: false, done: 0, total: 0, attached: 0, skipped: 0, current: '' };
+
+function songsWithoutAudio() {
+  return state.songs.filter((song) => !(song.audio && song.audio.kind));
+}
+
+export function renderBulkAudioSection() {
+  const missing = songsWithoutAudio().length;
+  if (bulk.running) {
+    return `<section class="lib-section bulk-audio">
+      <h2 class="lib-section-title">Finding audio…</h2>
+      <p class="lib-section-sub">${bulk.done}/${bulk.total} · attached ${bulk.attached} · skipped ${bulk.skipped}</p>
+      <p class="empty-line small">${esc(bulk.current)}</p>
+      <button class="quiet-btn" data-action="bulk-find-stop">Stop</button>
+    </section>`;
+  }
+  return `<section class="lib-section bulk-audio">
+    <h2 class="lib-section-title">Practice audio</h2>
+    <p class="lib-section-sub">${missing
+      ? `${missing} songs have no audio yet. Find the best YouTube match for each — ranked by artist, title and duration.`
+      : 'Every song has audio. 🎸'}</p>
+    ${bulk.total && bulk.done ? `<p class="spotify-notice">Last run: attached ${bulk.attached}, skipped ${bulk.skipped}.</p>` : ''}
+    ${missing ? '<button class="accent-btn attach-wide" data-action="bulk-find-audio">▶ Find audio for all songs</button>' : ''}
+  </section>`;
+}
+
+async function runBulkFind(rerender) {
+  const queue = songsWithoutAudio();
+  bulk.running = true; bulk.stop = false;
+  bulk.done = 0; bulk.total = queue.length; bulk.attached = 0; bulk.skipped = 0;
+  rerender();
+  for (const song of queue) {
+    if (bulk.stop) break;
+    bulk.current = [song.artist, song.title].filter(Boolean).join(' — ');
+    rerender();
+    try {
+      const { results } = await searchSongs(
+        [song.artist, song.title].filter(Boolean).join(' '),
+      );
+      const best = [...results].sort(
+        (a, b) => scoreSongMatch(song, b) - scoreSongMatch(song, a),
+      )[0];
+      if (best && scoreSongMatch(song, best) > 0) {
+        updateSong(song.id, {
+          audio: { kind: 'youtube', url: null, youtubeId: best.videoId, fileName: null },
+          sourceUrl: song.sourceUrl || `https://www.youtube.com/watch?v=${best.videoId}`,
+        });
+        bulk.attached += 1;
+      } else {
+        bulk.skipped += 1;
+      }
+    } catch {
+      bulk.skipped += 1;
+    }
+    bulk.done += 1;
+    rerender();
+    await new Promise((resolve) => { setTimeout(resolve, 350); });
+  }
+  bulk.running = false;
+  bulk.current = '';
+  buzz(20);
+  rerender();
+}
 
 export function renderSpotifySection() {
   const sp = spotifyState();
@@ -574,6 +640,10 @@ export function handleLibraryAction(action, el, rerender) {
       : 'No new name matches to map.';
     buzz(15);
     rerender();
+  } else if (action === 'bulk-find-audio') {
+    if (!bulk.running) runBulkFind(rerender);
+  } else if (action === 'bulk-find-stop') {
+    bulk.stop = true;
   } else if (action === 'spotify-cleanup') {
     if (!ui.spotify.cleanupConfirm) {
       ui.spotify.cleanupConfirm = true;

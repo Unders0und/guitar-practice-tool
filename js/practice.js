@@ -5,7 +5,7 @@
 
 import { state, save, uid, songById, updateSong } from './store.js';
 import { putAudio, getAudio, deleteAudio } from './audio-store.js';
-import { searchSongs, formatDuration } from './search.js';
+import { searchSongs, formatDuration, scoreSongMatch } from './search.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -434,22 +434,6 @@ function finderHtml(song) {
       </span>
     </button>`).join('');
   return `<div class="finder-list">${rows}</div>`;
-}
-
-function scoreMatch(song, r) {
-  let score = 0;
-  const hay = `${r.title} ${r.channel}`.toLowerCase();
-  const tokens = (text) => String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2);
-  for (const t of tokens(song.title)) if (hay.includes(t)) score += 3;
-  for (const t of tokens(song.artist)) if (hay.includes(t)) score += 2;
-  if (r.official) score += 4;
-  if (song.durationMs && r.durationSec) {
-    const diff = Math.abs(song.durationMs / 1000 - r.durationSec);
-    if (diff <= 3) score += 8; else if (diff <= 8) score += 5;
-    else if (diff <= 20) score += 2; else if (diff > 60) score -= 6;
-  }
-  if (/\b(live|cover|karaoke|instrumental|remix|sped up|slowed)\b/i.test(r.title)) score -= 4;
-  return score;
 }
 
 function attachHtml(song) {
@@ -884,7 +868,7 @@ export function handlePracticeAction(action, elBtn) {
       if (ui.finder.songId !== song.id) return;
       ui.finder = {
         status: 'done', songId: song.id,
-        results: [...results].sort((a, b) => scoreMatch(song, b) - scoreMatch(song, a)),
+        results: [...results].sort((a, b) => scoreSongMatch(song, b) - scoreSongMatch(song, a)),
       };
       rerender();
     }).catch(() => {
