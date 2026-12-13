@@ -1,7 +1,7 @@
 // This week tab, like Guitar Space: notebook-dashboard setup.
 // Focus hero big at top (tap it to open rotation tiles), then the two
 // tracks as spacious panels — playlist with its tracklist showing,
-// workout song picked from inside the workout shelf. Graduated songs
+// workout song picked from inside the workout playlist. Graduated songs
 // and weekly notes tucked below. Once a week, calmly.
 
 import {
@@ -101,7 +101,7 @@ function playlistBlock({ title, collectionId, listOpen, toggleAction, emptyText 
   return `<div class="week-block">
     <div class="week-block-head">
       <p class="week-eyebrow">${esc(title)}</p>
-      <button class="week-quiet-btn" data-action="open-collection-library" data-id="${collection.id}">Open shelf</button>
+      <button class="week-quiet-btn" data-action="open-collection-library" data-id="${collection.id}">Open playlist</button>
     </div>
     <button class="week-playlist-name" data-action="${toggleAction}" aria-expanded="${listOpen}">
       <span class="week-playlist-main">
@@ -116,14 +116,14 @@ function playlistBlock({ title, collectionId, listOpen, toggleAction, emptyText 
 }
 
 // Workout song section: chosen song up front, picker tucked away once
-// picked, songs picked from inside the workout shelf.
+// picked, songs picked from inside the workout playlist.
 function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, toggleAction, graduateAction }) {
   const shelfId = collectionId ? `${collectionId}-workout` : null;
   const shelf = shelfId ? collectionById(shelfId) : null;
   const songs = shelfId ? songsInCollection(shelfId) : [];
   const label = track === 'weekly' ? 'Weekly workout song' : 'Jam workout song';
   const picker = pickerOpen ? `<div class="week-picker-box">
-      <p class="week-eyebrow">From ${shelf ? esc(shelf.name) : 'the workout shelf'}</p>
+      <p class="week-eyebrow">From ${shelf ? esc(shelf.name) : 'the workout playlist'}</p>
       ${songs.length ? songs.map((song, i) => `
         <div class="week-track-row static">
           <span class="week-track-num">${i + 1}</span>
@@ -137,8 +137,8 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
             ${picked && picked.id === song.id ? '✓' : '🎯'}
           </button>
         </div>`).join('')
-        : `<p class="week-empty-line">No songs in ${shelf ? esc(shelf.name) : 'the workout shelf'} yet.
-            <button class="week-inline-link" data-action="open-collection-library" data-id="${shelfId}">Open shelf</button>
+        : `<p class="week-empty-line">No songs in ${shelf ? esc(shelf.name) : 'the workout playlist'} yet.
+            <button class="week-inline-link" data-action="open-collection-library" data-id="${shelfId}">Open playlist</button>
             and add one.</p>`}
     </div>` : '';
   return `<div class="week-block">
@@ -158,7 +158,7 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
       </div>`
       : `<p class="week-empty-line">${shelf
           ? `No workout song yet — pick one from ${esc(shelf.name)} below.`
-          : 'Pick a focus above and its workout shelf lands here.'}</p>`}
+          : 'Pick a focus above and its workout playlist lands here.'}</p>`}
     ${shelf ? `<p class="week-from-line">from <button class="week-inline-link"
         data-action="open-collection-library" data-id="${shelf.id}">${esc(shelf.name)}</button></p>` : ''}
     ${picker}
@@ -286,7 +286,7 @@ export function renderWeek(root) {
               collectionId: focusId,
               listOpen: ui.weeklyListOpen,
               toggleAction: 'week-toggle-weekly-list',
-              emptyText: `${focusName} has no playable shelf — it lives in practice, not playlists.`,
+              emptyText: `${focusName} has no playable playlist — it lives in practice, not playlists.`,
             })
             : '<p class="week-empty-line">Pick a focus above and its playlists land here.</p>'}
           ${workoutSection({
@@ -311,7 +311,7 @@ export function renderWeek(root) {
             collectionId: 'jam',
             listOpen: ui.jamListOpen,
             toggleAction: 'week-toggle-jam-list',
-            emptyText: 'No jam shelf yet.',
+            emptyText: 'No jam playlist yet.',
           })}
           ${workoutSection({
             track: 'jam',
@@ -329,18 +329,18 @@ export function renderWeek(root) {
     ${graduatedSection()}
     ${notesSection()}
 
-    <section class="week-fold" aria-label="Your shelves">
+    <section class="week-fold" aria-label="Your playlists">
       <button class="week-fold-head" data-action="week-toggle-shelves" aria-expanded="${ui.shelvesOpen}">
-        <span class="week-fold-title">Your shelves</span>
+        <span class="week-fold-title">Your playlists</span>
         <span class="week-fold-sub">${state.songs.length} songs · playable, workouts, more</span>
         <span class="chev${ui.shelvesOpen ? ' open' : ''}">›</span>
       </button>
       ${ui.shelvesOpen ? `<div class="week-notes-body">
-        <p class="week-empty-line">Shelf management lives in Library — search to add songs with audio attached.</p>
+        <p class="week-empty-line">Playlist management lives in Library — search to add songs with audio attached.</p>
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v17</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v18</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');

@@ -95,7 +95,7 @@ function spotifySection() {
   }
   if (!isConnected()) {
     return `${head}
-      <p class="lib-section-sub">Connect Spotify, map playlists to shelves, sync. Songs keep their notes and audio.</p>
+      <p class="lib-section-sub">Connect Spotify, map playlists to playlists, sync. Songs keep their notes and audio.</p>
       <div class="spotify-actions">
         <button class="accent-btn" data-action="spotify-connect" ${u.busy ? 'disabled' : ''}>Connect Spotify</button>
         <button class="quiet-btn" data-action="spotify-setup-open">Change Client ID</button>
@@ -121,15 +121,15 @@ function spotifySection() {
         <span class="spotify-playlist-name">${esc(pl.name)}</span>
         <span class="spotify-playlist-sub">${pl.total} songs${suggested ? ` · suggested: ${esc((collectionById(suggested) || {}).name || suggested)}` : ''}</span>
       </span>
-      <select class="spotify-map-select" data-playlist="${pl.id}" aria-label="Shelf for ${esc(pl.name)}">${options}</select>
+      <select class="spotify-map-select" data-playlist="${pl.id}" aria-label="Playlist for ${esc(pl.name)}">${options}</select>
     </div>`;
   }).join('');
   const last = sp.lastSyncAt
     ? `<p class="spotify-last">Last sync ${new Date(sp.lastSyncAt).toLocaleString()}</p>` : '';
   const results = (sp.lastSyncResults || []).map((r) =>
-    `<p class="spotify-result">${esc(r.name)} → ${esc((collectionById(r.collectionId) || {}).name || r.collectionId)}: ${r.total} songs, +${r.added} new${r.removed ? `, −${r.removed} left shelf` : ''}</p>`).join('');
+    `<p class="spotify-result">${esc(r.name)} → ${esc((collectionById(r.collectionId) || {}).name || r.collectionId)}: ${r.total} songs, +${r.added} new${r.removed ? `, −${r.removed} left playlist` : ''}</p>`).join('');
   return `${head}
-    <p class="lib-section-sub">Map each playlist to a shelf, then sync. Removed songs only lose shelf membership.</p>
+    <p class="lib-section-sub">Map each playlist to a playlist here, then sync. Removed songs only lose playlist membership.</p>
     <div class="spotify-actions">
       <button class="accent-btn" data-action="spotify-sync" ${u.busy ? 'disabled' : ''}>${u.busy === 'sync' ? 'Syncing…' : 'Sync now'}</button>
       <button class="quiet-btn" data-action="spotify-refresh-playlists" ${u.busy ? 'disabled' : ''}>${u.busy === 'playlists' ? 'Loading…' : playlists.length ? 'Refresh playlists' : 'Load playlists'}</button>
@@ -151,7 +151,7 @@ function collectionsView() {
   const smart = SMART_COLLECTIONS.filter((c) => c.id !== 'all');
   const all = SMART_COLLECTIONS.find((c) => c.id === 'all');
   const addForm = ui.addCollectionOpen ? `<form class="inline-form add-collection-form">
-      <input class="text-input" type="text" name="name" placeholder="Collection name"
+      <input class="text-input" type="text" name="name" placeholder="Playlist name"
         autocomplete="off" enterkeyhint="done" autofocus>
       <button class="accent-btn" type="submit">Create</button>
       <button class="cancel-btn" type="button" data-action="add-collection-cancel">Cancel</button>
@@ -185,17 +185,17 @@ function collectionsView() {
     </section>
     <section class="lib-section">
       <h2 class="lib-section-title">Working on</h2>
-      <p class="lib-section-sub">Mirrors Playable — each workout graduates to its shelf.</p>
+      <p class="lib-section-sub">Mirrors Playable — each workout graduates to its playlist.</p>
       <div class="shelf-list">${workouts.map((c) => shelfRow(c)).join('')}</div>
     </section>
     <section class="lib-section">
-      <h2 class="lib-section-title">More shelves</h2>
+      <h2 class="lib-section-title">More playlists</h2>
       <div class="shelf-list">
         ${smart.map((c) => shelfRow(c)).join('')}
         ${custom.map((c) => shelfRow(c)).join('')}
         <button class="shelf-row add-row-btn" data-action="add-collection-open">
           <span class="shelf-dot add-dot">+</span>
-          <span class="shelf-row-name">New collection</span>
+          <span class="shelf-row-name">New playlist</span>
           <span class="shelf-chev">›</span>
         </button>
       </div>
@@ -433,7 +433,7 @@ function collectionsBlock(song) {
       aria-pressed="${member}">${esc(c.name)}</button>`;
   }).join('');
   return `<div class="song-block">
-    <h2 class="block-heading">Collections</h2>
+    <h2 class="block-heading">Playlists</h2>
     <div class="chip-wrap">${chips}</div>
   </div>`;
 }

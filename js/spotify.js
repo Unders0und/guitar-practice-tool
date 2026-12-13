@@ -276,7 +276,7 @@ export async function syncSpotify() {
   const s = spotifyState();
   const mappings = s.mappings || {};
   const entries = Object.entries(mappings).filter(([, c]) => c);
-  if (!entries.length) throw new Error('Map at least one playlist to a shelf first.');
+  if (!entries.length) throw new Error('Map at least one playlist first.');
   const names = Object.fromEntries((s.playlists || []).map((p) => [p.id, p.name]));
   const results = [];
   for (const [playlistId, collectionId] of entries) {
