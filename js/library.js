@@ -177,6 +177,7 @@ function collectionsView() {
       </span>
       <span class="shelf-chev">›</span>
     </button>
+    ${spotifySection()}
     <section class="lib-section">
       <h2 class="lib-section-title">Playable</h2>
       <p class="lib-section-sub">Rotation repertoire you can just play — plus Jam.</p>
@@ -199,8 +200,7 @@ function collectionsView() {
         </button>
       </div>
     </section>
-    ${addForm}
-    ${spotifySection()}`;
+    ${addForm}`;
 }
 
 // --- Song list ---
