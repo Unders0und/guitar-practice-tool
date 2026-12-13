@@ -94,6 +94,7 @@ const ui = {
   finder: { status: 'idle', results: [], songId: null },
   autoTried: new Set(),
   backingSearch: false,
+  backing: { status: 'idle', results: [], songId: null },
   cover: { status: 'idle', results: [], songId: null },
 };
 
@@ -562,6 +563,25 @@ function sourceRowHtml(song) {
               </button>`).join('')}</div>`
           : '<p class="empty-line small">No cover + tab videos found.</p>')
         : '';
+  const backingList = ui.backing.songId === song.id ? ui.backing : { status: 'idle', results: [] };
+  const backingHtml = backingList.status === 'loading'
+    ? '<p class="empty-line small">Searching guitar backing tracks…</p>'
+    : backingList.status === 'error'
+      ? '<p class="attach-error">Backing track search is down right now.</p>'
+      : backingList.status === 'done'
+        ? (backingList.results.length
+          ? `<div class="finder-list">${backingList.results.slice(0, 6).map((r) => `
+              <button class="finder-row${audio.backingId === r.videoId ? ' best' : ''}"
+                data-action="practice-attach-backing" data-id="${r.videoId}">
+                ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
+                <span class="song-row-main">
+                  <span class="song-row-title">${esc(r.title)}</span>
+                  <span class="song-row-artist">${esc([r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · '))}</span>
+                </span>
+                <span class="shelf-chev">▶</span>
+              </button>`).join('')}</div>`
+          : '<p class="empty-line small">No backing tracks found.</p>')
+        : '';
   return `<div class="source-row">
       <div class="source-toggle" role="group" aria-label="Audio source">
         <button class="source-btn${!backing ? ' on' : ''}" data-action="practice-source-original">Original</button>
@@ -571,7 +591,7 @@ function sourceRowHtml(song) {
       ${audio.backingId ? '<button class="source-btn cover-btn" data-action="practice-backing-refind" aria-label="Re-find backing track">↻</button>' : ''}
       <button class="source-btn cover-btn${audio.active === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
     </div>
-    ${coverHtml}`;
+    ${backingHtml}${coverHtml}`;
 }
 
 function playerHtml(song) {
@@ -933,10 +953,14 @@ export function handlePracticeAction(action, elBtn) {
     if (audio.active !== 'original') attachAudio(song, { ...audio, active: 'original' });
   } else if (action === 'practice-source-backing') {
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
-    if (audio.backingId) {
+    if (audio.backingId && audio.active !== 'backing') {
       attachAudio(song, { ...audio, active: 'backing' });
+    } else if (ui.backing.songId === song.id && ui.backing.status === 'done') {
+      ui.backing = { status: 'idle', results: [], songId: null };
+      rerender();
     } else if (!ui.backingSearch) {
       ui.backingSearch = true;
+      ui.backing = { status: 'loading', results: [], songId: song.id };
       rerender();
       searchSongs(`${[song.artist, song.title].filter(Boolean).join(' ')} guitar backing track`)
         .then(({ results }) => {
@@ -948,26 +972,30 @@ export function handlePracticeAction(action, elBtn) {
               - (/drumless|no drums|without drums|minus drums|no bass|bassless|vocalless|no vocals/i.test(r.title) ? 40 : 0);
             return (scoreSongMatch(song, b) + bonus(b)) - (scoreSongMatch(song, a) + bonus(a));
           });
-          const best = ranked[0];
-          if (best) {
-            const current = { ...defaultAudio(), ...(songById(song.id).audio || {}) };
-            attachAudio(songById(song.id), { ...current, backingId: best.videoId, active: 'backing' });
-          } else {
-            ui.error = 'No backing track found for this song.';
-            rerender();
-          }
+          ui.backing = { status: 'done', results: ranked, songId: song.id };
+          rerender();
         })
         .catch(() => {
           ui.backingSearch = false;
-          ui.error = 'Backing track search is down right now.';
+          ui.backing = { status: 'error', results: [], songId: song.id };
           rerender();
         });
     }
+  } else if (action === 'practice-attach-backing') {
+    const audio = { ...defaultAudio(), ...(song.audio || {}) };
+    ui.backing = { status: 'idle', results: [], songId: null };
+    attachAudio(song, { ...audio, backingId: elBtn.dataset.id, active: 'backing' });
   } else if (action === 'practice-backing-refind') {
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     updateSong(song.id, { audio: { ...audio, backingId: null, coverId: null, active: 'original' } });
     handlePracticeAction('practice-source-backing', elBtn);
   } else if (action === 'practice-cover-search') {
+    const audio = { ...defaultAudio(), ...(song.audio || {}) };
+    if (audio.coverId && audio.active !== 'cover'
+      && !(ui.cover.songId === song.id && ui.cover.status === 'done')) {
+      attachAudio(song, { ...audio, active: 'cover' });
+      return;
+    }
     if (ui.cover.songId === song.id && ui.cover.status === 'done') {
       ui.cover = { status: 'idle', results: [], songId: null };
       rerender();
