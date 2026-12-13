@@ -567,6 +567,7 @@ function sourceRowHtml(song) {
         <button class="source-btn${backing ? ' on' : ''}" data-action="practice-source-backing">
           ${ui.backingSearch ? 'Finding…' : '🎸 Backing track'}</button>
       </div>
+      ${audio.backingId ? '<button class="source-btn cover-btn" data-action="practice-backing-refind" aria-label="Re-find backing track">↻</button>' : ''}
       <button class="source-btn cover-btn" data-action="practice-cover-search">Cover + tabs</button>
     </div>
     ${coverHtml}`;
@@ -936,12 +937,14 @@ export function handlePracticeAction(action, elBtn) {
     } else if (!ui.backingSearch) {
       ui.backingSearch = true;
       rerender();
-      searchSongs(`${[song.artist, song.title].filter(Boolean).join(' ')} backing track no guitar`)
+      searchSongs(`${[song.artist, song.title].filter(Boolean).join(' ')} guitar backing track`)
         .then(({ results }) => {
           ui.backingSearch = false;
           const ranked = [...results].sort((a, b) => {
-            const bonus = (r) => (/backing track/i.test(r.title) ? 10 : 0)
-              + (/no guitar|without guitar|guitarless/i.test(r.title) ? 6 : 0);
+            const bonus = (r) => (/backing track/i.test(r.title) ? 12 : 0)
+              + (/no guitar|without guitar|guitarless|minus guitar/i.test(r.title) ? 8 : 0)
+              + (/guitar/i.test(r.title) ? 4 : 0)
+              - (/drumless|no drums|without drums|minus drums|no bass|bassless|vocalless|no vocals/i.test(r.title) ? 40 : 0);
             return (scoreSongMatch(song, b) + bonus(b)) - (scoreSongMatch(song, a) + bonus(a));
           });
           const best = ranked[0];
@@ -959,6 +962,10 @@ export function handlePracticeAction(action, elBtn) {
           rerender();
         });
     }
+  } else if (action === 'practice-backing-refind') {
+    const audio = { ...defaultAudio(), ...(song.audio || {}) };
+    updateSong(song.id, { audio: { ...audio, backingId: null, active: 'original' } });
+    handlePracticeAction('practice-source-backing', elBtn);
   } else if (action === 'practice-cover-search') {
     if (ui.cover.songId === song.id && ui.cover.status === 'done') {
       ui.cover = { status: 'idle', results: [], songId: null };
