@@ -331,7 +331,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v12</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v13</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');
