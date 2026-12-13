@@ -1140,3 +1140,16 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .week-picker-list { max-height: 264px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .week-picker-list .week-track-row { padding: 8px 2px; }
 .week-picker-box { padding: 12px 14px; }
+
+/* Practice audio finder */
+.attach-hint { color: var(--dim); font-size: .85rem; margin-top: 6px; }
+.finder-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.finder-row {
+  display: flex; align-items: center; gap: 12px; text-align: left; width: 100%;
+  padding: 10px 12px; border-radius: 14px; cursor: pointer;
+  background: #15151f; border: 1px solid #26263a;
+}
+.finder-row.best { border-color: color-mix(in srgb, #1db954 55%, transparent); }
+.attach-more { margin-top: 14px; }
+.attach-more summary { color: var(--dim); cursor: pointer; font-size: .9rem; padding: 6px 0; }
+.attach-more .attach-wide { margin-top: 8px; }

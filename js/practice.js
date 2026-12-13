@@ -5,6 +5,7 @@
 
 import { state, save, uid, songById, updateSong } from './store.js';
 import { putAudio, getAudio, deleteAudio } from './audio-store.js';
+import { searchSongs, formatDuration } from './search.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -90,6 +91,7 @@ const ui = {
   attachOpen: false,
   addSectionOpen: false,
   error: '',
+  finder: { status: 'idle', results: [], songId: null },
 };
 
 const player = {
@@ -210,6 +212,7 @@ export function loadPracticeSong(songId) {
   ui.attachOpen = false;
   ui.addSectionOpen = false;
   ui.error = '';
+  ui.finder = { status: 'idle', results: [], songId: null };
   // Full setup happens in renderPractice -> setupPlayer.
   player.songId = songId;
   player.needsSetup = true;
@@ -407,6 +410,48 @@ function pickerHtml() {
   </div>`;
 }
 
+
+function finderHtml(song) {
+  const f = ui.finder;
+  if (f.songId !== song.id || f.status === 'idle') {
+    return `<button class="accent-btn attach-wide" data-action="practice-find-audio">
+      ▶ Find audio on YouTube</button>
+      <p class="attach-hint">Searches “${esc([song.artist, song.title].filter(Boolean).join(' '))}” and ranks by artist, title and duration.</p>`;
+  }
+  if (f.status === 'loading') return '<p class="empty-line">Searching YouTube…</p>';
+  if (f.status === 'error') {
+    return `<p class="attach-error">Search is down right now — the public instances aren't answering.</p>
+      <button class="accent-btn attach-wide" data-action="practice-find-audio">Try again</button>`;
+  }
+  if (!f.results.length) return '<p class="empty-line">No matches found.</p>';
+  const rows = f.results.slice(0, 6).map((r, i) => `
+    <button class="finder-row${i === 0 ? ' best' : ''}" data-action="practice-attach-yt" data-id="${r.videoId}">
+      ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
+      <span class="song-row-main">
+        <span class="song-row-title">${esc(r.title)}</span>
+        <span class="song-row-artist">${esc([r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · '))}</span>
+        ${i === 0 ? '<span class="song-row-chips"><span class="mini-chip official-chip">best match — tap to attach</span></span>' : ''}
+      </span>
+    </button>`).join('');
+  return `<div class="finder-list">${rows}</div>`;
+}
+
+function scoreMatch(song, r) {
+  let score = 0;
+  const hay = `${r.title} ${r.channel}`.toLowerCase();
+  const tokens = (text) => String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2);
+  for (const t of tokens(song.title)) if (hay.includes(t)) score += 3;
+  for (const t of tokens(song.artist)) if (hay.includes(t)) score += 2;
+  if (r.official) score += 4;
+  if (song.durationMs && r.durationSec) {
+    const diff = Math.abs(song.durationMs / 1000 - r.durationSec);
+    if (diff <= 3) score += 8; else if (diff <= 8) score += 5;
+    else if (diff <= 20) score += 2; else if (diff > 60) score -= 6;
+  }
+  if (/\b(live|cover|karaoke|instrumental|remix|sped up|slowed)\b/i.test(r.title)) score -= 4;
+  return score;
+}
+
 function attachHtml(song) {
   const audio = { ...defaultAudio(), ...(song.audio || {}) };
   const sourceYt = !audio.kind ? youtubeIdFromUrl(song.sourceUrl) : null;
@@ -425,20 +470,23 @@ function attachHtml(song) {
     ${player.missingFile ? '<p class="attach-error">That audio file is missing on this device — attach it again.</p>' : ''}
     ${current}
     <h2 class="block-heading">${audio.kind ? 'Change audio' : 'Add audio'}</h2>
-    ${sourceYt ? '<button class="accent-btn attach-wide" data-action="practice-use-source">Use source link (YouTube)</button>' : ''}
-    <label class="accent-btn attach-wide file-btn">Pick audio file
-      <input type="file" accept="audio/*" class="practice-file" hidden>
-    </label>
-    <form class="attach-form practice-url-form">
-      <input class="text-input" type="url" name="url" placeholder="Paste audio URL (mp3…)"
-        autocomplete="off" inputmode="url">
-      <button class="cancel-btn" type="submit">Attach</button>
-    </form>
-    <form class="attach-form practice-yt-form">
-      <input class="text-input" type="url" name="url" placeholder="Paste YouTube link"
-        autocomplete="off" inputmode="url">
-      <button class="cancel-btn" type="submit">Attach</button>
-    </form>
+    ${sourceYt ? '<button class="accent-btn attach-wide" data-action="practice-use-source">Use source link (YouTube)</button>' : finderHtml(song)}
+    <details class="attach-more">
+      <summary>More ways</summary>
+      <label class="quiet-btn attach-wide file-btn">Pick audio file
+        <input type="file" accept="audio/*" class="practice-file" hidden>
+      </label>
+      <form class="attach-form practice-yt-form">
+        <input class="text-input" type="url" name="url" placeholder="Paste YouTube link"
+          autocomplete="off" inputmode="url">
+        <button class="cancel-btn" type="submit">Attach</button>
+      </form>
+      <form class="attach-form practice-url-form">
+        <input class="text-input" type="url" name="url" placeholder="Paste audio URL (mp3…)"
+          autocomplete="off" inputmode="url">
+        <button class="cancel-btn" type="submit">Attach</button>
+      </form>
+    </details>
     ${ui.error ? `<p class="attach-error">${esc(ui.error)}</p>` : ''}
     ${audio.kind ? '<button class="cancel-btn" data-action="practice-attach-toggle">Cancel</button>' : ''}
   </div>`;
@@ -828,6 +876,25 @@ export function handlePracticeAction(action, elBtn) {
     ui.attachOpen = !ui.attachOpen;
     ui.error = '';
     rerender();
+  } else if (action === 'practice-find-audio') {
+    ui.finder = { status: 'loading', results: [], songId: song.id };
+    rerender();
+    const query = [song.artist, song.title].filter(Boolean).join(' ');
+    searchSongs(query).then(({ results }) => {
+      if (ui.finder.songId !== song.id) return;
+      ui.finder = {
+        status: 'done', songId: song.id,
+        results: [...results].sort((a, b) => scoreMatch(song, b) - scoreMatch(song, a)),
+      };
+      rerender();
+    }).catch(() => {
+      if (ui.finder.songId !== song.id) return;
+      ui.finder = { status: 'error', results: [], songId: song.id };
+      rerender();
+    });
+  } else if (action === 'practice-attach-yt') {
+    attachAudio(song, { kind: 'youtube', url: null, youtubeId: elBtn.dataset.id, fileName: null });
+    if (!song.sourceUrl) updateSong(song.id, { sourceUrl: `https://www.youtube.com/watch?v=${elBtn.dataset.id}` });
   } else if (action === 'practice-use-source') {
     const id = youtubeIdFromUrl(song.sourceUrl);
     if (id) attachAudio(song, { kind: 'youtube', url: null, youtubeId: id, fileName: null });
