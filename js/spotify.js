@@ -6,13 +6,15 @@ import { state, save, uid } from './store.js';
 
 const KEY = 'gpt-spotify-v1';
 const SCOPES = 'playlist-read-private playlist-read-collaborative';
+// Andrew's own Spotify dev app (public identifier, safe to ship with PKCE).
+export const DEFAULT_CLIENT_ID = '159196d333814c779d662e3ea8396e37';
 
 export function spotifyState() {
+  let stored = {};
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || {};
-  } catch {
-    return {};
-  }
+    stored = JSON.parse(localStorage.getItem(KEY)) || {};
+  } catch { /* fresh */ }
+  return { clientId: DEFAULT_CLIENT_ID, ...stored };
 }
 
 function setSpotifyState(patch) {
@@ -293,4 +295,20 @@ export function saveMapping(playlistId, collectionId) {
 export function disconnectSpotify() {
   const { clientId, mappings } = spotifyState();
   localStorage.setItem(KEY, JSON.stringify({ clientId, mappings }));
+}
+
+export function applySuggestedMappings() {
+  const s = spotifyState();
+  const mappings = { ...(s.mappings || {}) };
+  let applied = 0;
+  for (const playlist of s.playlists || []) {
+    if (mappings[playlist.id]) continue;
+    const suggested = suggestCollectionId(playlist.name);
+    if (suggested) {
+      mappings[playlist.id] = suggested;
+      applied += 1;
+    }
+  }
+  setSpotifyState({ mappings });
+  return applied;
 }

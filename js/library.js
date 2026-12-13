@@ -12,6 +12,7 @@ import { searchSongs, parseSongTitle, formatDuration } from './search.js';
 import {
   spotifyState, isConnected, redirectUri, beginSpotifyLogin, fetchMyPlaylists,
   syncSpotify, saveClientId, saveMapping, disconnectSpotify, suggestCollectionId,
+  applySuggestedMappings,
 } from './spotify.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
@@ -104,7 +105,11 @@ function spotifySection() {
   const playlists = sp.playlists || [];
   const mappings = sp.mappings || {};
   const shelves = state.collections;
-  const rows = playlists.map((pl) => {
+  const ordered = [...playlists].sort((a, b) => {
+    const rank = (pl) => (mappings[pl.id] ? 0 : suggestCollectionId(pl.name) ? 1 : 2);
+    return rank(a) - rank(b);
+  });
+  const rows = ordered.map((pl) => {
     const mapped = mappings[pl.id] || '';
     const suggested = !mapped ? suggestCollectionId(pl.name) : null;
     const options = [`<option value="">— not synced —</option>`]
@@ -127,6 +132,7 @@ function spotifySection() {
     <div class="spotify-actions">
       <button class="accent-btn" data-action="spotify-sync" ${u.busy ? 'disabled' : ''}>${u.busy === 'sync' ? 'Syncing…' : 'Sync now'}</button>
       <button class="quiet-btn" data-action="spotify-refresh-playlists" ${u.busy ? 'disabled' : ''}>${u.busy === 'playlists' ? 'Loading…' : playlists.length ? 'Refresh playlists' : 'Load playlists'}</button>
+      <button class="quiet-btn" data-action="spotify-apply-suggested">Apply suggested mappings</button>
       <button class="quiet-btn" data-action="spotify-disconnect">Disconnect</button>
     </div>
     ${messages}${last}${results}
@@ -566,6 +572,13 @@ export function handleLibraryAction(action, el, rerender) {
   } else if (action === 'spotify-disconnect') {
     disconnectSpotify();
     ui.spotify.notice = 'Disconnected. Mappings kept for next time.';
+    rerender();
+  } else if (action === 'spotify-apply-suggested') {
+    const applied = applySuggestedMappings();
+    ui.spotify.notice = applied
+      ? `Mapped ${applied} playlists by name — check the dropdowns, then Sync now.`
+      : 'No new name matches to map.';
+    buzz(15);
     rerender();
   } else if (action === 'spotify-refresh-playlists') {
     ui.spotify.busy = 'playlists'; ui.spotify.error = ''; rerender();
