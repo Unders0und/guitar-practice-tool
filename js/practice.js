@@ -80,7 +80,7 @@ export function defaultPractice() {
 }
 
 export function defaultAudio() {
-  return { kind: null, url: null, youtubeId: null, fileName: null, backingId: null, active: 'original' };
+  return { kind: null, url: null, youtubeId: null, fileName: null, backingId: null, coverId: null, active: 'original' };
 }
 
 // --- Player state (module-level; survives re-renders, not tab switches) ---
@@ -308,7 +308,8 @@ async function setupPlayer(song) {
     const mount = player.root.querySelector('#yt-mount');
     if (!mount) return;
     player.yt = new window.YT.Player(mount, {
-      videoId: audio.active === 'backing' && audio.backingId ? audio.backingId : audio.youtubeId,
+      videoId: (audio.active === 'backing' && audio.backingId) ? audio.backingId
+        : (audio.active === 'cover' && audio.coverId) ? audio.coverId : audio.youtubeId,
       playerVars: { rel: 0, playsinline: 1 },
       events: {
         onReady: () => {
@@ -550,15 +551,15 @@ function sourceRowHtml(song) {
       : cover.status === 'done'
         ? (cover.results.length
           ? `<div class="finder-list">${cover.results.slice(0, 6).map((r) => `
-              <a class="finder-row" href="https://www.youtube.com/watch?v=${r.videoId}"
-                target="_blank" rel="noopener noreferrer">
+              <button class="finder-row${audio.coverId === r.videoId ? ' best' : ''}"
+                data-action="practice-attach-cover" data-id="${r.videoId}">
                 ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
                 <span class="song-row-main">
                   <span class="song-row-title">${esc(r.title)}</span>
                   <span class="song-row-artist">${esc([r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · '))}</span>
                 </span>
-                <span class="shelf-chev">↗</span>
-              </a>`).join('')}</div>`
+                <span class="shelf-chev">▶</span>
+              </button>`).join('')}</div>`
           : '<p class="empty-line small">No cover + tab videos found.</p>')
         : '';
   return `<div class="source-row">
@@ -568,7 +569,7 @@ function sourceRowHtml(song) {
           ${ui.backingSearch ? 'Finding…' : '🎸 Backing track'}</button>
       </div>
       ${audio.backingId ? '<button class="source-btn cover-btn" data-action="practice-backing-refind" aria-label="Re-find backing track">↻</button>' : ''}
-      <button class="source-btn cover-btn" data-action="practice-cover-search">Cover + tabs</button>
+      <button class="source-btn cover-btn${audio.active === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
     </div>
     ${coverHtml}`;
 }
@@ -964,7 +965,7 @@ export function handlePracticeAction(action, elBtn) {
     }
   } else if (action === 'practice-backing-refind') {
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
-    updateSong(song.id, { audio: { ...audio, backingId: null, active: 'original' } });
+    updateSong(song.id, { audio: { ...audio, backingId: null, coverId: null, active: 'original' } });
     handlePracticeAction('practice-source-backing', elBtn);
   } else if (action === 'practice-cover-search') {
     if (ui.cover.songId === song.id && ui.cover.status === 'done') {
@@ -990,6 +991,10 @@ export function handlePracticeAction(action, elBtn) {
         ui.cover = { status: 'error', results: [], songId: song.id };
         rerender();
       });
+  } else if (action === 'practice-attach-cover') {
+    const audio = { ...defaultAudio(), ...(song.audio || {}) };
+    ui.cover = { status: 'idle', results: [], songId: null };
+    attachAudio(song, { ...audio, coverId: elBtn.dataset.id, active: 'cover' });
   } else if (action === 'practice-find-audio') {
     ui.finder = { status: 'loading', results: [], songId: song.id };
     rerender();
