@@ -22,6 +22,7 @@ let current = 'today';
 let practiceReturn = 'today';
 
 function render() {
+  view.dataset.tab = current;
   if (current === 'today') {
     renderToday(view);
   } else if (current === 'week') {
@@ -136,7 +137,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=22')
+  navigator.serviceWorker.register('sw.js?v=23')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

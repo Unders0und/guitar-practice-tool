@@ -92,6 +92,7 @@ const ui = {
   addSectionOpen: false,
   error: '',
   finder: { status: 'idle', results: [], songId: null },
+  autoTried: new Set(),
 };
 
 const player = {
@@ -216,6 +217,33 @@ export function loadPracticeSong(songId) {
   // Full setup happens in renderPractice -> setupPlayer.
   player.songId = songId;
   player.needsSetup = true;
+  const song = songById(songId);
+  if (song && !(song.audio && song.audio.kind) && !ui.autoTried.has(songId)) {
+    ui.autoTried.add(songId);
+    ui.finder = { status: 'loading', results: [], songId };
+    searchSongs([song.artist, song.title].filter(Boolean).join(' '))
+      .then(({ results }) => {
+        const ranked = [...results].sort(
+          (a, b) => scoreSongMatch(song, b) - scoreSongMatch(song, a),
+        );
+        const best = ranked[0];
+        if (best && scoreSongMatch(song, best) > 0) {
+          attachAudio(song, {
+            kind: 'youtube', url: null, youtubeId: best.videoId, fileName: null,
+          });
+          if (!song.sourceUrl) {
+            updateSong(song.id, { sourceUrl: `https://www.youtube.com/watch?v=${best.videoId}` });
+          }
+        } else {
+          ui.finder = { status: 'done', results: ranked, songId };
+          if (player.root && player.songId === songId) renderPractice(player.root);
+        }
+      })
+      .catch(() => {
+        ui.finder = { status: 'error', results: [], songId };
+        if (player.root && player.songId === songId) renderPractice(player.root);
+      });
+  }
 }
 
 async function decodePeaks(arrayBuffer) {
@@ -418,7 +446,7 @@ function finderHtml(song) {
       ▶ Find audio on YouTube</button>
       <p class="attach-hint">Searches “${esc([song.artist, song.title].filter(Boolean).join(' '))}” and ranks by artist, title and duration.</p>`;
   }
-  if (f.status === 'loading') return '<p class="empty-line">Searching YouTube…</p>';
+  if (f.status === 'loading') return '<p class="empty-line">Finding best match on YouTube…</p>';
   if (f.status === 'error') {
     return `<p class="attach-error">Search is down right now — the public instances aren't answering.</p>
       <button class="accent-btn attach-wide" data-action="practice-find-audio">Try again</button>`;
@@ -446,8 +474,8 @@ function attachHtml(song) {
       <button class="attach-remove" data-action="practice-remove-audio">Remove</button></p>`
     : '';
   if (audio.kind && !ui.attachOpen) {
-    return `<div class="attach-block">${current}
-      <button class="note-pill-btn" data-action="practice-attach-toggle">Change audio</button>
+    return `<div class="attach-block attach-compact">${current}
+      <button class="attach-change" data-action="practice-attach-toggle">Change</button>
     </div>`;
   }
   return `<div class="attach-block">
