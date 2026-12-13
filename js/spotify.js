@@ -196,15 +196,22 @@ async function fetchPlaylistTracks(playlistId) {
 // --- Mapping suggestion by playlist name ---
 
 export function suggestCollectionId(playlistName) {
-  const name = String(playlistName || '').toLowerCase();
-  const workout = name.includes('workout') || name.includes('(b)') || name.includes('🎯');
-  let base = null;
-  if (name.includes('jam')) base = 'jam';
-  else if (name.includes('jack white') || /(^|[^a-z])jw([^a-z]|$)/.test(name)) base = 'jw';
-  else if (/(^|[^a-z])rei([^a-z]|$)/.test(name)) base = 'rei';
-  else if (name.includes('rhythm')) base = 'rhythm';
-  else if (name.includes('speed')) base = 'speed';
-  else if (name.includes('tapping')) base = 'tapping';
+  // Conservative on purpose: only Andrew's core playlist naming pattern.
+  // Lookalikes (Rei collections, Halloween Jam...) are never auto-mapped;
+  // he imports those manually if he wants them.
+  const raw = String(playlistName || '');
+  const workout = raw.includes('(B)') || raw.includes('🎯');
+  const name = raw.toLowerCase()
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+    .replace(/\(b\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const bases = {
+    jw: 'jw', 'jack white': 'jw', rei: 'rei', rhythm: 'rhythm',
+    speed: 'speed', tapping: 'tapping', jam: 'jam', 'want jam': 'jam',
+  };
+  let base = bases[name] || null;
+  if (!base && /^jam #\d+$/.test(name)) base = 'jam';
   if (!base) return null;
   return workout ? `${base}-workout` : base;
 }
@@ -311,4 +318,36 @@ export function applySuggestedMappings() {
   }
   setSpotifyState({ mappings });
   return applied;
+}
+
+// Remove songs that only came from now-unmapped playlists and carry no
+// personal data (notes, sections, ear-copy, audio, custom shelves).
+export function cleanupUnmappedSpotifySongs() {
+  const mappings = spotifyState().mappings || {};
+  const standingOrWorkout = new Set(
+    state.collections.filter((c) => c.kind !== 'custom').map((c) => c.id),
+  );
+  const before = state.songs.length;
+  state.songs = state.songs.filter((song) => {
+    if (!song.spotifyId || !song.spotifyPlaylists || !song.spotifyPlaylists.length) return true;
+    if (song.spotifyPlaylists.some((id) => mappings[id])) return true;
+    const personal = song.notes || song.chords || song.tone || song.tuning || song.key
+      || (song.sections && song.sections.length)
+      || (song.earCopy && song.earCopy !== 'none')
+      || (song.audio && (song.audio.youtubeId || song.audio.url || song.audio.fileName))
+      || song.graduatedAt
+      || song.collectionIds.some((id) => !standingOrWorkout.has(id));
+    return Boolean(personal);
+  });
+  save();
+  return before - state.songs.length;
+}
+
+export function spotifyEmbedHtml(song) {
+  if (!song || !song.spotifyId) return '';
+  return `<div class="spotify-embed"><iframe
+    src="https://open.spotify.com/embed/track/${song.spotifyId}?utm_source=generator&theme=0"
+    width="100%" height="80" frameborder="0" loading="lazy"
+    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+    title="Spotify player"></iframe></div>`;
 }

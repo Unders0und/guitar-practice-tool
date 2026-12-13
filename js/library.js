@@ -12,7 +12,7 @@ import { searchSongs, parseSongTitle, formatDuration } from './search.js';
 import {
   spotifyState, isConnected, redirectUri, beginSpotifyLogin, fetchMyPlaylists,
   syncSpotify, saveClientId, saveMapping, disconnectSpotify, suggestCollectionId,
-  applySuggestedMappings,
+  applySuggestedMappings, cleanupUnmappedSpotifySongs, spotifyEmbedHtml,
 } from './spotify.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
@@ -32,7 +32,8 @@ const ui = {
   keepSearchFocus: false,
   // In-app YouTube search (slice 4). collectionId null = Library top.
   yt: { status: 'idle', query: '', results: [], collectionId: null, token: 0, added: new Set() },
-  spotify: { busy: '', error: '', notice: '', setupOpen: false },
+  spotify: { busy: '', error: '', notice: '', setupOpen: false, cleanupConfirm: false },
+  spotifyPlayingId: null,
 };
 
 const EAR_COPY = [
@@ -133,6 +134,7 @@ function spotifySection() {
       <button class="accent-btn" data-action="spotify-sync" ${u.busy ? 'disabled' : ''}>${u.busy === 'sync' ? 'Syncing…' : 'Sync now'}</button>
       <button class="quiet-btn" data-action="spotify-refresh-playlists" ${u.busy ? 'disabled' : ''}>${u.busy === 'playlists' ? 'Loading…' : playlists.length ? 'Refresh playlists' : 'Load playlists'}</button>
       <button class="quiet-btn" data-action="spotify-apply-suggested">Apply suggested mappings</button>
+      <button class="quiet-btn" data-action="spotify-cleanup">${u.cleanupConfirm ? 'Tap again to remove unmapped songs' : 'Clean up unmapped'}</button>
       <button class="quiet-btn" data-action="spotify-disconnect">Disconnect</button>
     </div>
     ${messages}${last}${results}
@@ -224,14 +226,22 @@ function songRow(song, color = '#05d9e8') {
     song.earCopy === 'completed' ? '<span class="mini-chip ear-chip done">耳コピー完了</span>' : '',
   ].join('');
   const initial = (song.title.trim()[0] || '♪').toUpperCase();
-  return `<button class="song-row lib-song-row" data-action="open-song" data-id="${song.id}" style="--cat:${color}">
-    <span class="song-tile" aria-hidden="true">${esc(initial)}</span>
-    <span class="song-row-main">
-      <span class="song-row-title">${esc(song.title)}</span>
-      ${song.artist ? `<span class="song-row-artist">${esc(song.artist)}</span>` : ''}
-      ${chips ? `<span class="song-row-chips">${chips}</span>` : ''}
-    </span>
-  </button>`;
+  const playing = ui.spotifyPlayingId === song.id;
+  return `<div class="song-row-wrap">
+    <div class="song-row lib-song-row" style="--cat:${color}">
+      <button class="song-row-open" data-action="open-song" data-id="${song.id}">
+        <span class="song-tile" aria-hidden="true">${esc(initial)}</span>
+        <span class="song-row-main">
+          <span class="song-row-title">${esc(song.title)}</span>
+          ${song.artist ? `<span class="song-row-artist">${esc(song.artist)}</span>` : ''}
+          ${chips ? `<span class="song-row-chips">${chips}</span>` : ''}
+        </span>
+      </button>
+      ${song.spotifyId ? `<button class="spotify-play-btn${playing ? ' on' : ''}" data-action="spotify-play-toggle"
+        data-id="${song.id}" aria-label="${playing ? 'Hide' : 'Play'} Spotify audio for ${esc(song.title)}">${playing ? '×' : '▶'}</button>` : ''}
+    </div>
+    ${playing ? spotifyEmbedHtml(song) : ''}
+  </div>`;
 }
 
 function listView(collectionId) {
@@ -453,6 +463,7 @@ function songView(songId, from) {
     <input class="song-artist-input" type="text" data-field="artist" value="${esc(song.artist)}"
       placeholder="Artist" autocomplete="off" aria-label="Artist">
     <button class="accent-btn practice-song-btn" data-action="practice-song" data-id="${song.id}">▶ Practice</button>
+    ${spotifyEmbedHtml(song)}
     <div class="song-block">
       ${chipRow('耳コピー', 'set-earcopy', EAR_COPY, song.earCopy)}
     </div>
@@ -579,6 +590,21 @@ export function handleLibraryAction(action, el, rerender) {
       ? `Mapped ${applied} playlists by name — check the dropdowns, then Sync now.`
       : 'No new name matches to map.';
     buzz(15);
+    rerender();
+  } else if (action === 'spotify-cleanup') {
+    if (!ui.spotify.cleanupConfirm) {
+      ui.spotify.cleanupConfirm = true;
+      ui.spotify.notice = 'This removes songs that only came from unmapped playlists and have no notes/audio of yours.';
+      rerender();
+      return;
+    }
+    const removed = cleanupUnmappedSpotifySongs();
+    ui.spotify.cleanupConfirm = false;
+    ui.spotify.notice = removed ? `Removed ${removed} unmapped songs.` : 'Nothing to clean up.';
+    buzz(15);
+    rerender();
+  } else if (action === 'spotify-play-toggle') {
+    ui.spotifyPlayingId = ui.spotifyPlayingId === el.dataset.id ? null : el.dataset.id;
     rerender();
   } else if (action === 'spotify-refresh-playlists') {
     ui.spotify.busy = 'playlists'; ui.spotify.error = ''; rerender();

@@ -10,6 +10,7 @@ import {
   collectionById, songsInCollection, focusCollectionId, songById,
   workoutSong, weekSetup, setWeekSetup, addNote, deleteNote,
 } from './store.js';
+import { spotifyEmbedHtml } from './spotify.js';
 
 const buzz = (ms = 15) => { if (navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => (
@@ -32,6 +33,7 @@ const ui = {
   noteEditorOpen: false,
   shelvesOpen: false,
   graduatedOpen: null,
+  spotifyPlayingId: null,
 };
 
 function sundayOf(date) {
@@ -80,15 +82,22 @@ function playlistBlock({ title, collectionId, listOpen, toggleAction, emptyText 
     </div>`;
   }
   const songs = songsInCollection(collection.id);
-  const rows = songs.map((song, i) => `
-    <button class="week-track-row" data-action="practice-song" data-id="${song.id}">
-      <span class="week-track-num">${i + 1}</span>
-      <span class="week-track-main">
-        <span class="week-track-title">${esc(song.title)}</span>
-        ${song.artist ? `<span class="week-track-artist">${esc(song.artist)}</span>` : ''}
-      </span>
-      <span class="shelf-chev">›</span>
-    </button>`).join('');
+  const rows = songs.map((song, i) => {
+    const playing = ui.spotifyPlayingId === song.id;
+    return `<div class="week-track-wrap">
+      <div class="week-track-row static">
+        <span class="week-track-num">${i + 1}</span>
+        <button class="week-track-main week-track-open" data-action="practice-song" data-id="${song.id}">
+          <span class="week-track-title">${esc(song.title)}</span>
+          ${song.artist ? `<span class="week-track-artist">${esc(song.artist)}</span>` : ''}
+        </button>
+        ${song.spotifyId ? `<button class="spotify-play-btn${playing ? ' on' : ''}" data-action="week-spotify-play"
+          data-id="${song.id}" aria-label="${playing ? 'Hide' : 'Play'} Spotify audio for ${esc(song.title)}">${playing ? '×' : '▶'}</button>` : ''}
+        <span class="shelf-chev">›</span>
+      </div>
+      ${playing ? spotifyEmbedHtml(song) : ''}
+    </div>`;
+  }).join('');
   return `<div class="week-block">
     <div class="week-block-head">
       <p class="week-eyebrow">${esc(title)}</p>
@@ -331,7 +340,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v15</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v16</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');
@@ -355,7 +364,10 @@ function graduate(songId, fromCollectionId, toCollectionId, setupKey) {
 
 export function handleWeekAction(action, el, rerender) {
   const focusId = focusCollectionId();
-  if (action === 'week-toggle-rotation') {
+  if (action === 'week-spotify-play') {
+    ui.spotifyPlayingId = ui.spotifyPlayingId === el.dataset.id ? null : el.dataset.id;
+    rerender();
+  } else if (action === 'week-toggle-rotation') {
     ui.rotationOpen = !(ui.rotationOpen ?? !state.focus);
     rerender();
   } else if (action === 'week-pick-focus' || action === 'week-pick-suggested') {
