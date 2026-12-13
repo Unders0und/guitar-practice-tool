@@ -1194,3 +1194,5 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 }
 .attach-compact .attach-current { margin: 0; font-size: .85rem; }
 .attach-change { color: var(--dim); font-size: .85rem; padding: 8px 10px; cursor: pointer; }
+.card-text { width: 100%; }
+.card-link { box-sizing: border-box; align-self: stretch; }
