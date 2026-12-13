@@ -1212,3 +1212,10 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .cover-btn { border: 1px solid #26263a; border-radius: 999px; }
 .attach-tiny { display: flex; justify-content: flex-end; margin-top: -4px; }
 .attach-tiny .attach-change { font-size: .78rem; padding: 4px 6px; opacity: .75; }
+
+/* Stable 3-source toggle + thin seek bar */
+.source-row { display: block; }
+.source-toggle-3 { display: flex; width: 100%; }
+.source-toggle-3 .source-btn { flex: 1; text-align: center; padding: 10px 6px; white-space: nowrap; }
+.seek-wrap { padding: 10px 2px 4px; cursor: pointer; touch-action: none; }
+.seek-wrap .progress-track { height: 6px; }

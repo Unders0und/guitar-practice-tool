@@ -583,13 +583,11 @@ function sourceRowHtml(song) {
           : '<p class="empty-line small">No backing tracks found.</p>')
         : '';
   return `<div class="source-row">
-      <div class="source-toggle" role="group" aria-label="Audio source">
-        <button class="source-btn${!backing ? ' on' : ''}" data-action="practice-source-original">Original</button>
-        <button class="source-btn${backing ? ' on' : ''}" data-action="practice-source-backing">
-          ${ui.backingSearch ? 'Finding…' : '🎸 Backing track'}</button>
+      <div class="source-toggle source-toggle-3" role="group" aria-label="Audio source">
+        <button class="source-btn${audio.active === 'original' ? ' on' : ''}" data-action="practice-source-original">Original</button>
+        <button class="source-btn${audio.active === 'backing' ? ' on' : ''}" data-action="practice-source-backing">🎸 Backing</button>
+        <button class="source-btn${audio.active === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
       </div>
-      ${audio.backingId ? '<button class="source-btn cover-btn" data-action="practice-backing-refind" aria-label="Re-find backing track">↻</button>' : ''}
-      <button class="source-btn cover-btn${audio.active === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
     </div>
     ${backingHtml}${coverHtml}`;
 }
@@ -613,9 +611,8 @@ function playerHtml(song) {
     <div class="practice-chips">${chips}</div>
     ${audio.kind === 'youtube' ? '<div class="yt-wrap"><div id="yt-mount"></div></div>' : ''}
     ${audio.kind ? `
-    <div class="wave-wrap">
-      <canvas class="wave" height="96" aria-label="Seek"></canvas>
-      <div class="progress-track" hidden>
+    <div class="wave-wrap seek-wrap" aria-label="Seek">
+      <div class="progress-track">
         <div class="progress-region"></div>
         <div class="progress-fill"></div>
         <div class="progress-marker marker-a" hidden>A</div>
@@ -756,7 +753,7 @@ function syncUI() {
 function drawWave() {
   const canvas = el('.wave');
   const track = el('.progress-track');
-  if (!canvas) return;
+  if (!canvas) { if (track) track.hidden = false; return; }
   const song = currentSong();
   if (!player.peaks) {
     canvas.hidden = true;
@@ -951,6 +948,10 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-source-original') {
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     if (audio.active !== 'original') attachAudio(song, { ...audio, active: 'original' });
+    else {
+      ui.attachOpen = !ui.attachOpen;
+      rerender();
+    }
   } else if (action === 'practice-source-backing') {
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     if (audio.backingId && audio.active !== 'backing') {
