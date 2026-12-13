@@ -43,18 +43,44 @@ const statusLabel = (s) => (STATUS.find(([v]) => v === s) || STATUS[0])[1];
 
 // --- Collections grid ---
 
-function collectionCard(c) {
+function statusCounts(songs) {
+  const c = { learned: 0, learning: 0, want: 0 };
+  for (const song of songs) if (song.status in c) c[song.status] += 1;
+  return c;
+}
+
+function shelfCard(c) {
+  const songs = songsInCollection(c.id);
+  const preview = songs.slice(0, 2).map((x) => x.title).join(' · ');
+  return `<button class="shelf-card${songs.length ? '' : ' is-empty'}"
+      data-action="open-collection" data-id="${c.id}" style="--cat:${c.color}">
+    <span class="shelf-top"><span class="shelf-dot"></span>
+      <span class="shelf-count">${songs.length || '—'}</span></span>
+    <span class="shelf-name">${esc(c.name)}</span>
+    <span class="shelf-preview">${esc(preview || 'Nothing here yet')}</span>
+  </button>`;
+}
+
+function shelfRow(c, hint = '') {
   const count = songsInCollection(c.id).length;
-  return `<button class="collection-card" data-action="open-collection" data-id="${c.id}"
-      style="--cat:${c.color}">
-    <span class="collection-name">${esc(c.name)}</span>
-    <span class="collection-count">${plural(count)}</span>
+  return `<button class="shelf-row${count ? '' : ' is-empty'}"
+      data-action="open-collection" data-id="${c.id}" style="--cat:${c.color}">
+    <span class="shelf-dot"></span>
+    <span class="shelf-row-name">${esc(c.name)}</span>
+    ${hint ? `<span class="shelf-row-hint">${esc(hint)}</span>` : ''}
+    <span class="shelf-row-count">${count || ''}</span>
+    <span class="shelf-chev">›</span>
   </button>`;
 }
 
 function collectionsView() {
   const total = state.songs.length;
-  const cards = [...SMART_COLLECTIONS, ...state.collections].map(collectionCard).join('');
+  const counts = statusCounts(state.songs);
+  const standing = state.collections.filter((c) => c.kind === 'standing');
+  const workouts = state.collections.filter((c) => c.kind === 'workout');
+  const custom = state.collections.filter((c) => c.kind === 'custom');
+  const smart = SMART_COLLECTIONS.filter((c) => c.id !== 'all');
+  const all = SMART_COLLECTIONS.find((c) => c.id === 'all');
   const addForm = ui.addCollectionOpen ? `<form class="inline-form add-collection-form">
       <input class="text-input" type="text" name="name" placeholder="Collection name"
         autocomplete="off" enterkeyhint="done" autofocus>
@@ -62,16 +88,48 @@ function collectionsView() {
       <button class="cancel-btn" type="button" data-action="add-collection-cancel">Cancel</button>
     </form>` : '';
   return `
-    <h1 class="lib-title">Library</h1>
-    <p class="lib-sub">${plural(total)} in your repertoire</p>
+    <header class="lib-header">
+      <p class="eyebrow">Repertoire</p>
+      <h1 class="lib-title">Library</h1>
+      <p class="lib-sub">${total ? `${plural(total)} · ${counts.learned} learned · ${counts.learning} learning` : 'Your songs live here, not in a streaming catalogue.'}</p>
+    </header>
     ${ytSearchBar('', 'Search songs to add…')}
-    <div class="collection-grid">
-      ${cards}
-      <button class="collection-card add-card" data-action="add-collection-open">
-        <span class="collection-name">+ Collection</span>
-        <span class="collection-count">New collection</span>
-      </button>
-    </div>
+    <button class="all-songs-card" data-action="open-collection" data-id="all" style="--cat:${all.color}">
+      <span class="all-songs-main">
+        <span class="all-songs-name">All Songs</span>
+        <span class="all-songs-sub">${total ? `${counts.want} want · ${counts.learning} learning · ${counts.learned} learned` : 'Start with a search above'}</span>
+      </span>
+      <span class="all-songs-count">${total}</span>
+    </button>
+    <button class="week-link-card" data-action="open-week-tab">
+      <span class="week-link-main">
+        <span class="week-link-name">This week</span>
+        <span class="week-link-sub">Set rotation, workout and jam song</span>
+      </span>
+      <span class="shelf-chev">›</span>
+    </button>
+    <section class="lib-section">
+      <h2 class="lib-section-title">Playable</h2>
+      <p class="lib-section-sub">Rotation repertoire you can just play — plus Jam.</p>
+      <div class="shelf-grid">${standing.map(shelfCard).join('')}</div>
+    </section>
+    <section class="lib-section">
+      <h2 class="lib-section-title">Working on</h2>
+      <p class="lib-section-sub">Mirrors Playable — each workout graduates to its shelf.</p>
+      <div class="shelf-list">${workouts.map((c) => shelfRow(c)).join('')}</div>
+    </section>
+    <section class="lib-section">
+      <h2 class="lib-section-title">More shelves</h2>
+      <div class="shelf-list">
+        ${smart.map((c) => shelfRow(c)).join('')}
+        ${custom.map((c) => shelfRow(c)).join('')}
+        <button class="shelf-row add-row-btn" data-action="add-collection-open">
+          <span class="shelf-dot add-dot">+</span>
+          <span class="shelf-row-name">New collection</span>
+          <span class="shelf-chev">›</span>
+        </button>
+      </div>
+    </section>
     ${addForm}`;
 }
 
@@ -90,14 +148,16 @@ function sortedSongs(songs) {
   return list;
 }
 
-function songRow(song) {
+function songRow(song, color = '#05d9e8') {
   const chips = [
     song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
     song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
     song.earCopy === 'in-progress' ? '<span class="mini-chip ear-chip">耳コピー中</span>' : '',
     song.earCopy === 'completed' ? '<span class="mini-chip ear-chip done">耳コピー完了</span>' : '',
   ].join('');
-  return `<button class="song-row" data-action="open-song" data-id="${song.id}">
+  const initial = (song.title.trim()[0] || '♪').toUpperCase();
+  return `<button class="song-row lib-song-row" data-action="open-song" data-id="${song.id}" style="--cat:${color}">
+    <span class="song-tile" aria-hidden="true">${esc(initial)}</span>
     <span class="song-row-main">
       <span class="song-row-title">${esc(song.title)}</span>
       ${song.artist ? `<span class="song-row-artist">${esc(song.artist)}</span>` : ''}
@@ -133,13 +193,16 @@ function listView(collectionId) {
     </form>` : '';
 
   const body = songs.length
-    ? `<div class="song-list">${songs.map(songRow).join('')}</div>`
-    : `<p class="empty-line">${q ? 'No songs match that search.' : 'No songs here yet.'}</p>`;
+    ? `<div class="song-list">${songs.map((song) => songRow(song, collection.color)).join('')}</div>`
+    : `<div class="lib-empty"><p>${q ? 'No songs match that search.' : 'Nothing here yet.'}</p>
+        <p class="lib-empty-sub">Search below and tap + — it lands here with audio attached.</p></div>`;
 
   return `
     <button class="back-btn" data-action="back-collections">‹ Library</button>
-    <h1 class="lib-title" style="--cat:${collection.color}">${esc(collection.name)}<span class="focus-dot">.</span></h1>
-    <p class="lib-sub">${plural(songsInCollection(collectionId).length)}</p>
+    <header class="lib-header">
+      <h1 class="lib-title lib-title-collection" style="--cat:${collection.color}"><span class="shelf-dot big"></span>${esc(collection.name)}</h1>
+      <p class="lib-sub">${plural(songsInCollection(collectionId).length)}</p>
+    </header>
     <input class="text-input search-input" type="search" placeholder="Search songs…"
       value="${esc(ui.search)}" autocomplete="off">
     <div class="sort-row">${sortChips}</div>
@@ -324,15 +387,22 @@ function songView(songId, from) {
     <input class="song-artist-input" type="text" data-field="artist" value="${esc(song.artist)}"
       placeholder="Artist" autocomplete="off" aria-label="Artist">
     <button class="accent-btn practice-song-btn" data-action="practice-song" data-id="${song.id}">▶ Practice</button>
-    ${chipRow('Status', 'set-status', STATUS, song.status)}
-    ${chipRow('耳コピー', 'set-earcopy', EAR_COPY, song.earCopy)}
-    ${fieldRow('Tuning', 'tuning', song.tuning, 'placeholder="EADGBE, Drop D…"')}
-    ${fieldRow('Key', 'key', song.key, 'placeholder="B Harmonic Minor"')}
-    ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
-    ${fieldRow('Chords', 'chords', song.chords, 'placeholder="Am – F – C – G"')}
-    ${fieldRow('Tone', 'tone', song.tone, 'placeholder="Pocket-amp patch"')}
-    ${fieldRow('Source', 'sourceUrl', song.sourceUrl, 'placeholder="https://…" inputmode="url"')}
-    ${sourceLink}
+    <div class="song-block">
+      ${chipRow('Status', 'set-status', STATUS, song.status)}
+      ${chipRow('耳コピー', 'set-earcopy', EAR_COPY, song.earCopy)}
+    </div>
+    <div class="song-block">
+      <h2 class="block-heading">Details</h2>
+      <div class="field-grid">
+        ${fieldRow('Tuning', 'tuning', song.tuning, 'placeholder="EADGBE, Drop D…"')}
+        ${fieldRow('Key', 'key', song.key, 'placeholder="B Harmonic Minor"')}
+        ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
+        ${fieldRow('Tone', 'tone', song.tone, 'placeholder="Pocket-amp patch"')}
+      </div>
+      ${fieldRow('Chords', 'chords', song.chords, 'placeholder="Am – F – C – G"')}
+      ${fieldRow('Source', 'sourceUrl', song.sourceUrl, 'placeholder="https://…" inputmode="url"')}
+      ${sourceLink}
+    </div>
     <div class="song-block">
       <h2 class="block-heading">Notes</h2>
       <textarea class="song-notes" data-field="notes"
@@ -341,6 +411,18 @@ function songView(songId, from) {
     ${sectionsBlock(song)}
     ${collectionsBlock(song)}
     ${deleteBlock}`;
+}
+
+// Cross-tab entry (Notes -> song card). Back lands on All Songs.
+export function openCollectionInLibrary(id) {
+  ui.view = { type: 'list', collectionId: id };
+  ui.search = '';
+  ui.addSongOpen = false;
+}
+
+export function openSongInLibrary(id) {
+  ui.view = { type: 'song', songId: id, from: 'all' };
+  ui.deleteConfirm = false;
 }
 
 export function renderLibrary(root) {

@@ -50,6 +50,7 @@ const STANDING = [
   ['rei', 'REI', '#e07a5f'],
   ['rhythm', 'RHYTHM', '#2a9d8f'],
   ['speed', 'SPEED', '#e9c46a'],
+  ['tapping', 'TAPPING', '#8b7fd4'],
   ['jam', 'JAM', '#ff2a6d'],
 ];
 
@@ -170,24 +171,47 @@ export function toggleSongCollection(songId, collectionId) {
 }
 
 // Focus category -> standing collection id (others have no playlist yet).
-const FOCUS_COLLECTION = { SPEED: 'speed', 'JACK WHITE': 'jw', REI: 'rei', RHYTHM: 'rhythm' };
+const FOCUS_COLLECTION = { SPEED: 'speed', 'JACK WHITE': 'jw', REI: 'rei', RHYTHM: 'rhythm', TAPPING: 'tapping' };
 
 export function focusCollectionId() {
   return (state.focus && FOCUS_COLLECTION[state.focus]) || null;
 }
 
-// First 'learning' song in a workout collection = current workout song.
+// This week's setup (This week tab): explicit picks win over inference.
+export function setWeekSetup(patch) {
+  state.weekSetup = { ...(state.weekSetup || {}), ...patch };
+  save();
+}
+
+export function weekSetup() {
+  return state.weekSetup || {};
+}
+
+// Current workout song: the This-week pick if it is still in the workout
+// shelf, else the first 'learning' song there.
 export function workoutSong(collectionId) {
   if (!collectionId) return null;
-  return songsInCollection(`${collectionId}-workout`)
+  const shelf = songsInCollection(`${collectionId}-workout`);
+  const setup = weekSetup();
+  const pickedId = collectionId === 'jam'
+    ? setup.jamWorkoutSongId
+    : setup.weeklyWorkoutSongId;
+  const picked = shelf.find((s) => s.id === pickedId);
+  if (picked) return picked;
+  return shelf
     .filter((s) => s.status === 'learning')
     .sort((a, b) => a.createdAt - b.createdAt)[0] || null;
+}
+
+export function jamSong() {
+  const id = weekSetup().jamSongId;
+  return songsInCollection('jam').find((s) => s.id === id) || null;
 }
 
 function load() {
   const fresh = {
     focus: null, focusPickedDate: null, crossed: [], touches: {}, notes: [],
-    songs: [], collections: seedCollections(), lastPracticeSongId: null,
+    songs: [], collections: seedCollections(), lastPracticeSongId: null, weekSetup: {},
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -204,6 +228,18 @@ function load() {
         if (!song.practice) song.practice = { a: null, b: null, speed: 1, loop: false };
       }
       if (!('lastPracticeSongId' in s)) s.lastPracticeSongId = null;
+      if (!s.weekSetup || typeof s.weekSetup !== 'object') s.weekSetup = {};
+      // Migrate pre-TAPPING shelves: playable mirrors the rotation
+      // repertoire (REI/JW/RHYTHM/SPEED/TAPPING) plus Jam, and Working
+      // on mirrors it with a workout shelf for each.
+      const ensureShelf = (shelf, beforeId) => {
+        if (s.collections.some((c) => c.id === shelf.id)) return;
+        const at = s.collections.findIndex((c) => c.id === beforeId);
+        if (at >= 0) s.collections.splice(at, 0, shelf);
+        else s.collections.push(shelf);
+      };
+      ensureShelf({ id: 'tapping', name: 'TAPPING', kind: 'standing', color: '#8b7fd4' }, 'jam');
+      ensureShelf({ id: 'tapping-workout', name: 'TAPPING Workout', kind: 'workout', color: '#8b7fd4' }, 'jam-workout');
       return s;
     }
   } catch { /* corrupted state -> start clean */ }
@@ -341,5 +377,12 @@ export function allTodaysNotes() {
 
 export function deleteNote(id) {
   state.notes = state.notes.filter((n) => n.id !== id);
+  save();
+}
+
+export function updateNote(id, text) {
+  const note = state.notes.find((n) => n.id === id);
+  if (!note) return;
+  note.text = text;
   save();
 }

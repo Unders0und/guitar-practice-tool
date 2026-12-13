@@ -7,7 +7,7 @@ import {
   titleCase, categoryColor, suggestedNext, pickFocus, toggleCross,
   untilDate, dailySuggestion, addNote, todaysNotes, allTodaysNotes,
   deleteNote, collectionById, songsInCollection, focusCollectionId,
-  workoutSong,
+  workoutSong, jamSong,
 } from './store.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -145,7 +145,9 @@ function trackMeta(track) {
     },
     jam: {
       label: 'Jam',
-      playlist: playlistLine('jam', 'No jam playlist linked yet'),
+      playlist: jamSong()
+        ? `Jam song: ${jamSong().title}`
+        : playlistLine('jam', 'No jam playlist linked yet'),
       workingOn: workingOnLine('jam'),
       color: TRACK_COLORS.jam,
     },

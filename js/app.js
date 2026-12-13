@@ -3,8 +3,12 @@
 import { renderToday, handleTodayAction, handleNoteSubmit, handleDayNoteSubmit } from './today.js';
 import {
   renderLibrary, handleLibraryAction, handleLibrarySubmit,
-  handleLibraryInput, handleLibraryChange,
+  handleLibraryInput, handleLibraryChange, openSongInLibrary, openCollectionInLibrary,
 } from './library.js';
+import {
+  renderNotes, handleNotesAction, handleNotesSubmit, handleNotesInput,
+} from './notes.js';
+import { renderWeek, handleWeekAction } from './week.js';
 import {
   renderPractice, teardownPractice, loadPracticeSong,
   handlePracticeAction, handlePracticeSubmit,
@@ -18,13 +22,14 @@ let current = 'today';
 function render() {
   if (current === 'today') {
     renderToday(view);
+  } else if (current === 'week') {
+    renderWeek(view);
   } else if (current === 'library') {
     renderLibrary(view);
   } else if (current === 'practice') {
     renderPractice(view);
   } else {
-    view.innerHTML = '<div class="placeholder"><h1>Notes</h1>'
-      + '<p>Weeks, months, and song notes — coming soon.</p></div>';
+    renderNotes(view);
   }
 }
 
@@ -48,9 +53,27 @@ view.addEventListener('click', (e) => {
     switchTab('practice');
     return;
   }
+  // Cross-module hook: Notes song note -> Library song card.
+  if (el.dataset.action === 'open-song-library') {
+    openSongInLibrary(el.dataset.id);
+    switchTab('library');
+    return;
+  }
+  // Cross-module hooks: This week / Library <-> shelves and week setup.
+  if (el.dataset.action === 'open-collection-library') {
+    openCollectionInLibrary(el.dataset.id);
+    switchTab('library');
+    return;
+  }
+  if (el.dataset.action === 'open-week-tab') {
+    switchTab('week');
+    return;
+  }
   if (current === 'today') handleTodayAction(el.dataset.action, el, render);
   else if (current === 'library') handleLibraryAction(el.dataset.action, el, render);
   else if (current === 'practice') handlePracticeAction(el.dataset.action, el);
+  else if (current === 'notes') handleNotesAction(el.dataset.action, el, render);
+  else if (current === 'week') handleWeekAction(el.dataset.action, el, render);
 });
 
 view.addEventListener('submit', (e) => {
@@ -59,6 +82,8 @@ view.addEventListener('submit', (e) => {
     handleLibrarySubmit(e.target, render);
   } else if (current === 'practice') {
     handlePracticeSubmit(e.target);
+  } else if (current === 'notes') {
+    handleNotesSubmit(e.target, render);
   } else if (e.target.classList.contains('day-note-form')) {
     handleDayNoteSubmit(e.target, render);
   } else if (e.target.classList.contains('note-form')) {
@@ -69,6 +94,7 @@ view.addEventListener('submit', (e) => {
 view.addEventListener('input', (e) => {
   if (current === 'library') handleLibraryInput(e.target, render);
   else if (current === 'practice') handlePracticeInput(e.target);
+  else if (current === 'notes') handleNotesInput(e.target, render);
 });
 
 view.addEventListener('change', (e) => {
