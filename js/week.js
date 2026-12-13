@@ -142,7 +142,7 @@ export function renderWeek(root) {
         emptyText: 'No jam workout songs yet.',
       })}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt.</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v11</p>`;
 }
 
 export function handleWeekAction(action, el, rerender) {
