@@ -120,41 +120,54 @@ function statusLine(track, t) {
   return 'Checked out today';
 }
 
-function playlistLine(collectionId, fallback) {
-  if (!collectionId) return fallback;
+function playlistLink(collectionId, fallback) {
+  if (!collectionId || !collectionById(collectionId)) {
+    return { label: fallback, action: null, id: null };
+  }
   const collection = collectionById(collectionId);
-  if (!collection) return fallback;
   const n = songsInCollection(collectionId).length;
-  return `${collection.name} · ${n} song${n === 1 ? '' : 's'}`;
+  return {
+    label: `${collection.name} · ${n} song${n === 1 ? '' : 's'}`,
+    action: 'open-collection-library',
+    id: collectionId,
+  };
 }
 
-function workingOnLine(collectionId) {
+// The workout song itself is a link: tap it, land in Practice with it loaded.
+// No workout song yet -> the line links to This week, where you pick one.
+function workingOnLink(collectionId) {
   const song = workoutSong(collectionId);
-  return song ? `Working on: ${song.title}` : 'Working on: No workout song yet';
+  if (song) {
+    return { label: `Working on: ${song.title}`, action: 'practice-song', id: song.id };
+  }
+  return { label: 'Working on: pick a song in This week', action: 'open-week-tab', id: null };
 }
 
 function trackMeta(track) {
   const focusName = state.focus ? titleCase(state.focus) : null;
   const focusCollection = focusCollectionId();
+  const jam = jamSong();
   return {
     weekly: {
       label: focusName ? `Weekly · ${focusName}` : 'Weekly',
-      playlist: playlistLine(focusCollection, 'No playlist linked yet'),
-      workingOn: workingOnLine(focusCollection),
+      links: [
+        playlistLink(focusCollection, 'No playlist linked yet'),
+        workingOnLink(focusCollection),
+      ],
       color: categoryColor(state.focus),
     },
     jam: {
       label: 'Jam',
-      playlist: jamSong()
-        ? `Jam song: ${jamSong().title}`
-        : playlistLine('jam', 'No jam playlist linked yet'),
-      workingOn: workingOnLine('jam'),
+      links: [
+        playlistLink('jam', 'No jam playlist linked yet'),
+        ...(jam ? [{ label: `Jam song: ${jam.title}`, action: 'practice-song', id: jam.id }] : []),
+        workingOnLink('jam'),
+      ],
       color: TRACK_COLORS.jam,
     },
     freedom: {
       label: 'Freedom',
-      playlist: 'Whatever inspires you',
-      workingOn: null,
+      links: [{ label: 'Whatever inspires you', action: null, id: null }],
       color: TRACK_COLORS.freedom,
     },
   }[track];
@@ -205,8 +218,9 @@ function card(track) {
       <span class="card-dot" aria-hidden="true"></span>
       <div class="card-text">
         <h3 class="card-label">${meta.label}</h3>
-        <p class="card-line">${esc(meta.playlist)}</p>
-        ${meta.workingOn ? `<p class="card-line">${esc(meta.workingOn)}</p>` : ''}
+        ${meta.links.map((link) => (link.action
+          ? `<button class="card-line card-link" data-action="${link.action}"${link.id ? ` data-id="${link.id}"` : ''}>${esc(link.label)} <span class="card-link-chev">›</span></button>`
+          : `<p class="card-line">${esc(link.label)}</p>`)).join('')}
         <button class="card-status" data-action="status" data-track="${track}"
           ${answered ? '' : 'disabled'}>${statusLine(track, t)}${answered ? ' <span class="chev small">›</span>' : ''}</button>
       </div>

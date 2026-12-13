@@ -964,3 +964,11 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .week-link-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .week-link-name { font-family: var(--display); font-weight: 800; font-size: 1.05rem; }
 .week-link-sub { color: var(--dim); font-size: .88rem; }
+
+/* Today card links: playlist shelf + working-on song */
+.card-link {
+  display: block; text-align: left; padding: 2px 0; cursor: pointer;
+  transition: color .15s ease, transform .12s ease;
+}
+.card-link:active { transform: scale(.98); color: var(--text); }
+.card-link-chev { color: var(--card, var(--accent)); font-weight: 800; }
