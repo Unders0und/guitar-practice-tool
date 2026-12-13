@@ -7,7 +7,7 @@ import {
   titleCase, categoryColor, suggestedNext, pickFocus, toggleCross,
   untilDate, dailySuggestion, addNote, todaysNotes, allTodaysNotes,
   deleteNote, collectionById, songsInCollection, focusCollectionId,
-  workoutSong, jamSong,
+  workoutSong,
 } from './store.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -146,7 +146,6 @@ function workingOnLink(collectionId) {
 function trackMeta(track) {
   const focusName = state.focus ? titleCase(state.focus) : null;
   const focusCollection = focusCollectionId();
-  const jam = jamSong();
   return {
     weekly: {
       label: focusName ? `Weekly · ${focusName}` : 'Weekly',
@@ -160,7 +159,6 @@ function trackMeta(track) {
       label: 'Jam',
       links: [
         playlistLink('jam', 'No jam playlist linked yet'),
-        ...(jam ? [{ label: `Jam song: ${jam.title}`, action: 'practice-song', id: jam.id }] : []),
         workingOnLink('jam'),
       ],
       color: TRACK_COLORS.jam,

@@ -972,3 +972,111 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 }
 .card-link:active { transform: scale(.98); color: var(--text); }
 .card-link-chev { color: var(--card, var(--accent)); font-weight: 800; }
+
+/* --- This week, Guitar Space style --- */
+.week-hero-wrap { padding-top: 10px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.week-range-line { color: var(--dim); font-size: .9rem; }
+.week-hero { display: block; width: 100%; text-align: left; cursor: pointer; transition: transform .1s ease; }
+.week-hero:active { transform: scale(.985); }
+.week-hero-title {
+  font-family: var(--display); font-size: 3.4rem; font-weight: 800;
+  letter-spacing: .01em; line-height: 1.05; overflow-wrap: anywhere;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent),
+               0 0 42px color-mix(in srgb, var(--accent-2) 22%, transparent);
+}
+.week-hero-sub { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; color: var(--dim); }
+.week-hero-sub > span:first-child { flex: 1; min-width: 0; }
+.week-hero .chev-circle { margin-left: auto; }
+.week-hero .chev.open { transform: rotate(180deg); }
+.tile-shelf { display: block; color: var(--dim); font-size: .72rem; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+
+.week-panels { display: grid; gap: 12px; }
+@media (min-width: 640px) { .week-panels { grid-template-columns: 1fr 1fr; align-items: start; } }
+.week-panel {
+  position: relative; overflow: hidden; border-radius: 20px;
+  background: #15151f; border: 1px solid #26263a; padding: 20px;
+}
+.week-ghost {
+  position: absolute; right: -6px; bottom: -34px; pointer-events: none; user-select: none;
+  font-family: var(--display); font-size: 120px; line-height: 1; font-weight: 800; opacity: .06;
+}
+.week-panel-inner { position: relative; display: flex; flex-direction: column; }
+.week-eyebrow {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; font-weight: 700; letter-spacing: .18em;
+  text-transform: uppercase; color: var(--dim);
+}
+.week-panel-title { font-family: var(--display); font-size: 1.55rem; font-weight: 800; margin-top: 8px; }
+.week-block { margin-top: 20px; border-top: 1px solid #26263a; padding-top: 16px; }
+.week-block-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.week-quiet-btn {
+  flex-shrink: 0; border-radius: 999px; background: var(--bg);
+  border: 1px solid #26263a; padding: 6px 13px; font-size: .8rem; font-weight: 700;
+  transition: transform .1s ease;
+}
+.week-quiet-btn:active { transform: scale(.95); }
+.week-playlist-name {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  margin-top: 10px; cursor: pointer;
+}
+.week-playlist-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.week-playlist-title { font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
+.week-playlist-sub { color: var(--dim); font-size: .82rem; }
+.week-playlist-name .chev.open { transform: rotate(90deg); }
+.week-tracklist { margin-top: 8px; border-top: 1px solid #20202f; max-height: 288px; overflow-y: auto; }
+.week-track-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 8px 2px; cursor: pointer;
+}
+.week-track-row.static { cursor: default; }
+.week-track-row + .week-track-row { border-top: 1px solid #20202f; }
+.week-track-num { width: 18px; flex-shrink: 0; text-align: right; color: var(--dim); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.week-track-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.week-track-title { font-weight: 600; font-size: .95rem; overflow-wrap: anywhere; }
+.week-track-artist { color: var(--dim); font-size: .82rem; overflow-wrap: anywhere; }
+.week-empty-line { color: var(--dim); font-size: .92rem; margin-top: 10px; line-height: 1.45; }
+.week-chosen { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.week-chosen-main { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; cursor: pointer; }
+.week-chosen-title { font-weight: 800; font-size: 1.08rem; overflow-wrap: anywhere; }
+.week-graduate-btn {
+  flex-shrink: 0; border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: .85rem;
+  background: color-mix(in srgb, #6ab04c 22%, #15151f);
+  border: 1px solid color-mix(in srgb, #6ab04c 55%, transparent); color: #9fd07e;
+  transition: transform .1s ease;
+}
+.week-graduate-btn:active { transform: scale(.95); }
+.week-from-line { color: var(--dim); font-size: .85rem; margin-top: 6px; }
+.week-inline-link { color: var(--accent-2); font-weight: 700; padding: 0; }
+.week-picker-box { margin-top: 14px; border-radius: 14px; background: var(--bg); border: 1px solid #20202f; padding: 14px; }
+.week-pick-toggle {
+  width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%;
+  display: grid; place-items: center; font-size: .95rem;
+  border: 1px solid #2c2c44; color: var(--dim); transition: transform .1s ease;
+}
+.week-pick-toggle:active { transform: scale(.92); }
+.week-pick-toggle.picked { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 900; }
+
+.week-fold { border-top: 1px solid #26263a; margin-top: 10px; }
+.week-fold-head { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 15px 2px; cursor: pointer; }
+.week-fold-title { font-family: var(--display); font-weight: 700; font-size: 1.05rem; }
+.week-fold-sub { flex: 1; min-width: 0; color: var(--dim); font-size: .9rem; }
+.week-fold-head .chev.open { transform: rotate(90deg); }
+.week-notes-body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; align-items: stretch; }
+.week-notes-body .note-pill-btn { align-self: center; }
+.week-note-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 2px; }
+.week-note-row + .week-note-row { border-top: 1px solid #20202f; }
+.week-note-row .shelf-dot { margin-top: 6px; }
+.week-note-text { flex: 1; min-width: 0; white-space: pre-wrap; }
+.week-note-meta { display: block; color: var(--dim); font-size: .78rem; font-weight: 700; margin-bottom: 2px; }
+.week-grad-list { display: flex; flex-direction: column; padding-bottom: 10px; }
+.week-grad-row { display: flex; align-items: center; gap: 12px; padding: 9px 2px; }
+.week-grad-row + .week-grad-row { border-top: 1px solid #20202f; }
+.week-grad-check {
+  width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 900;
+  background: var(--accent); color: #fff;
+}
+.week-icon-btn {
+  width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%;
+  display: grid; place-items: center; border: 1px solid #2c2c44; color: var(--dim);
+}

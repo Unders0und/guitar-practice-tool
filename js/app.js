@@ -8,7 +8,7 @@ import {
 import {
   renderNotes, handleNotesAction, handleNotesSubmit, handleNotesInput,
 } from './notes.js';
-import { renderWeek, handleWeekAction } from './week.js';
+import { renderWeek, handleWeekAction, handleWeekSubmit } from './week.js';
 import {
   renderPractice, teardownPractice, loadPracticeSong,
   handlePracticeAction, handlePracticeSubmit,
@@ -69,6 +69,10 @@ view.addEventListener('click', (e) => {
     switchTab('week');
     return;
   }
+  if (el.dataset.action === 'open-library-tab') {
+    switchTab('library');
+    return;
+  }
   if (current === 'today') handleTodayAction(el.dataset.action, el, render);
   else if (current === 'library') handleLibraryAction(el.dataset.action, el, render);
   else if (current === 'practice') handlePracticeAction(el.dataset.action, el);
@@ -84,6 +88,8 @@ view.addEventListener('submit', (e) => {
     handlePracticeSubmit(e.target);
   } else if (current === 'notes') {
     handleNotesSubmit(e.target, render);
+  } else if (current === 'week') {
+    handleWeekSubmit(e.target, render);
   } else if (e.target.classList.contains('day-note-form')) {
     handleDayNoteSubmit(e.target, render);
   } else if (e.target.classList.contains('note-form')) {
@@ -111,7 +117,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=11')
+  navigator.serviceWorker.register('sw.js?v=12')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }
