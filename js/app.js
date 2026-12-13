@@ -136,7 +136,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=19')
+  navigator.serviceWorker.register('sw.js?v=20')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

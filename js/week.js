@@ -124,7 +124,8 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
   const songs = shelfId ? songsInCollection(shelfId) : [];
   const label = track === 'weekly' ? 'Weekly workout song' : 'Jam workout song';
   const picker = pickerOpen ? `<div class="week-picker-box">
-      <p class="week-eyebrow">From ${shelf ? esc(shelf.name) : 'the workout playlist'}</p>
+      <p class="week-eyebrow">From ${shelf ? esc(shelf.name) : 'the workout playlist'} · ${songs.length} songs</p>
+      <div class="week-picker-list">
       ${songs.length ? songs.map((song, i) => `
         <div class="week-track-row static">
           <span class="week-track-num">${i + 1}</span>
@@ -141,6 +142,7 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
         : `<p class="week-empty-line">No songs in ${shelf ? esc(shelf.name) : 'the workout playlist'} yet.
             <button class="week-inline-link" data-action="open-collection-library" data-id="${shelfId}">Open playlist</button>
             and add one.</p>`}
+      </div>
     </div>` : '';
   return `<div class="week-block">
     <div class="week-block-head">
@@ -341,7 +343,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v19</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v20</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');

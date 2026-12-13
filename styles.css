@@ -1135,3 +1135,8 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 }
 .lib-filter-row::-webkit-scrollbar { display: none; }
 .lib-filter-chip { flex-shrink: 0; border-left: 3px solid var(--cat, transparent); }
+
+/* Workout picker: capped, scrolls inside itself */
+.week-picker-list { max-height: 264px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.week-picker-list .week-track-row { padding: 8px 2px; }
+.week-picker-box { padding: 12px 14px; }
