@@ -69,6 +69,7 @@ tabs.forEach((tab) => {
 view.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
   if (!el) return;
+  if (el.dataset.action === 'card-toggle' && e.target.closest('form, input, textarea')) return;
   // Cross-module hook: Library song card -> Practice tab with song loaded.
   if (el.dataset.action === 'practice-song') {
     if (current !== 'practice') practiceReturn = current;
