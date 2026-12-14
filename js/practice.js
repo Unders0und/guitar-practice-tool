@@ -95,6 +95,7 @@ const ui = {
   autoTried: new Set(),
   backingSearch: false,
   backing: { status: 'idle', results: [], songId: null },
+  original: { status: 'idle', results: [], songId: null },
   cover: { status: 'idle', results: [], songId: null },
 };
 
@@ -477,11 +478,7 @@ function attachHtml(song) {
       : audio.kind === 'youtube' ? '▶ YouTube video' : `♪ ${esc(audio.url || '')}`}
       <button class="attach-remove" data-action="practice-remove-audio">Remove</button></p>`
     : '';
-  if (audio.kind && !ui.attachOpen) {
-    return `<div class="attach-tiny">
-      <button class="attach-change" data-action="practice-attach-toggle">Change audio</button>
-    </div>`;
-  }
+  if (audio.kind && !ui.attachOpen) return '';
   return `<div class="attach-block">
     ${player.missingFile ? '<p class="attach-error">That audio file is missing on this device — attach it again.</p>' : ''}
     ${current}
@@ -563,6 +560,25 @@ function sourceRowHtml(song) {
               </button>`).join('')}</div>`
           : '<p class="empty-line small">No cover + tab videos found.</p>')
         : '';
+  const originalList = ui.original.songId === song.id ? ui.original : { status: 'idle', results: [] };
+  const originalHtml = originalList.status === 'loading'
+    ? '<p class="empty-line small">Searching original versions…</p>'
+    : originalList.status === 'error'
+      ? '<p class="attach-error">Search is down right now.</p>'
+      : originalList.status === 'done'
+        ? (originalList.results.length
+          ? `<div class="finder-list">${originalList.results.slice(0, 6).map((r) => `
+              <button class="finder-row${audio.youtubeId === r.videoId ? ' best' : ''}"
+                data-action="practice-attach-original" data-id="${r.videoId}">
+                ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
+                <span class="song-row-main">
+                  <span class="song-row-title">${esc(r.title)}</span>
+                  <span class="song-row-artist">${esc([r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · '))}</span>
+                </span>
+                <span class="shelf-chev">▶</span>
+              </button>`).join('')}</div>`
+          : '<p class="empty-line small">No matches found.</p>')
+        : '';
   const backingList = ui.backing.songId === song.id ? ui.backing : { status: 'idle', results: [] };
   const backingHtml = backingList.status === 'loading'
     ? '<p class="empty-line small">Searching guitar backing tracks…</p>'
@@ -589,7 +605,7 @@ function sourceRowHtml(song) {
         <button class="source-btn${audio.active === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
       </div>
     </div>
-    ${backingHtml}${coverHtml}`;
+    ${originalHtml}${backingHtml}${coverHtml}`;
 }
 
 function playerHtml(song) {
@@ -947,10 +963,26 @@ export function handlePracticeAction(action, elBtn) {
     rerender();
   } else if (action === 'practice-source-original') {
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
-    if (audio.active !== 'original') attachAudio(song, { ...audio, active: 'original' });
-    else {
-      ui.attachOpen = !ui.attachOpen;
+    if (audio.active !== 'original') {
+      attachAudio(song, { ...audio, active: 'original' });
+    } else if (ui.original.songId === song.id && ui.original.status === 'done') {
+      ui.original = { status: 'idle', results: [], songId: null };
       rerender();
+    } else {
+      ui.original = { status: 'loading', results: [], songId: song.id };
+      rerender();
+      searchSongs([song.artist, song.title].filter(Boolean).join(' '))
+        .then(({ results }) => {
+          const ranked = [...results].sort(
+            (a, b) => scoreSongMatch(song, b) - scoreSongMatch(song, a),
+          );
+          ui.original = { status: 'done', results: ranked, songId: song.id };
+          rerender();
+        })
+        .catch(() => {
+          ui.original = { status: 'error', results: [], songId: song.id };
+          rerender();
+        });
     }
   } else if (action === 'practice-source-backing') {
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
@@ -982,6 +1014,10 @@ export function handlePracticeAction(action, elBtn) {
           rerender();
         });
     }
+  } else if (action === 'practice-attach-original') {
+    const audio = { ...defaultAudio(), ...(song.audio || {}) };
+    ui.original = { status: 'idle', results: [], songId: null };
+    attachAudio(song, { ...audio, youtubeId: elBtn.dataset.id, active: 'original' });
   } else if (action === 'practice-attach-backing') {
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     ui.backing = { status: 'idle', results: [], songId: null };
