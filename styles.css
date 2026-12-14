@@ -1754,3 +1754,9 @@ textarea { resize: none; }
 .section-play { font-size: .85rem !important; }
 .section-play-name { font-size: .9rem !important; }
 .section-play-time { font-size: .8rem !important; }
+.speed-row { margin-top: 8px; gap: 8px; font-size: .8rem; }
+.speed-step { width: 28px; height: 28px; font-size: .9rem; }
+.speed-slider { height: 20px; }
+.speed-slider::-webkit-slider-thumb { width: 14px; height: 14px; }
+.speed-slider::-moz-range-thumb { width: 14px; height: 14px; }
+.speed-value { font-size: .85rem; min-width: 44px; }
