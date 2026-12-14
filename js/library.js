@@ -425,20 +425,22 @@ function mainView() {
     return `
     <button class="back-btn" data-action="folder-back">‹ Library</button>
     <section class="lib-section folder-view" id="lib-songs">
-      <h2 class="lib-section-title">${esc(selected.name)}</h2>
+      <div class="folder-head">
+        <h2 class="lib-section-title">${esc(selected.name)}</h2>
+        ${selected.id !== 'all' && isConnected() ? `<button class="push-link" data-action="push-collection" data-id="${selected.id}">Push to Spotify ↑</button>` : ''}
+      </div>
       <p class="lib-section-sub">${songs.length === songsInCollection(selected.id).length
         ? plural(songs.length)
         : `${songs.length} of ${plural(songsInCollection(selected.id).length)}`}</p>
       <input class="text-input search-input" type="search" placeholder="Search in ${esc(selected.name)}…"
         value="${esc(ui.search)}" autocomplete="off">
-      <div class="lib-toolbar">
-        <button class="chip small${ui.filterOpen ? ' on' : ''}" data-action="toggle-filter">Filter</button>
-        <label class="sort-select-wrap">Sort
-          <select class="text-input sort-select" data-sort-select>
+      <div class="segmented-bar">
+        <button class="seg-btn${ui.filterOpen ? ' on' : ''}" data-action="toggle-filter">Filter</button>
+        <label class="seg-btn seg-sort">Sort:
+          <select class="seg-select" data-sort-select aria-label="Sort songs">
             ${SORT_OPTIONS.map(([v, label]) => `<option value="${v}"${ui.sort === v ? ' selected' : ''}>${label}</option>`).join('')}
           </select></label>
-        <button class="chip small${ui.selectMode ? ' on' : ''}" data-action="toggle-select-mode">Select</button>
-        ${selected.id !== 'all' && isConnected() ? `<button class="chip small" data-action="push-collection" data-id="${selected.id}">Push to Spotify</button>` : ''}
+        <button class="seg-btn${ui.selectMode ? ' on' : ''}" data-action="toggle-select-mode">Select</button>
       </div>
       ${activeFilterPills()}
       ${ui.filterOpen ? filterPanel() : ''}
