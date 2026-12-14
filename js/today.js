@@ -179,7 +179,7 @@ function noteTag(note) {
   }
   if (note.track === 'jam') return { label: 'Jam', color: TRACK_COLORS.jam };
   if (note.track === 'freedom') return { label: 'Freedom', color: TRACK_COLORS.freedom };
-  return { label: 'Today', color: 'var(--accent)' };
+  return { label: 'Note', color: '#8a8aa3' };
 }
 
 // 7. One check-out card.
@@ -271,15 +271,16 @@ function weekStrip() {
 
 // 9. Day-note block.
 function dayNotes() {
-  const notes = allTodaysNotes();
+  const notes = [...allTodaysNotes()].sort((a, b) => (b.ts || 0) - (a.ts || 0));
   const cards = notes.map((n) => {
     const tag = noteTag(n);
+    const time = n.ts ? new Date(n.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
     return `<div class="day-note-card" style="--card:${tag.color}">
-      <p class="day-note-text">${esc(n.text)}</p>
       <div class="day-note-meta">
-        <span class="tag-dot"></span><span>${tag.label}</span>
-        <button class="trash-btn" data-action="delete-note" data-id="${n.id}" aria-label="Delete note">🗑</button>
+        <span class="day-note-tag">${esc(tag.label.toUpperCase())}${time ? ` · ${time}` : ''}</span>
+        <button class="trash-btn" data-action="delete-note" data-id="${n.id}" aria-label="Delete note">×</button>
       </div>
+      <p class="day-note-text">${esc(n.text)}</p>
     </div>`;
   }).join('');
 
@@ -290,9 +291,9 @@ function dayNotes() {
         <button class="cancel-btn" type="button" data-action="day-note-cancel">Cancel</button>
       </div>
     </form>` : `<button class="note-pill-btn" data-action="day-note-open">
-      ${notes.length ? 'Add another note' : 'Note for today'}</button>`;
+      ✎ Add note</button>`;
 
-  return `<div class="day-notes">${cards}${editor}</div>`;
+  return `<div class="day-notes">${editor}${cards}</div>`;
 }
 
 export function renderToday(root) {
@@ -308,7 +309,7 @@ export function renderToday(root) {
     <p class="suggestion">${suggestionHtml}</p>
     <div class="cards">${order.map(card).join('')}</div>
     ${dayNotes()}
-    <p class="week-foot">v126</p>
+    <p class="week-foot">v127</p>
   `;
 
   const input = root.querySelector('.note-input, .day-note-input');
