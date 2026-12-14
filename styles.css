@@ -1683,3 +1683,4 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 .day-note-tag { font-size: .72rem; font-weight: 700; color: var(--card); letter-spacing: .04em; }
 .day-note-text { margin: 3px 0 0; }
 .note-pill-btn { justify-self: center; }
+.tab-icon { display: flex; justify-content: center; }
