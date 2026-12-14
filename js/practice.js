@@ -698,8 +698,6 @@ function playerHtml(song) {
     <div class="speed-row">
       <span class="field-label">Speed</span>
       <button class="speed-step" data-action="practice-speed-step" data-dir="-1">−</button>
-      ${[0.5, 0.75, 1].map((r) => `<button class="chip small${Math.abs(p.speed - r) < 0.001 ? ' on' : ''}"
-        data-action="practice-speed-chip" data-value="${r}">${r.toFixed(2)}×</button>`).join('')}
       <input class="speed-slider" type="range" min="0.25" max="1.5" step="0.05"
         value="${p.speed}" aria-label="Playback speed">
       <button class="speed-step" data-action="practice-speed-step" data-dir="1">＋</button>
