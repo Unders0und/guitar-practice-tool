@@ -685,7 +685,7 @@ function playerHtml(song) {
       <button class="skip-btn" data-action="practice-back" aria-label="Back 5 seconds">−5s</button>
       <button class="play-btn" data-action="practice-play" aria-label="Play or pause">▶</button>
       <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
-      <button class="skip-btn queue-btn" data-action="practice-next" aria-label="Next song">⏭</button>
+      ${p.loop && p.b != null ? '<button class="skip-btn queue-btn" data-action="practice-loop-end" aria-label="End of loop, start next section">⏭</button>' : '<span class="skip-btn queue-btn ghost" aria-hidden="true"></span>'}
     </div>
     ${sourceRowHtml(song)}
     <div class="loop-row">
@@ -959,8 +959,14 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-note-seek') {
     seek(parseTime(elBtn.dataset.time) || 0);
   } else if (action === 'practice-restart') {
-    seek(0);
+    seek(p.loop && p.a != null ? p.a : 0);
     play();
+  } else if (action === 'practice-loop-end') {
+    if (p.b != null) {
+      persistPractice(song, { ...p, a: p.b, b: null });
+      seek(p.b);
+      rerender();
+    }
   } else if (action === 'practice-video-size') {
     ui.videoSmall = !ui.videoSmall;
     const wrap = el('.yt-wrap');

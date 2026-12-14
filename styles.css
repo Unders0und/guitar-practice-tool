@@ -1567,3 +1567,4 @@ body:has(.player-sheet) .back-btn { bottom: auto; top: 8px; left: auto; right: 1
 .progress-marker { display: none; }
 .sections-overlay { height: 34vh; }
 .add-section-btn { border-color: #b967ff !important; color: #d8b4fe !important; flex: none; padding: 6px 12px; }
+.queue-btn.ghost { visibility: hidden; }
