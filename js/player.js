@@ -12,6 +12,7 @@ let yt = null;
 let ytReady = false;
 let playing = false;
 let wantPlay = false;
+let pendingSeek = null;
 let onExpand = null;
 let bar = null;
 
@@ -103,6 +104,11 @@ async function ensurePlayer(videoId) {
       },
       onStateChange: (e) => {
         playing = e.data === window.YT.PlayerState.PLAYING || e.data === window.YT.PlayerState.BUFFERING;
+        if (pendingSeek != null && e.data === window.YT.PlayerState.PLAYING) {
+          const target = pendingSeek;
+          pendingSeek = null;
+          if (Math.abs((yt.getCurrentTime() || 0) - target) > 2) yt.seekTo(target, true);
+        }
         if (e.data === window.YT.PlayerState.ENDED) step(1, true);
         renderBar();
       },
@@ -205,15 +211,7 @@ export function syncFromPractice({ songId, playing: wasPlaying, time }) {
   if (!queue.ids.includes(songId)) queue.ids = [songId];
   queue.index = queue.ids.indexOf(songId);
   playing = false;
-  loadCurrent(wasPlaying).then(() => {
-    let tries = 0;
-    const apply = () => {
-      if (yt && ytReady) {
-        if (time > 1) yt.seekTo(time, true);
-        if (wasPlaying) yt.playVideo();
-      } else if (tries++ < 20) setTimeout(apply, 300);
-    };
-    apply();
-  });
+  pendingSeek = time > 1 ? time : null;
+  loadCurrent(wasPlaying);
 }
 
