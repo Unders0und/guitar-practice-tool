@@ -1664,3 +1664,7 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 .day-note-input { height: 120px !important; min-height: 120px !important; max-height: 120px !important; }
 body:has(.day-note-editor)::after { content: ''; position: fixed; inset: 0;
   background: rgba(0,0,0,.55); z-index: 79; }
+html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow: auto; }
+.view[data-tab="today"] { height: auto; overflow: visible; }
+.view[data-tab="today"] .week-strip { margin: 0 0 4px; }
+.day-note-card { background: #1a1426; border: 1px solid #33254d; }

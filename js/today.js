@@ -74,7 +74,6 @@ function focusHeader() {
     <p class="eyebrow">This week's focus</p>
     <h1>${titleCase(state.focus)}<span class="focus-dot">.</span></h1>
     <div class="focus-row">
-      <span class="until-pill">until ${fmtDM(untilDate())}</span>
       ${chev}
     </div>
   </div>`;
@@ -310,14 +309,12 @@ export function renderToday(root) {
     : esc(suggestion.text);
 
   root.innerHTML = `
-    ${weekRange()}
+    ${weekStrip()}
     ${focusHeader()}
-    <h2 class="today-heading">Today — ${fmtDay(new Date())}</h2>
     <p class="suggestion">${suggestionHtml}</p>
     <div class="cards">${order.map(card).join('')}</div>
-    ${weekStrip()}
     ${dayNotes()}
-    <p class="week-foot">v113</p>
+    <p class="week-foot">v114</p>
   `;
 
   const input = root.querySelector('.note-input, .day-note-input');
