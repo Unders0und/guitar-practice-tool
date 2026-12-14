@@ -50,6 +50,7 @@ function switchTab(name) {
   if (name === 'practice') setMiniVisible(false);
   tabs.forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   render();
+  window.scrollTo(0, 0);
 }
 
 tabs.forEach((tab) => {
