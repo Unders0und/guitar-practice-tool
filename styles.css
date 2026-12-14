@@ -1257,3 +1257,10 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .week-panel { padding-top: 10px; }
 .week-panel-inner > .week-block:first-child { margin-top: 0; padding-top: 2px; }
 .week-playlist-title { display: inline-flex; align-items: center; gap: 8px; }
+.graduate-big-btn {
+  width: 100%; margin-top: 10px; padding: 13px; border-radius: 14px;
+  background: color-mix(in srgb, #fcee0a 16%, #15151f);
+  border: 1px solid color-mix(in srgb, #fcee0a 55%, transparent);
+  color: var(--text); font-weight: 800; font-size: 1rem; cursor: pointer;
+}
+.graduate-big-btn:active { transform: scale(.98); }

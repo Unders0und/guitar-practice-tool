@@ -5,7 +5,7 @@
 import { state, save, uid } from './store.js';
 
 const KEY = 'gpt-spotify-v1';
-const SCOPES = 'playlist-read-private playlist-read-collaborative';
+const SCOPES = 'playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private';
 // Andrew's own Spotify dev app (public identifier, safe to ship with PKCE).
 export const DEFAULT_CLIENT_ID = '159196d333814c779d662e3ea8396e37';
 
@@ -350,4 +350,171 @@ export function spotifyEmbedHtml(song) {
     width="100%" height="80" frameborder="0" loading="lazy"
     allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
     title="Spotify player"></iframe></div>`;
+}
+
+// --- Push to Spotify (app is source of truth) ---
+
+export function computePushDiff(desiredIds, currentIds) {
+  const desired = new Set(desiredIds);
+  const current = new Set(currentIds);
+  return {
+    add: [...desired].filter((id) => !current.has(id)),
+    remove: [...current].filter((id) => !desired.has(id)),
+  };
+}
+
+function primaryPlaylistByCollection(mappings) {
+  const primary = {};
+  for (const [playlistId, collectionId] of Object.entries(mappings)) {
+    if (!primary[collectionId]) primary[collectionId] = playlistId;
+  }
+  return primary;
+}
+
+// Songs that belong in a linked Spotify playlist: in the app playlist and
+// either came from that Spotify playlist, or (primary playlist) have no
+// Spotify provenance in this collection yet.
+export function desiredTrackIds(playlistId, collectionId, mappings) {
+  const primary = primaryPlaylistByCollection(mappings);
+  const mappedForCollection = Object.entries(mappings)
+    .filter(([, c]) => c === collectionId).map(([p]) => p);
+  return state.songs
+    .filter((song) => song.spotifyId && song.collectionIds.includes(collectionId))
+    .filter((song) => {
+      const from = song.spotifyPlaylists || [];
+      if (from.includes(playlistId)) return true;
+      return primary[collectionId] === playlistId
+        && !from.some((p) => mappedForCollection.includes(p));
+    })
+    .map((song) => song.spotifyId);
+}
+
+async function pushApi(path, options = {}) {
+  const token = await accessToken();
+  const res = await fetch(`https://api.spotify.com/v1${path}`, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  if (res.status === 403) {
+    throw new Error('Spotify needs the new write permission — Disconnect, then Connect again to approve it.');
+  }
+  if (!res.ok) throw new Error(`Spotify request failed (${res.status}).`);
+  return res.status === 204 ? null : res.json().catch(() => null);
+}
+
+async function playlistTrackIds(playlistId) {
+  const ids = [];
+  let url = `/playlists/${playlistId}/items?limit=100`;
+  while (url) {
+    const data = await pushApi(url);
+    for (const entry of data.items || []) {
+      const item = entry.item || entry.track;
+      if (item && item.id && item.type === 'track') ids.push(item.id);
+    }
+    url = data.next ? data.next.replace('https://api.spotify.com/v1', '') : null;
+  }
+  return ids;
+}
+
+export async function searchSpotifyTrack(song) {
+  const q = encodeURIComponent(
+    `track:${song.title}${song.artist ? ` artist:${song.artist}` : ''}`,
+  );
+  const data = await pushApi(`/search?q=${q}&type=track&limit=5`);
+  const items = (data.tracks && data.tracks.items) || [];
+  if (!items.length) return null;
+  const score = (t) => {
+    let s = 0;
+    const hay = `${t.name} ${(t.artists || []).map((a) => a.name).join(' ')}`.toLowerCase();
+    for (const token of String(song.title).toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length > 2)) {
+      if (hay.includes(token)) s += 3;
+    }
+    for (const token of String(song.artist || '').toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length > 2)) {
+      if (hay.includes(token)) s += 2;
+    }
+    if (song.durationMs && t.duration_ms) {
+      const diff = Math.abs(song.durationMs - t.duration_ms) / 1000;
+      if (diff <= 3) s += 8; else if (diff <= 8) s += 5; else if (diff > 60) s -= 6;
+    }
+    return s;
+  };
+  const best = [...items].sort((a, b) => score(b) - score(a))[0];
+  return score(best) > 0 ? best : null;
+}
+
+// Attach Spotify ids to songs in a collection that lack one.
+export async function matchMissingSpotifyIds(collectionId) {
+  let matched = 0;
+  const missing = state.songs.filter(
+    (s) => !s.spotifyId && s.collectionIds.includes(collectionId),
+  );
+  for (const song of missing) {
+    const found = await searchSpotifyTrack(song).catch(() => null);
+    if (found) {
+      song.spotifyId = found.id;
+      song.spotifyUrl = found.external_urls ? found.external_urls.spotify : song.spotifyUrl;
+      if (!song.durationMs) song.durationMs = found.duration_ms;
+      matched += 1;
+    }
+  }
+  if (matched) save();
+  return matched;
+}
+
+export async function previewPush() {
+  const mappings = spotifyState().mappings || {};
+  const playlists = spotifyState().playlists || [];
+  const nameOf = (id) => (playlists.find((p) => p.id === id) || {}).name || id;
+  const rows = [];
+  for (const [playlistId, collectionId] of Object.entries(mappings)) {
+    const current = await playlistTrackIds(playlistId);
+    const desired = desiredTrackIds(playlistId, collectionId, mappings);
+    const diff = computePushDiff(desired, current);
+    if (diff.add.length || diff.remove.length) {
+      rows.push({ playlistId, collectionId, name: nameOf(playlistId), ...diff });
+    }
+  }
+  return rows;
+}
+
+async function applyPushRow(row) {
+  for (let i = 0; i < row.add.length; i += 100) {
+    await pushApi(`/playlists/${row.playlistId}/items`, {
+      method: 'POST',
+      body: JSON.stringify({
+        uris: row.add.slice(i, i + 100).map((id) => `spotify:track:${id}`),
+      }),
+    });
+  }
+  for (let i = 0; i < row.remove.length; i += 100) {
+    await pushApi(`/playlists/${row.playlistId}/items`, {
+      method: 'DELETE',
+      body: JSON.stringify({
+        items: row.remove.slice(i, i + 100).map((id) => ({ uri: `spotify:track:${id}` })),
+      }),
+    });
+  }
+}
+
+export async function pushAllToSpotify() {
+  const mappings = spotifyState().mappings || {};
+  let matched = 0;
+  for (const collectionId of new Set(Object.values(mappings))) {
+    matched += await matchMissingSpotifyIds(collectionId);
+  }
+  const rows = await previewPush();
+  for (const row of rows) await applyPushRow(row);
+  return { rows, matched };
+}
+
+export async function pushCollectionToSpotify(collectionId) {
+  const mappings = spotifyState().mappings || {};
+  await matchMissingSpotifyIds(collectionId);
+  const rows = (await previewPush()).filter((r) => r.collectionId === collectionId);
+  for (const row of rows) await applyPushRow(row);
+  return rows;
 }

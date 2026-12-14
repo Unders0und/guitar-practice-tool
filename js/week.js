@@ -10,7 +10,7 @@ import {
   collectionById, songsInCollection, focusCollectionId, songById,
   workoutSong, weekSetup, setWeekSetup, addNote, deleteNote,
 } from './store.js';
-import { renderSpotifySection, renderBulkAudioSection } from './library.js';
+import { renderSpotifySection, renderBulkAudioSection, renderPushSection } from './library.js';
 
 const buzz = (ms = 15) => { if (navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => (
@@ -154,9 +154,9 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
           <span class="week-chosen-title">${esc(picked.title)}</span>
           ${picked.artist ? `<span class="week-track-artist">${esc(picked.artist)}</span>` : ''}
         </button>
-        <button class="week-graduate-btn" data-action="${graduateAction}" data-id="${picked.id}"
-          aria-label="Graduate ${esc(picked.title)} to playable">✓ Graduate</button>
-      </div>`
+      </div>
+      <button class="graduate-big-btn" data-action="${graduateAction}" data-id="${picked.id}"
+        aria-label="Graduate ${esc(picked.title)} to playable">🎓 Graduate to playable</button>`
       : `<p class="week-empty-line">${shelf
           ? `No workout song yet — pick one from ${esc(shelf.name)} below.`
           : 'Pick a focus above and its workout playlist lands here.'}</p>`}
@@ -165,8 +165,10 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
 }
 
 function graduatedSongs() {
+  const sun = sundayOf(new Date());
+  const sat = new Date(sun); sat.setDate(sun.getDate() + 6); sat.setHours(23, 59, 59, 999);
   return state.songs
-    .filter((s) => s.graduatedAt)
+    .filter((s) => s.graduatedAt && s.graduatedAt >= sun.getTime() && s.graduatedAt <= sat.getTime())
     .sort((a, b) => b.graduatedAt - a.graduatedAt);
 }
 
@@ -176,7 +178,7 @@ function graduatedSection() {
   const open = ui.graduatedOpen ?? items.length <= 5;
   return `<section class="week-fold" aria-label="Graduated">
     <button class="week-fold-head" data-action="week-toggle-graduated" aria-expanded="${open}">
-      <span class="week-fold-title">Graduated</span>
+      <span class="week-fold-title">Graduated this week</span>
       <span class="week-fold-sub">${items.length} song${items.length === 1 ? '' : 's'} you can play</span>
       <span class="chev${open ? ' open' : ''}">›</span>
     </button>
@@ -331,11 +333,12 @@ export function renderWeek(root) {
       </button>
       ${ui.shelvesOpen ? `<div class="week-notes-body">
         ${renderBulkAudioSection()}
+        ${renderPushSection()}
         ${renderSpotifySection()}
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v40</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v41</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');

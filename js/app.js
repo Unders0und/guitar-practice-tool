@@ -88,7 +88,7 @@ view.addEventListener('click', (e) => {
   else if (current === 'library') handleLibraryAction(el.dataset.action, el, render);
   else if (current === 'practice') handlePracticeAction(el.dataset.action, el);
   else if (current === 'notes') handleNotesAction(el.dataset.action, el, render);
-  else if (current === 'week' && (el.dataset.action.startsWith('spotify-') || el.dataset.action.startsWith('bulk-find-'))) {
+  else if (current === 'week' && (el.dataset.action.startsWith('spotify-') || el.dataset.action.startsWith('bulk-find-') || el.dataset.action.startsWith('push-'))) {
     handleLibraryAction(el.dataset.action, el, render);
   } else if (current === 'week') handleWeekAction(el.dataset.action, el, render);
 });
@@ -138,7 +138,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=40')
+  navigator.serviceWorker.register('sw.js?v=41')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

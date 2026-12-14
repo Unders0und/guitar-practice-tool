@@ -13,6 +13,7 @@ import {
   spotifyState, isConnected, redirectUri, beginSpotifyLogin, fetchMyPlaylists,
   syncSpotify, saveClientId, saveMapping, disconnectSpotify, suggestCollectionId,
   applySuggestedMappings, cleanupUnmappedSpotifySongs, spotifyEmbedHtml,
+  previewPush, pushAllToSpotify, pushCollectionToSpotify,
 } from './spotify.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
@@ -135,6 +136,30 @@ async function runBulkFind(rerender) {
   bulk.current = '';
   buzz(20);
   rerender();
+}
+
+
+const pushState = { busy: '', error: '', notice: '', preview: null };
+
+export function renderPushSection() {
+  if (!isConnected()) return '';
+  const preview = pushState.preview;
+  return `<section class="lib-section">
+    <h2 class="lib-section-title">Spotify</h2>
+    <p class="lib-section-sub">The app is in charge now. Push sends your playlist changes to the linked Spotify playlists.</p>
+    ${pushState.error ? `<p class="attach-error">${esc(pushState.error)}</p>` : ''}
+    ${pushState.notice ? `<p class="spotify-notice">${esc(pushState.notice)}</p>` : ''}
+    ${preview ? (preview.length
+      ? `<div class="finder-list">${preview.map((r) => `
+          <p class="spotify-result">${esc(r.name)}: +${r.add.length} −${r.remove.length}</p>`).join('')}</div>
+        <button class="accent-btn attach-wide" data-action="push-confirm" ${pushState.busy ? 'disabled' : ''}>
+          ${pushState.busy === 'push' ? 'Pushing…' : 'Push these changes'}</button>`
+      : '<p class="spotify-notice">Everything already matches Spotify.</p>') : ''}
+    <button class="quiet-btn" data-action="push-preview" ${pushState.busy ? 'disabled' : ''}>
+      ${pushState.busy === 'preview' ? 'Checking…' : 'Preview push'}</button>
+    <button class="quiet-btn" data-action="push-all" ${pushState.busy ? 'disabled' : ''}>
+      ${pushState.busy === 'push' ? 'Pushing…' : 'Push all changes'}</button>
+  </section>`;
 }
 
 export function renderSpotifySection() {
@@ -302,7 +327,11 @@ function mainView() {
       <p class="lib-section-sub">${plural(songsInCollection(selected.id).length)}</p>
       <input class="text-input search-input" type="search" placeholder="Filter songs…"
         value="${esc(ui.search)}" autocomplete="off">
-      <div class="sort-row">${sortChips}</div>
+      <div class="sort-row">${sortChips}
+        ${selected.id !== 'all' && isConnected() ? `<button class="chip small" data-action="push-collection" data-id="${selected.id}">Push to Spotify</button>` : ''}
+      </div>
+      ${pushState.notice ? `<p class="spotify-notice">${esc(pushState.notice)}</p>` : ''}
+      ${pushState.error ? `<p class="attach-error">${esc(pushState.error)}</p>` : ''}
       ${body}
       ${addSongForm || `<div class="add-row">
         <button class="note-pill-btn" data-action="search-to-add">⌕ Search to add</button>
@@ -640,6 +669,27 @@ export function handleLibraryAction(action, el, rerender) {
       : 'No new name matches to map.';
     buzz(15);
     rerender();
+  } else if (action === 'push-preview') {
+    pushState.busy = 'preview'; pushState.error = ''; rerender();
+    previewPush().then((rows) => {
+      pushState.preview = rows; pushState.busy = ''; rerender();
+    }).catch((e) => { pushState.error = e.message; pushState.busy = ''; rerender(); });
+  } else if (action === 'push-all' || action === 'push-confirm') {
+    pushState.busy = 'push'; pushState.error = ''; rerender();
+    pushAllToSpotify().then(({ rows, matched }) => {
+      const added = rows.reduce((n, r) => n + r.add.length, 0);
+      const removed = rows.reduce((n, r) => n + r.remove.length, 0);
+      pushState.notice = `Pushed: +${added} −${removed} across ${rows.length} playlists${matched ? ` · matched ${matched} songs on Spotify` : ''}.`;
+      pushState.preview = null; pushState.busy = ''; buzz(20); rerender();
+    }).catch((e) => { pushState.error = e.message; pushState.busy = ''; rerender(); });
+  } else if (action === 'push-collection') {
+    pushState.busy = 'push'; pushState.error = ''; rerender();
+    pushCollectionToSpotify(el.dataset.id).then((rows) => {
+      const added = rows.reduce((n, r) => n + r.add.length, 0);
+      const removed = rows.reduce((n, r) => n + r.remove.length, 0);
+      pushState.notice = rows.length ? `Pushed this playlist: +${added} −${removed}.` : 'This playlist already matches Spotify.';
+      pushState.busy = ''; buzz(20); rerender();
+    }).catch((e) => { pushState.error = e.message; pushState.busy = ''; rerender(); });
   } else if (action === 'bulk-find-audio') {
     if (!bulk.running) runBulkFind(rerender);
   } else if (action === 'bulk-find-stop') {
