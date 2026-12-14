@@ -675,6 +675,7 @@ function playerHtml(song) {
       <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
       <button class="skip-btn queue-btn" data-action="practice-next" aria-label="Next song">⏭</button>
     </div>
+    ${sourceRowHtml(song)}
     <div class="loop-row">
       <button class="loop-btn${p.a != null ? ' set' : ''}" data-action="practice-set-a">Set A</button>
       <button class="loop-btn${p.b != null ? ' set' : ''}" data-action="practice-set-b">Set B</button>
@@ -682,7 +683,6 @@ function playerHtml(song) {
         aria-pressed="${p.loop}">↻ Loop</button>
       <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
     </div>
-    ${sourceRowHtml(song)}
     <div class="speed-row">
       <span class="field-label">Speed</span>
       ${[0.5, 0.75, 1].map((r) => `<button class="chip small${Math.abs(p.speed - r) < 0.001 ? ' on' : ''}"
