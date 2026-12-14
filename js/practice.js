@@ -577,7 +577,7 @@ function sectionsHtml(song) {
   return `<div class="practice-sections">
     <div class="sections-head">
       <span class="field-label">Now playing</span>
-      <button class="sections-toggle" data-action="practice-source-toggle">source ${ui.sourceOpen ? '▴' : '›'}</button>
+      <button class="sections-toggle source-label" data-action="practice-source-toggle">${({original:'Original',backing:'🎸 Backing',cover:'Cover + tabs'})[(song.audio||{}).active||'original']} ${ui.sourceOpen ? '▴' : '›'}</button>
     </div>
     ${ui.sourceOpen ? `<div class="source-panel">${sourceRowHtml(song)}</div>` : ''}
     ${curHtml}
@@ -695,7 +695,6 @@ function playerHtml(song) {
     </div>
     ${audio.kind ? `
     <div class="player-sheet">
-    <div class="sheet-handle"></div>
     <div class="sheet-time-row"><span class="time-current">0:00</span> / <span class="time-duration">--:--</span></div>
     <div class="wave-wrap seek-wrap thin" aria-label="Seek">
       <div class="progress-track">
@@ -706,23 +705,21 @@ function playerHtml(song) {
       </div>
     </div>
     <div class="time-ab-line"><span class="time-ab">${p.a != null ? `A ${formatTime(p.a)}` : ''}${p.b != null ? ` · B ${formatTime(p.b)}` : ''}</span></div>
+    <div class="loop-row">
+      <button class="loop-btn loop-toggle${p.loop ? ' on' : ''}" data-action="practice-loop"
+        aria-pressed="${p.loop}">↻ Loop</button>
+      <button class="loop-btn chip-a${p.a != null ? ' set' : ''}" data-action="practice-set-a">${p.a != null ? `A: ${formatTime(p.a)}` : 'Set A'}</button>
+      <button class="loop-btn chip-b${p.b != null ? ' set' : ''}" data-action="practice-set-b">${p.b != null ? `B: ${formatTime(p.b)}` : 'Set B'}</button>
+      <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
+      <button class="loop-btn" data-action="practice-add-section-open">+ section</button>
+      <button class="loop-btn sections-far" data-action="practice-sections-toggle">sections (${song.sections.length})</button>
+    </div>
     <div class="transport compact">
       <button class="skip-btn queue-btn" data-action="practice-restart" aria-label="Restart song">⏮</button>
       <button class="skip-btn" data-action="practice-back" aria-label="Back 5 seconds">−5s</button>
       <button class="play-btn" data-action="practice-play" aria-label="Play or pause">▶</button>
       <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
       ${p.loop && p.b != null ? '<button class="skip-btn queue-btn" data-action="practice-loop-end" aria-label="End of loop, start next section">⏭</button>' : '<span class="skip-btn queue-btn ghost" aria-hidden="true"></span>'}
-    </div>
-    <div class="sheet-sections-row">
-      <button class="sections-toggle" data-action="practice-add-section-open">+ section</button>
-      <button class="sections-toggle" data-action="practice-sections-toggle">sections (${song.sections.length})</button>
-    </div>
-    <div class="loop-row">
-      <button class="loop-btn chip-a${p.a != null ? ' set' : ''}" data-action="practice-set-a">${p.a != null ? `A: ${formatTime(p.a)}` : 'Set A'}</button>
-      <button class="loop-btn chip-b${p.b != null ? ' set' : ''}" data-action="practice-set-b">${p.b != null ? `B: ${formatTime(p.b)}` : 'Set B'}</button>
-      <button class="loop-btn loop-toggle${p.loop ? ' on' : ''}" data-action="practice-loop"
-        aria-pressed="${p.loop}">↻ Loop</button>
-      <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
     </div>
     <div class="speed-row">
       <span class="field-label">Speed</span>

@@ -1716,3 +1716,30 @@ textarea { resize: none; }
 .sheet-sections-row { display: flex; gap: 8px; justify-content: center; margin: 6px 0; }
 .source-panel { max-height: 42dvh; overflow-y: auto; margin: 6px 0; }
 .finder-list { max-height: 38dvh; overflow-y: auto; }
+.player-sheet { left: 0 !important; right: 0 !important; width: 100% !important;
+  transform: none !important; border-radius: 18px 18px 0 0 !important;
+  background: #10101c !important; border-top: 1px solid #23233a !important;
+  padding: 14px 16px calc(64px + 10px) !important; box-sizing: border-box; }
+.sheet-handle { display: none !important; }
+.loop-row { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+.loop-btn { border-radius: 12px !important; padding: 11px 12px !important; white-space: nowrap; }
+.sections-far { margin-left: auto; }
+.transport.compact { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 16px; }
+.transport .skip-btn { width: 46px; height: 46px; border-radius: 50% !important;
+  border: 1px solid #34344a; background: #16162a; color: #ccc; font-size: .85rem; }
+.transport .skip-btn.ghost { visibility: hidden; }
+.transport .play-btn { width: 68px; height: 68px; border-radius: 50% !important;
+  background: #ff2a6d; color: #fff; font-size: 1.5rem; box-shadow: 0 0 24px #ff2a6d66; border: 0; }
+.speed-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.speed-step { width: 38px; height: 38px; border-radius: 50%; border: 1px solid #fcee0a44;
+  background: #16162a; color: #fcee0a; font-size: 1.1rem; flex: none; }
+.speed-slider { flex: 1; accent-color: #fcee0a; height: 28px; }
+.speed-value { color: #fcee0a; font-weight: 800; min-width: 52px; text-align: right; }
+.source-label { color: #05d9e8 !important; border-color: #05d9e866 !important; }
+.speed-step { border-color: #34344a; color: #ccc; }
+.speed-slider { accent-color: #4a4a6a; }
+.speed-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px;
+  border-radius: 50%; background: #b967ff; box-shadow: 0 0 14px #b967ff88; border: 0; }
+.speed-slider::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%;
+  background: #b967ff; box-shadow: 0 0 14px #b967ff88; border: 0; }
+.speed-value { color: #eee; }
