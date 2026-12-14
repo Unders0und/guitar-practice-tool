@@ -680,7 +680,7 @@ function playerHtml(song) {
     <div class="wave-wrap seek-wrap thin" aria-label="Seek">
       <div class="progress-track">
         <div class="progress-region"></div>
-        <div class="progress-fill"></div>
+        <div class="progress-fill"></div><div class="playhead"></div>
         <div class="progress-marker marker-a" hidden>A</div>
         <div class="progress-marker marker-b" hidden>B</div>
       </div>
@@ -779,6 +779,8 @@ function syncTimeUI() {
   drawWave();
   const fill = el('.progress-fill');
   if (fill && dur) fill.style.width = `${Math.min(100, (t / dur) * 100)}%`;
+  const head = el('.playhead');
+  if (head && dur) head.style.left = `${Math.min(100, (t / dur) * 100)}%`;
 }
 
 function syncUI() {
