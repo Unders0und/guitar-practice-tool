@@ -488,6 +488,13 @@ function mainView() {
       <h2 class="lib-section-title">Playlists & sync</h2>
       <p class="lib-section-sub">Practice audio first, Spotify as the mirror.</p>
       ${renderBulkAudioSection()}
+      <div class="backup-row">
+        <button class="loop-btn" data-action="export-library">⬇ Export library</button>
+        <label class="loop-btn backup-import">⬆ Import library
+          <input type="file" accept="application/json,.json" class="import-file" hidden>
+        </label>
+      </div>
+      <p class="lib-section-sub" id="backup-msg"></p>
       <details class="spotify-fold">
         <summary>Spotify</summary>
         ${renderPushSection()}
@@ -765,6 +772,18 @@ export function renderLibrary(root) {
 
 export function handleLibraryAction(action, el, rerender) {
   const v = ui.view;
+  if (action === 'export-library') {
+    const blob = new Blob([JSON.stringify({
+      app: 'guitar-practice-tool', version: 1,
+      exportedAt: new Date().toISOString(), state,
+    }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `guitar-library-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    return;
+  }
   if (action === 'folder-back') {
     ui.folderOpen = false;
     rerender();
@@ -1075,6 +1094,24 @@ export function handleLibraryInput(el, rerender) {
 // Song-card field edits save on change (blur) without re-rendering,
 // so tabbing through fields never loses focus.
 export function handleLibraryChange(el, rerender) {
+  if (el.classList.contains('import-file')) {
+    const file = el.files && el.files[0];
+    if (!file) return;
+    file.text().then((text) => {
+      try {
+        const data = JSON.parse(text);
+        const imported = data.state || data;
+        if (!imported || !Array.isArray(imported.songs)) throw new Error('bad file');
+        if (!confirm(`Import ${imported.songs.length} songs? This replaces the library on this device.`)) return;
+        localStorage.setItem('gpt-state-v1', JSON.stringify(imported));
+        location.reload();
+      } catch {
+        const msg = document.getElementById('backup-msg');
+        if (msg) msg.textContent = 'That file does not look like a library export.';
+      }
+    });
+    return;
+  }
   if (el.dataset && el.dataset.sortSelect !== undefined) {
     ui.sort = el.value;
     if (rerender) rerender();
