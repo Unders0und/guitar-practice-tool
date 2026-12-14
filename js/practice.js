@@ -795,9 +795,22 @@ function syncUI() {
     ab.textContent = `${p.a != null ? `A ${formatTime(p.a)}` : ''}${p.b != null ? ` · B ${formatTime(p.b)}` : ''}`;
   }
   const setA = el('[data-action="practice-set-a"]');
-  if (setA) setA.classList.toggle('set', p.a != null);
+  if (setA) {
+    setA.classList.toggle('set', p.a != null);
+    setA.textContent = p.a != null ? `A: ${formatTime(p.a)}` : 'Set A';
+  }
   const setB = el('[data-action="practice-set-b"]');
-  if (setB) setB.classList.toggle('set', p.b != null);
+  if (setB) {
+    setB.classList.toggle('set', p.b != null);
+    setB.textContent = p.b != null ? `B: ${formatTime(p.b)}` : 'Set B';
+  }
+  const nextBtn = el('[data-action="practice-loop-end"], .queue-btn.ghost');
+  if (nextBtn) {
+    const show = p.loop && p.b != null;
+    nextBtn.outerHTML = show
+      ? '<button class="skip-btn queue-btn" data-action="practice-loop-end" aria-label="End of loop, start next section">⏭</button>'
+      : '<span class="skip-btn queue-btn ghost" aria-hidden="true"></span>';
+  }
   const loopBtn = el('[data-action="practice-loop"]');
   if (loopBtn) {
     loopBtn.classList.toggle('on', p.loop);
@@ -998,7 +1011,8 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-set-b') {
     persistPractice(song, applySetB(p, getTime()));
     buzz(12);
-    rerender();
+    syncUI();
+    refreshSections(song);
   } else if (action === 'practice-clear-ab') {
     persistPractice(song, { ...p, a: null, b: null });
     buzz(10);
@@ -1007,7 +1021,7 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-loop') {
     persistPractice(song, { ...p, loop: !p.loop });
     buzz(12);
-    rerender();
+    syncUI();
   } else if (action === 'practice-speed-step') {
     const next = Math.min(1.5, Math.max(0.25,
       Math.round((p.speed + 0.05 * parseInt(elBtn.dataset.dir, 10)) * 20) / 20));
@@ -1037,7 +1051,8 @@ export function handlePracticeAction(action, elBtn) {
     buzz(15);
     seek(start);
     if (player.playing) play();
-    rerender();
+    syncUI();
+    refreshSections(song);
   } else if (action === 'practice-save-section') {
     if (p.a == null || p.b == null) return;
     const parent = song.sections.find((sec) => {
