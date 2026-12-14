@@ -230,7 +230,7 @@ export function renderSpotifySection() {
   const last = sp.lastSyncAt
     ? `<p class="spotify-last">Last sync ${new Date(sp.lastSyncAt).toLocaleString()}</p>` : '';
   const results = (sp.lastSyncResults || []).map((r) =>
-    `<p class="spotify-result">${esc(r.name)} → ${esc((collectionById(r.collectionId) || {}).name || r.collectionId)}: ${r.total} songs, +${r.added} new${r.removed ? `, −${r.removed} left playlist` : ''}</p>`).join('');
+    `<p class="spotify-result">${esc(r.name)} → ${esc((collectionById(r.collectionId) || {}).name || r.collectionId)}: ${r.total} songs, +${r.added} new${r.removed ? `, −${r.removed} left playlist` : ''}${r.skipped ? ` · ${r.skipped} skipped of ${r.raw} raw` : ''}</p>`).join('');
   return `${head}
     <p class="lib-section-sub">Map each playlist to a playlist here, then sync. Removed songs only lose playlist membership.</p>
     <div class="spotify-actions">

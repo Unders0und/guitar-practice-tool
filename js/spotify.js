@@ -172,13 +172,15 @@ export async function fetchMyPlaylists() {
 
 async function fetchPlaylistTracks(playlistId) {
   const tracks = [];
+  let raw = 0; let skipped = 0;
   let path = `/playlists/${playlistId}/items?limit=100`;
   while (path) {
     const page = await spotifyApi(path);
     for (const entry of page.items || []) {
+      raw += 1;
       const track = entry && (entry.item || entry.track);
-      if (!track || !track.id || track.is_local) continue;
-      if (track.type && track.type !== 'track') continue;
+      if (!track || !track.id || track.is_local) { skipped += 1; continue; }
+      if (track.type && track.type !== 'track') { skipped += 1; continue; }
       tracks.push({
         spotifyId: track.id,
         title: track.name,
@@ -190,6 +192,7 @@ async function fetchPlaylistTracks(playlistId) {
     }
     path = page.next || null;
   }
+  tracks.raw = raw; tracks.skipped = skipped;
   return tracks;
 }
 
@@ -282,7 +285,7 @@ export async function syncSpotify() {
   for (const [playlistId, collectionId] of entries) {
     const tracks = await fetchPlaylistTracks(playlistId);
     const counts = applyPlaylistSync(playlistId, collectionId, tracks);
-    results.push({ playlistId, name: names[playlistId] || playlistId, collectionId, ...counts });
+    results.push({ playlistId, name: names[playlistId] || playlistId, collectionId, raw: tracks.raw || 0, skipped: tracks.skipped || 0, ...counts });
   }
   setSpotifyState({ lastSyncAt: Date.now(), lastSyncResults: results, lastError: null });
   return results;
