@@ -1708,3 +1708,5 @@ textarea { resize: none; }
 .sections-overlay { top: 8px !important; height: 36dvh !important; min-height: 0 !important;
   bottom: auto !important; z-index: 70 !important; }
 .sections-overlay { z-index: 200 !important; }
+.sections-overlay { width: min(484px, calc(100% - 36px)) !important;
+  height: 31dvh !important; }
