@@ -293,23 +293,18 @@ function songRow(song, color = '#05d9e8') {
     song.earCopy === 'in-progress' ? '<span class="mini-chip ear-chip">耳コピー中</span>' : '',
     song.earCopy === 'completed' ? '<span class="mini-chip ear-chip done">耳コピー完了</span>' : '',
   ].join('');
-  const playing = ui.spotifyPlayingId === song.id;
   return `<div class="song-row-wrap">
-    <div class="song-row lib-song-row" style="--cat:${color}">
+    <div class="song-row lib-song-row slim" style="--cat:${color}">
       ${ui.selectMode ? `<button class="select-check${ui.selectedSongs.has(song.id) ? ' on' : ''}"
         data-action="toggle-select-song" data-id="${song.id}"
         aria-label="Select ${esc(song.title)}">${ui.selectedSongs.has(song.id) ? '✓' : ''}</button>` : ''}
       <button class="song-row-open" data-action="${ui.selectMode ? 'toggle-select-song' : 'open-song'}" data-id="${song.id}">
         <span class="song-row-main">
-          <span class="song-row-title">${esc(song.title)}</span>
-          ${song.artist ? `<span class="song-row-artist">${esc(song.artist)}</span>` : ''}
+          <span class="song-row-line"><span class="song-row-title">${esc(song.title)}</span>${song.artist ? ` <span class="song-row-artist">– ${esc(song.artist)}</span>` : ''}</span>
           ${chips ? `<span class="song-row-chips">${chips}</span>` : ''}
         </span>
       </button>
-      ${song.spotifyId ? `<button class="spotify-play-btn${playing ? ' on' : ''}" data-action="spotify-play-toggle"
-        data-id="${song.id}" aria-label="${playing ? 'Hide' : 'Play'} Spotify audio for ${esc(song.title)}">${playing ? '×' : '▶'}</button>` : ''}
     </div>
-    ${playing ? spotifyEmbedHtml(song) : ''}
   </div>`;
 }
 
@@ -435,23 +430,24 @@ function mainView() {
         : `${songs.length} of ${plural(songsInCollection(selected.id).length)}`}</p>
       <input class="text-input search-input" type="search" placeholder="Search in ${esc(selected.name)}…"
         value="${esc(ui.search)}" autocomplete="off">
-      <div class="segmented-bar">
-        <button class="seg-btn${ui.filterOpen ? ' on' : ''}" data-action="toggle-filter">Filter</button>
-        <label class="seg-btn seg-sort">Sort:
-          <select class="seg-select" data-sort-select aria-label="Sort songs">
-            ${SORT_OPTIONS.map(([v, label]) => `<option value="${v}"${ui.sort === v ? ' selected' : ''}>${label}</option>`).join('')}
-          </select></label>
-        <button class="seg-btn${ui.selectMode ? ' on' : ''}" data-action="toggle-select-mode">Select</button>
-      </div>
       ${activeFilterPills()}
       ${ui.filterOpen ? filterPanel() : ''}
       ${ui.selectMode ? selectToolbar(selected) : ''}
       ${pushState.notice ? `<p class="spotify-notice">${esc(pushState.notice)}</p>` : ''}
       ${pushState.error ? `<p class="attach-error">${esc(pushState.error)}</p>` : ''}
+      <p class="tracklist-label">Title / Artist</p>
       ${body}
-      ${addSongForm || `<div class="add-row">
-        <button class="note-pill-btn" data-action="search-to-add">⌕ Search to add</button>
-      </div>`}
+      ${addSongForm || ''}
+      <div class="folder-action-bar">
+        <button class="bar-back" data-action="folder-back">← Back</button>
+        <button class="bar-btn${ui.selectMode ? ' on' : ''}" data-action="toggle-select-mode">Select</button>
+        <button class="bar-btn${ui.filterOpen ? ' on' : ''}" data-action="toggle-filter">Filter</button>
+        <label class="bar-btn bar-sort">Sort
+          <select class="bar-sort-select" data-sort-select aria-label="Sort songs">
+            ${SORT_OPTIONS.map(([v, label]) => `<option value="${v}"${ui.sort === v ? ' selected' : ''}>${label}</option>`).join('')}
+          </select></label>
+        <button class="bar-btn add-song-btn" data-action="search-to-add">+ Song</button>
+      </div>
     </section>`;
   }
   return `

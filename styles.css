@@ -1328,3 +1328,19 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .filter-clear-wrap { display: flex; align-items: flex-end; justify-content: flex-end; }
 .clear-filters-link { background: none; border: 0; color: #ff7a93; font-size: .8rem;
   cursor: pointer; padding: 6px 0; }
+.lib-song-row.slim { padding: 9px 12px; background: #1a1a24; border-radius: 10px; }
+.song-row-line { display: block; }
+.song-row-line .song-row-title { font-size: .92rem; font-weight: 650; }
+.song-row-line .song-row-artist { font-size: .85rem; }
+.song-list { display: grid; gap: 6px; }
+.tracklist-label { font-size: .78rem; color: var(--muted); margin: 12px 0 8px; }
+.folder-action-bar { position: sticky; bottom: 64px; display: flex; align-items: center; gap: 8px;
+  margin-top: 16px; padding: 10px 0; background: var(--bg); border-top: 1px solid var(--border); }
+.bar-back { background: none; border: 0; color: #b9b9cc; font-size: .85rem; cursor: pointer;
+  margin-right: auto; padding: 6px 0; }
+.bar-btn { padding: 5px 14px; border-radius: 9px; border: 1px solid var(--border);
+  background: transparent; color: var(--text); font-size: .82rem; cursor: pointer; }
+.bar-btn.on { background: color-mix(in srgb, #fcee0a 16%, transparent); }
+.bar-sort { display: inline-flex; align-items: center; gap: 5px; }
+.bar-sort-select { background: transparent; border: 0; color: var(--text); font-size: .82rem; max-width: 76px; }
+.add-song-btn { border-color: #b967ff; color: #d8b4fe; }
