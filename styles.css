@@ -1350,3 +1350,11 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .bar-sort-select { max-width: 62px; font-size: .78rem; }
 .add-song-btn { padding: 5px 10px; }
 .folder-action-bar { position: static; margin-top: 14px; }
+.folder-action-bar {
+  position: fixed; left: 0; right: 0;
+  bottom: calc(61px + env(safe-area-inset-bottom));
+  margin: 0; padding: 10px 16px;
+  background: var(--bg); border-top: 1px solid var(--border);
+  z-index: 20;
+}
+.folder-view { padding-bottom: 76px; }
