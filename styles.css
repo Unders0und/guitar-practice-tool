@@ -1358,3 +1358,12 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   z-index: 20;
 }
 .folder-view { padding-bottom: 76px; }
+.folder-action-bar { justify-content: flex-end; }
+.folder-action-bar .bar-back { margin-right: auto; }
+.back-btn {
+  position: fixed; left: 16px;
+  bottom: calc(71px + env(safe-area-inset-bottom));
+  z-index: 20; padding: 7px 14px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); font-size: .85rem; font-weight: 650; cursor: pointer;
+}

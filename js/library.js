@@ -419,7 +419,6 @@ function mainView() {
         <p class="lib-empty-sub">Search to add above — it lands in ${esc(selected.name)} with audio attached.</p></div>`;
   if (ui.folderOpen) {
     return `
-    <button class="back-btn" data-action="folder-back">‹ Library</button>
     <section class="lib-section folder-view" id="lib-songs">
       <div class="folder-head">
         <h2 class="lib-section-title">${esc(selected.name)}</h2>
