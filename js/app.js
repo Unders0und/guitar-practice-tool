@@ -10,6 +10,7 @@ import {
 } from './notes.js';
 import { renderWeek, handleWeekAction, handleWeekSubmit, handleWeekInput } from './week.js';
 import { handleSpotifyCallback } from './spotify.js';
+import { initPlayer } from './player.js';
 import {
   renderPractice, teardownPractice, loadPracticeSong,
   handlePracticeAction, handlePracticeSubmit,
@@ -133,6 +134,12 @@ view.addEventListener('change', (e) => {
   else if (current === 'practice') handlePracticeChange(e.target);
 });
 
+initPlayer((songId) => {
+  practiceReturn = current;
+  loadPracticeSong(songId);
+  switchTab('practice');
+  window.scrollTo(0, 0);
+});
 render();
 
 // Spotify PKCE callback: exchange code, land in Library.
@@ -147,7 +154,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=63')
+  navigator.serviceWorker.register('sw.js?v=64')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

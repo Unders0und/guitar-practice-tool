@@ -1398,3 +1398,26 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   background: var(--surface); color: var(--text); font-size: .85rem; font-weight: 650;
   cursor: pointer; white-space: nowrap; }
 .song-bottom-bar .practice-song-btn { flex: 1; margin: 0; }
+.mini-player { position: fixed; left: 10px; right: 10px;
+  bottom: calc(69px + env(safe-area-inset-bottom)); z-index: 30;
+  display: flex; align-items: center; gap: 8px;
+  background: #1e1e2c; border: 1px solid #34344a; border-radius: 14px;
+  padding: 9px 12px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
+.mini-player.hidden { display: none; }
+.mini-yt { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.mini-play { background: none; border: 0; color: var(--text); font-size: 1.15rem; cursor: pointer; padding: 4px; }
+.mini-meta { flex: 1; min-width: 0; background: none; border: 0; text-align: left; cursor: pointer; padding: 0; }
+.mini-title { display: block; font-weight: 650; font-size: .9rem; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-artist { display: block; font-size: .78rem; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-btn { background: none; border: 0; color: var(--text); font-size: 1rem; cursor: pointer; padding: 4px; }
+.mini-close { color: var(--muted); }
+body.has-mini-player .folder-action-bar,
+body.has-mini-player .song-bottom-bar { bottom: calc(129px + env(safe-area-inset-bottom)); }
+body.has-mini-player .back-btn { bottom: calc(139px + env(safe-area-inset-bottom)); }
+.song-row-more { background: none; border: 0; color: var(--muted); font-size: 1.1rem;
+  cursor: pointer; padding: 6px 8px; align-self: center; }
+.folder-head-actions { display: inline-flex; gap: 14px; align-items: baseline; }
+.play-all-link { background: none; border: 0; color: #ff2a6d; font-size: .85rem;
+  font-weight: 750; cursor: pointer; padding: 4px 0; white-space: nowrap; }

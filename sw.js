@@ -1,4 +1,4 @@
-const CACHE = 'gpt-v63';
+const CACHE = 'gpt-v64';
 const SHELL = [
   './',
   'index.html',
@@ -16,6 +16,7 @@ const SHELL = [
   'js/spotify.js',
   'js/week.js',
   'js/audio-store.js',
+  'js/player.js',
 ];
 
 self.addEventListener('install', (e) => {

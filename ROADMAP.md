@@ -12,13 +12,32 @@
 - Weekly graduation, small inline Graduate pill (v41–43)
 - Week focus chosen only in This week, not Today (v51)
 - Push to Spotify: all + per-playlist, preview diff, auto-match (v41)
+- Filters & sorting rethink (v52–v55, 2026-12-14): compact segmented
+  toolbar (Filter · Sort · Select), Push to Spotify as a small link beside
+  the playlist name, two-per-line filter panel (Key | Tuning, Genre |
+  BPM min–max, State | Clear; Artist filter removed — search covers it,
+  genre now matches in search), color-coded active-filter pills
+- Tracklist restyled like the old app (v56–v61, 2026-12-14): slim cards,
+  title truncates with …, artist underneath, tuning/key/genre as tiny
+  pills below the artist, no play buttons, action bar fixed above the
+  tab bar always visible (← back alone on the left, Select · Filter ·
+  Sort · + Song grouped right); back buttons everywhere else fixed
+  bottom-left above the tab bar
+- Library tab re-tap returns to Library home from inside a playlist/song
+  card (v62)
+- Song card redesign (v63, 2026-12-14): title/artist/tiny pills up top,
+  Notes · Sections · Chords · Details · Playlists as expandable rows,
+  Open in Spotify + Delete as quiet links, fixed bottom bar with back
+  bottom-left and ▶ Practice filling the rest; Spotify embed gone;
+  耳コピー mechanics removed (ear-copying = a custom playlist)
 
 ## Next
 1. Login/sync (Supabase recommended): cloud truth, local cache,
    last-write-wins, phone + PC share one library
-2. Rethink filters and sorting
-3. Rethink play button / Spotify button
-4. Rethink song card layout entirely
+2. ~~Rethink filters and sorting~~ — done 2026-12-14 (v52–v55)
+3. ~~Rethink play button / Spotify button~~ — mostly done 2026-12-14
+   (tracklist play buttons gone v56, song-card Spotify embed gone v63)
+4. ~~Rethink song card layout entirely~~ — done 2026-12-14 (v63)
 5. Rethink library theme and layout (maybe)
 6. Song as object: identity / sources / memberships / history
 7. YouTube playlist mirror
@@ -27,8 +46,12 @@
 10. Privacy: only Andrew uses it (login gate / private by default)
 11. Logo and app name rethink
 12. Real app icons (still placeholders)
-13. Improve the player experience — play one song after the other
-    (queue/next-prev/autoplay through a playlist, Andrew 2026-12-14)
+13. Improve the player experience — mini-player + queue (slice 1 v64:
+    tap loads paused, Play all, next/prev, autoplay through playlist;
+    next: player tabs absorb song card, source switch Original/Backing/
+    Cover, no previews ever, Andrew 2026-12-14)
+14. Auto metadata on add — key/BPM/genre auto-fill, chords/tab
+    best-match links, bulk fill (Andrew 2026-12-14)
 
 ## Verify on phone
 - v48+ actually landed (check served version, not just shipped)
@@ -41,7 +64,8 @@
 
 ## Parked / optional
 - Spotify full-track player (Web Playback SDK) — offered, not picked
-- BPM history charts, ear-copy workflow polish, themes
+- BPM history charts, themes (ear-copy mechanics removed in v63 —
+  ear-copying now just means a custom playlist)
 - Pocket-amp patch library, app name (see #11)
 - Today "jam song" wording leftover, if it still exists
 - Muse feedback about approval notifications buzzing his phone while

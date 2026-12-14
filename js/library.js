@@ -16,6 +16,7 @@ import {
   previewPush, pushAllToSpotify, pushCollectionToSpotify,
   hideUnmappedPlaylists, restoreHiddenPlaylists,
 } from './spotify.js';
+import { loadQueue } from './player.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -296,13 +297,14 @@ function songRow(song, color = '#05d9e8') {
       ${ui.selectMode ? `<button class="select-check${ui.selectedSongs.has(song.id) ? ' on' : ''}"
         data-action="toggle-select-song" data-id="${song.id}"
         aria-label="Select ${esc(song.title)}">${ui.selectedSongs.has(song.id) ? '✓' : ''}</button>` : ''}
-      <button class="song-row-open" data-action="${ui.selectMode ? 'toggle-select-song' : 'open-song'}" data-id="${song.id}">
+      <button class="song-row-open" data-action="${ui.selectMode ? 'toggle-select-song' : 'load-song'}" data-id="${song.id}">
         <span class="song-row-main">
           <span class="song-row-title trunc">${esc(song.title)}</span>
           ${song.artist ? `<span class="song-row-artist trunc">${esc(song.artist)}</span>` : ''}
           ${chips ? `<span class="song-row-chips">${chips}</span>` : ''}
         </span>
       </button>
+      ${ui.selectMode ? '' : `<button class="song-row-more" data-action="open-song" data-id="${song.id}" aria-label="Song details">⋯</button>`}
     </div>
   </div>`;
 }
@@ -392,6 +394,7 @@ function mainView() {
       .some((f) => (f || '').toLowerCase().includes(q)));
   }
   songs = sortedSongs(applyFilters(songs));
+  ui.queueIds = songs.map((x) => x.id);
   const chip = (c) => `<button class="chip small lib-filter-chip${ui.filter === c.id ? ' on' : ''}"
       data-action="open-collection" data-id="${c.id}" style="--cat:${c.color}">${esc(c.name)}</button>`;
   const sortChips = [['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
@@ -421,7 +424,10 @@ function mainView() {
     <section class="lib-section folder-view" id="lib-songs">
       <div class="folder-head">
         <h2 class="lib-section-title">${esc(selected.name)}</h2>
-        ${selected.id !== 'all' && isConnected() ? `<button class="push-link" data-action="push-collection" data-id="${selected.id}">Push to Spotify ↑</button>` : ''}
+        <span class="folder-head-actions">
+          ${songs.length ? '<button class="play-all-link" data-action="play-all">▶ Play all</button>' : ''}
+          ${selected.id !== 'all' && isConnected() ? `<button class="push-link" data-action="push-collection" data-id="${selected.id}">Push ↑</button>` : ''}
+        </span>
       </div>
       <p class="lib-section-sub">${songs.length === songsInCollection(selected.id).length
         ? plural(songs.length)
@@ -812,6 +818,10 @@ export function handleLibraryAction(action, el, rerender) {
     ui.view = { type: 'main' };
     ui.addCollectionOpen = false;
     rerender();
+  } else if (action === 'load-song') {
+    loadQueue(ui.queueIds && ui.queueIds.length ? ui.queueIds : [el.dataset.id], el.dataset.id, false);
+  } else if (action === 'play-all') {
+    if (ui.queueIds && ui.queueIds.length) loadQueue(ui.queueIds, ui.queueIds[0], true);
   } else if (action === 'open-song') {
     ui.view = { type: 'song', songId: el.dataset.id, from: ui.filter || 'all' };
     ui.deleteConfirm = false;
