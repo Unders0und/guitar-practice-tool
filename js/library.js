@@ -377,8 +377,8 @@ function activeFilterPills() {
     bpmMin: 'BPM ≥', bpmMax: 'BPM ≤', state: 'State' };
   const pills = Object.entries(ui.filters)
     .filter(([, v]) => v !== '')
-    .map(([name, v]) => `<button class="chip small on" data-action="clear-one-filter"
-      data-filter="${name}">${labels[name]}: ${esc(name === 'state' ? (v === 'playable' ? 'Playable' : 'Working on') : v)} ×</button>`)
+    .map(([name, v]) => `<button class="filter-pill pill-${name}" data-action="clear-one-filter"
+      data-filter="${name}"><span class="pill-label">${labels[name]}</span> ${esc(name === 'state' ? (v === 'playable' ? 'Playable' : 'Working on') : v)} ×</button>`)
     .join('');
   return pills ? `<div class="active-filters">${pills}</div>` : '';
 }

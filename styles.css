@@ -1294,3 +1294,15 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .active-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
 .filter-group-title { grid-column: 1 / -1; margin: 4px 0 0; font-size: .72rem;
   letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.filter-pill { padding: 3px 9px; border-radius: 999px; font-size: .76rem; font-weight: 650;
+  background: color-mix(in srgb, var(--pill, #888) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pill, #888) 55%, transparent);
+  color: var(--text); cursor: pointer; }
+.filter-pill .pill-label { opacity: .65; font-weight: 550; text-transform: uppercase;
+  font-size: .66rem; letter-spacing: .06em; }
+.pill-artist { --pill: #05d9e8; }
+.pill-key { --pill: #fcee0a; }
+.pill-tuning { --pill: #b967ff; }
+.pill-genre { --pill: #ff2a6d; }
+.pill-bpmMin, .pill-bpmMax { --pill: #2ee66b; }
+.pill-state { --pill: #ff9f1c; }
