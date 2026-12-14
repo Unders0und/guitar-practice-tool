@@ -191,11 +191,6 @@ function card(track) {
   const showWhat = track !== 'freedom' && t.checked && (!answered || ui.whatOpen.has(track));
 
   const notePanel = ui.noteOpen === track ? `<div class="note-area">
-      ${notes.map((n) => `<div class="note-item">
-        <span class="tag-dot"></span>
-        <span class="note-text">${esc(n.text)}</span>
-        <button class="trash-btn" data-action="delete-note" data-id="${n.id}" aria-label="Delete note">🗑</button>
-      </div>`).join('')}
       <form class="note-form" data-track="${track}">
         <input class="note-input" type="text" placeholder="One line about ${esc(meta.label)} today…"
           autocomplete="off" enterkeyhint="done">
@@ -224,7 +219,7 @@ function card(track) {
       </div>
       <button class="note-btn${t.checked || notes.length ? ' tinted' : ''}" data-action="note"
         data-track="${track}" aria-label="Notes for ${meta.label}">
-        ✎${notes.length ? `<span class="note-badge">${notes.length}</span>` : ''}
+        ✎
       </button>
       <button class="circle${t.checked ? ' filled' : ''}" data-action="check" data-track="${track}"
         aria-label="${t.checked ? 'Undo check-out' : 'Check out'} ${meta.label}" aria-pressed="${t.checked}">
@@ -313,7 +308,7 @@ export function renderToday(root) {
     <p class="suggestion">${suggestionHtml}</p>
     <div class="cards">${order.map(card).join('')}</div>
     ${dayNotes()}
-    <p class="week-foot">v125</p>
+    <p class="week-foot">v126</p>
   `;
 
   const input = root.querySelector('.note-input, .day-note-input');
