@@ -1627,3 +1627,12 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .view[data-tab="today"] .card { height: 86px; box-sizing: border-box; overflow: hidden; }
 .view[data-tab="today"] .card.expanded { height: auto; min-height: 86px; overflow: visible; }
 .view[data-tab="today"] .card:nth-child(2):not(.expanded) { margin-top: 0; }
+/* Today v108: undo overlay cards */
+body:has(.view[data-tab="today"]) { overflow: hidden; }
+.view[data-tab="today"] { height: 100dvh; overflow: hidden; }
+.view[data-tab="today"] .cards { height: auto; }
+.view[data-tab="today"] .card { height: auto; overflow: visible; padding: 12px 14px; }
+.view[data-tab="today"] .card.expanded { position: relative; top: auto; box-shadow: none; }
+.view[data-tab="today"] .focus-title { font-size: 1.7rem; }
+.view[data-tab="today"] .card-label { font-size: 1rem; }
+.view[data-tab="today"] .card-line { font-size: .88rem; }
