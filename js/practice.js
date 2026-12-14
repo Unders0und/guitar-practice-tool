@@ -980,12 +980,13 @@ export function handlePracticeAction(action, elBtn) {
     seek(parseTime(elBtn.dataset.time) || 0);
   } else if (action === 'practice-restart') {
     seek(p.loop && p.a != null ? p.a : 0);
-    play();
+    if (player.playing) play();
+    syncTimeUI();
   } else if (action === 'practice-loop-end') {
     if (p.b != null) {
       persistPractice(song, { ...p, a: p.b, b: null });
       seek(p.b);
-      rerender();
+      syncUI();
     }
   } else if (action === 'practice-video-size') {
     ui.videoSmall = !ui.videoSmall;
