@@ -324,21 +324,7 @@ export function renderWeek(root) {
 
     ${graduatedSection()}
     ${notesSection()}
-
-    <section class="week-fold" aria-label="Your playlists">
-      <button class="week-fold-head" data-action="week-toggle-shelves" aria-expanded="${ui.shelvesOpen}">
-        <span class="week-fold-title">Your playlists</span>
-        <span class="week-fold-sub">${state.songs.length} songs · playable, workouts, more</span>
-        <span class="chev${ui.shelvesOpen ? ' open' : ''}">›</span>
-      </button>
-      ${ui.shelvesOpen ? `<div class="week-notes-body">
-        ${renderBulkAudioSection()}
-        ${renderPushSection()}
-        ${renderSpotifySection()}
-        <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
-      </div>` : ''}
-    </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v47</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v48</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');

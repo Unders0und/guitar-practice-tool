@@ -34,7 +34,7 @@ const ui = {
   deleteConfirm: false,
   keepSearchFocus: false,
   // In-app YouTube search (slice 4). collectionId null = Library top.
-  yt: { status: 'idle', query: '', results: [], collectionId: null, token: 0, added: new Set() },
+  yt: { status: 'idle', query: '', results: [], collectionId: null, token: 0, added: new Set(), pickFor: null },
   spotify: { busy: '', error: '', notice: '', setupOpen: false, cleanupConfirm: false },
   spotifyPlayingId: null,
   selectMode: false,
@@ -421,7 +421,6 @@ function mainView() {
       ${body}
       ${addSongForm || `<div class="add-row">
         <button class="note-pill-btn" data-action="search-to-add">⌕ Search to add</button>
-        <button class="note-pill-btn" data-action="add-song-open">+ Song</button>
       </div>`}
     </section>`;
   }
@@ -454,6 +453,13 @@ function mainView() {
           <span class="shelf-chev">›</span>
         </button>
       </div>
+    </section>
+    <section class="lib-section">
+      <h2 class="lib-section-title">Playlists & sync</h2>
+      <p class="lib-section-sub">Practice audio first, Spotify as the mirror.</p>
+      ${renderBulkAudioSection()}
+      ${renderPushSection()}
+      ${renderSpotifySection()}
     </section>
     ${addForm}`;
 }
@@ -505,6 +511,17 @@ function searchView() {
         then paste a YouTube link on its card.</p>
       <button class="accent-btn" data-action="search-retry">Try again</button>
     </div>`;
+  } else if (ui.yt.pickFor) {
+    const picked = results.find((r) => r.videoId === ui.yt.pickFor);
+    body = `<p class="empty-line">Add “${esc(picked ? picked.title : '')}” to…</p>
+      <div class="shelf-list">
+        ${state.collections.map((c) => `
+          <button class="shelf-row" data-action="search-add-to" data-id="${c.id}"
+            data-video-id="${ui.yt.pickFor}" style="--cat:${c.color}">
+            <span class="shelf-dot"></span><span class="shelf-row-name">${esc(c.name)}</span>
+            <span class="shelf-chev">›</span></button>`).join('')}
+        <button class="quiet-btn" data-action="search-pick-cancel">Cancel</button>
+      </div>`;
   } else if (status === 'done' && !results.length) {
     body = `<p class="empty-line">No results for “${esc(query)}”.</p>`;
   } else if (status === 'done') {
@@ -767,14 +784,24 @@ export function handleLibraryAction(action, el, rerender) {
   } else if (action === 'search-retry') {
     runYtSearch(ui.yt.query, rerender);
   } else if (action === 'search-add') {
-    const song = songFromResult(el.dataset.videoId);
-    if (song) {
-      ui.yt.added.add(el.dataset.videoId);
-      buzz(15);
-      const y = window.scrollY;
+    if (ui.yt.collectionId) {
+      const song = songFromResult(el.dataset.videoId);
+      if (song) { ui.yt.added.add(el.dataset.videoId); buzz(15); }
       rerender();
-      window.scrollTo(0, y);
+    } else {
+      ui.yt.pickFor = el.dataset.videoId;
+      rerender();
     }
+  } else if (action === 'search-add-to') {
+    ui.yt.collectionId = el.dataset.id;
+    const song = songFromResult(el.dataset.videoId);
+    if (song) { ui.yt.added.add(el.dataset.videoId); buzz(15); }
+    ui.yt.pickFor = null;
+    ui.yt.collectionId = null;
+    rerender();
+  } else if (action === 'search-pick-cancel') {
+    ui.yt.pickFor = null;
+    rerender();
   } else if (action === 'search-open') {
     const song = songFromResult(el.dataset.videoId);
     if (song) {
