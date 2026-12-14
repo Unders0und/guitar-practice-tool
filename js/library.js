@@ -567,6 +567,7 @@ function songView(songId, from) {
 
 // Cross-tab entry (Notes -> song card). Back lands on All Songs.
 export function openCollectionInLibrary(id) {
+  ui.folderOpen = true;
   ui.view = { type: 'main' };
   ui.filter = id;
   ui.search = '';
@@ -596,14 +597,17 @@ export function renderLibrary(root) {
 
 export function handleLibraryAction(action, el, rerender) {
   const v = ui.view;
-  if (action === 'open-collection') {
+  if (action === 'folder-back') {
+    ui.folderOpen = false;
+    rerender();
+  } else if (action === 'open-collection') {
+    ui.folderOpen = true;
     ui.view = { type: 'main' };
     ui.filter = el.dataset.id;
     ui.search = '';
     ui.addSongOpen = false;
     rerender();
-    const target = document.getElementById('lib-songs');
-    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo({ top: 0 });
   } else if (action === 'back-collections') {
     ui.view = { type: 'main' };
     ui.addCollectionOpen = false;
