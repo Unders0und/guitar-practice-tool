@@ -154,7 +154,7 @@ function trackMeta(track) {
         playlistLink(focusCollection, 'No playlist linked yet'),
         workingOnLink(focusCollection),
       ],
-      color: categoryColor(state.focus),
+      color: TRACK_COLORS.weekly,
     },
     jam: {
       label: 'Jam',
@@ -176,7 +176,7 @@ function noteTag(note) {
   if (note.track === 'weekly') {
     return {
       label: note.category ? `Weekly · ${titleCase(note.category)}` : 'Weekly',
-      color: categoryColor(note.category),
+      color: TRACK_COLORS.weekly,
     };
   }
   if (note.track === 'jam') return { label: 'Jam', color: TRACK_COLORS.jam };
