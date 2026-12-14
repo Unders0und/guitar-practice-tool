@@ -310,11 +310,10 @@ export function renderToday(root) {
 
   root.innerHTML = `
     ${weekStrip()}
-    ${focusHeader()}
     <p class="suggestion">${suggestionHtml}</p>
     <div class="cards">${order.map(card).join('')}</div>
     ${dayNotes()}
-    <p class="week-foot">v114</p>
+    <p class="week-foot">v115</p>
   `;
 
   const input = root.querySelector('.note-input, .day-note-input');
