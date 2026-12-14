@@ -1572,3 +1572,5 @@ body:has(.player-sheet) .back-btn { bottom: auto; top: 8px; left: auto; right: 1
 .playhead { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%;
   background: #fff; border: 3px solid #ff2a6d; transform: translate(-50%, -50%);
   z-index: 3; pointer-events: none; box-shadow: 0 0 8px rgba(255,42,109,.7); }
+.playhead { width: 2px; height: 18px; border-radius: 1px; background: #fff;
+  border: 0; box-shadow: 0 0 4px rgba(255,255,255,.8); }

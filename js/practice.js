@@ -984,9 +984,8 @@ export function handlePracticeAction(action, elBtn) {
     syncTimeUI();
   } else if (action === 'practice-loop-end') {
     if (p.b != null) {
-      persistPractice(song, { ...p, a: p.b, b: null });
       seek(p.b);
-      syncUI();
+      syncTimeUI();
     }
   } else if (action === 'practice-video-size') {
     ui.videoSmall = !ui.videoSmall;
