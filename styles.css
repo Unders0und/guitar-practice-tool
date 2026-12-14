@@ -1503,3 +1503,29 @@ html, body { overflow-x: hidden; }
   background: transparent; color: var(--text); cursor: pointer; }
 .practice-view { padding-bottom: 340px; }
 body:has(.player-sheet) .back-btn { bottom: calc(64px + 330px); z-index: 41; }
+/* fit above sheet */
+.practice-view { padding-bottom: 430px; }
+.practice-head { margin-bottom: 6px; }
+.yt-wrap { max-height: 34vh; }
+.yt-wrap iframe, .yt-wrap #yt-mount { max-height: 34vh; }
+.sections-head .field-label { white-space: nowrap; letter-spacing: .08em; }
+.current-section { padding: 10px 12px; }
+.section-note { min-height: 40px; }
+.player-sheet { padding: 8px 14px 12px; }
+.sheet-handle { margin-bottom: 8px; }
+.transport.compact { gap: 12px; margin: 4px 0; }
+.transport.compact .skip-btn { min-width: 48px; height: 48px; border-radius: 50%; }
+.transport.compact .play-btn { width: 62px; height: 62px; }
+.source-row { margin-top: 8px; }
+.loop-row { margin-top: 8px; }
+.speed-row { flex-wrap: nowrap; gap: 6px; margin-top: 8px; }
+.speed-row .chip { padding: 5px 10px; }
+.speed-row .speed-slider { flex: 1 1 70px; min-width: 50px; }
+.speed-row .speed-value { min-width: 48px; font-weight: 800; }
+.sections-overlay { position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(64px + 392px); top: 12px; width: min(520px, 100%);
+  box-sizing: border-box; background: #10101a; border: 1px solid #26263a;
+  border-radius: 16px; padding: 14px; z-index: 45; overflow-y: auto; }
+.sections-overlay-head { display: flex; justify-content: space-between; align-items: center;
+  font-weight: 800; margin-bottom: 10px; }
+body:has(.player-sheet) .back-btn { bottom: calc(64px + 392px); }

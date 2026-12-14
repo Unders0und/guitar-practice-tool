@@ -540,7 +540,7 @@ function sectionsHtml(song) {
         placeholder="Section notes…">${esc(cur.note || '')}</textarea>
     </div>`
     : '<p class="empty-line small">No section at this point in the song.</p>';
-  const listHtml = ui.sectionsOpen ? `<div class="sections-list">
+  const listHtml = ui.sectionsOpen ? `<div class="sections-overlay"><div class="sections-overlay-head"><span>Sections</span><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></div><div class="sections-list">
       ${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
           data-action="practice-section" data-id="${sec.id}">
         <span class="section-play-name">${esc(sec.name || 'Section')}</span>
@@ -557,7 +557,7 @@ function sectionsHtml(song) {
         : (p.a != null && p.b != null
           ? `<button class="note-pill-btn" data-action="practice-add-section-open">+ Add section from A/B (${formatTime(p.a)} – ${formatTime(p.b)})</button>`
           : '')}
-    </div>` : '';
+    </div></div>` : '';
   return `<div class="practice-sections">
     <div class="sections-head">
       <span class="field-label">Now playing section</span>
