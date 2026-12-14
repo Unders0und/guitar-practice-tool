@@ -571,8 +571,11 @@ function sectionsHtml(song) {
     </div></div>` : '';
   return `<div class="practice-sections">
     <div class="sections-head">
-      <span class="field-label">Now playing section</span>
-      <button class="sections-toggle" data-action="practice-sections-toggle">Sections (${song.sections.length}) ${ui.sectionsOpen ? '▴' : '›'}</button>
+      <span class="field-label">Now playing</span>
+      <span class="sections-head-actions">
+        <button class="sections-toggle" data-action="practice-add-section-open">+ section</button>
+        <button class="sections-toggle" data-action="practice-sections-toggle">Sections (${song.sections.length}) ${ui.sectionsOpen ? '▴' : '›'}</button>
+      </span>
     </div>
     ${curHtml}
     ${listHtml}
@@ -1122,6 +1125,7 @@ export function handlePracticeAction(action, elBtn) {
     rerender();
   } else if (action === 'practice-add-section-open') {
     ui.addSectionOpen = true;
+    ui.sectionsOpen = true;
     refreshSections(song);
     const input = el('.practice-add-section-form input');
     if (input) input.focus();

@@ -1692,3 +1692,10 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 @keyframes focus-tap { 0% { transform: scale(1); } 35% { transform: scale(.94) translateY(4px); }
   65% { transform: scale(1.03) translateY(-3px); } 100% { transform: scale(1); } }
 .week-hero:active .week-hero-title { animation: focus-tap .45s ease; }
+.sections-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sections-head-actions { display: flex; gap: 6px; }
+.section-note { resize: none; height: 64px; max-height: 64px; overflow-y: auto; }
+textarea { resize: none; }
+.sections-overlay { top: 8px; height: calc(100dvh - 470px); min-height: 180px; }
+.practice-notes { margin-top: 2px; height: calc(100% - 14px); box-sizing: border-box; }
+.practice-notes-area { max-height: 100%; overflow-y: auto; }
