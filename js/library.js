@@ -439,7 +439,7 @@ function mainView() {
       ${body}
       ${addSongForm || ''}
       <div class="folder-action-bar">
-        <button class="bar-back" data-action="folder-back">← Back</button>
+        <button class="bar-back" data-action="folder-back" aria-label="Back to Library">←</button>
         <button class="bar-btn${ui.selectMode ? ' on' : ''}" data-action="toggle-select-mode">Select</button>
         <button class="bar-btn${ui.filterOpen ? ' on' : ''}" data-action="toggle-filter">Filter</button>
         <label class="bar-btn bar-sort">Sort

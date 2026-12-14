@@ -1344,3 +1344,8 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .bar-sort { display: inline-flex; align-items: center; gap: 5px; }
 .bar-sort-select { background: transparent; border: 0; color: var(--text); font-size: .82rem; max-width: 76px; }
 .add-song-btn { border-color: #b967ff; color: #d8b4fe; }
+.folder-action-bar { gap: 6px; flex-wrap: nowrap; }
+.bar-back { margin-right: 2px; font-size: 1rem; white-space: nowrap; }
+.bar-btn { padding: 5px 10px; font-size: .78rem; white-space: nowrap; flex: none; }
+.bar-sort-select { max-width: 62px; font-size: .78rem; }
+.add-song-btn { padding: 5px 10px; }
