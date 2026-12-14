@@ -1254,3 +1254,5 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .week-track-title { font-size: .92rem; font-weight: 550; }
 .week-track-artist { font-size: .8rem; }
 .week-chosen-title { font-size: 1.05rem; }
+.week-panel { padding-top: 10px; }
+.week-panel-inner > .week-block:first-child { margin-top: 0; padding-top: 2px; }
