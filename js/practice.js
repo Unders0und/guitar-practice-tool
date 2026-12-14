@@ -998,8 +998,7 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-set-b') {
     persistPractice(song, applySetB(p, getTime()));
     buzz(12);
-    syncUI();
-    refreshSections(song);
+    rerender();
   } else if (action === 'practice-clear-ab') {
     persistPractice(song, { ...p, a: null, b: null });
     buzz(10);
@@ -1038,8 +1037,7 @@ export function handlePracticeAction(action, elBtn) {
     buzz(15);
     seek(start);
     if (player.playing) play();
-    syncUI();
-    refreshSections(song);
+    rerender();
   } else if (action === 'practice-save-section') {
     if (p.a == null || p.b == null) return;
     const parent = song.sections.find((sec) => {
