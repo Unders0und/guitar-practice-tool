@@ -1808,3 +1808,11 @@ textarea { resize: none; }
 .practice-pages { min-height: 0 !important; }
 .view:has(.player-sheet) { padding-bottom: 330px !important; }
 .pager-dots { padding: 4px 0 0 !important; }
+.view:has(.player-sheet) { display: flex; flex-direction: column; }
+.practice-pager { flex: 1 !important; min-height: 0; display: flex; flex-direction: column; }
+.practice-pages { flex: 1; min-height: 0; }
+.practice-page { height: 100%; }
+.practice-sections { height: 100%; display: flex; flex-direction: column; }
+.current-section { flex: 1; min-height: 0; }
+.section-note { flex: 1; height: auto !important; max-height: none !important; min-height: 44px; }
+.section-note:focus { height: auto !important; max-height: none !important; }
