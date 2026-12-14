@@ -694,7 +694,6 @@ function playerHtml(song) {
       <button class="loop-btn loop-toggle${p.loop ? ' on' : ''}" data-action="practice-loop"
         aria-pressed="${p.loop}">↻ Loop</button>
       <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
-      ${p.a != null && p.b != null ? '<button class="loop-btn add-section-btn" data-action="practice-save-section">＋ Save + next</button>' : ''}
     </div>
     <div class="speed-row">
       <span class="field-label">Speed</span>
@@ -1032,7 +1031,7 @@ export function handlePracticeAction(action, elBtn) {
     });
     buzz(15);
     seek(start);
-    play();
+    if (player.playing) play();
     syncUI();
     refreshSections(song);
   } else if (action === 'practice-save-section') {
