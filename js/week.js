@@ -258,7 +258,7 @@ export function renderWeek(root) {
   const focusName = state.focus ? titleCase(state.focus) : null;
   root.innerHTML = `
     <header class="week-hero-wrap">
-      <p class="week-range-line">${fmtDay(sun)} — ${fmtDay(sat)} · until ${ddmm(sat)}</p>
+      <p class="week-range-line">${ddmm(sun)} ${DAY_SHORT[sun.getDay()].toUpperCase()} ~ ${ddmm(sat)} ${DAY_SHORT[sat.getDay()].toUpperCase()}</p>
       <button class="week-hero" data-action="week-toggle-rotation" aria-expanded="${rotationShown}"
         aria-label="${state.focus ? "This week's focus — tap to change it" : 'No focus picked yet — tap to pick from the rotation'}">
         <h1 class="week-hero-title">${esc(focusName || 'This week')}<span class="focus-dot"
