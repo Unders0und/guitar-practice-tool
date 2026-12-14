@@ -1816,3 +1816,5 @@ textarea { resize: none; }
 .current-section { flex: 1; min-height: 0; }
 .section-note { flex: 1; height: auto !important; max-height: none !important; min-height: 44px; }
 .section-note:focus { height: auto !important; max-height: none !important; }
+.view:has(.player-sheet) { padding-bottom: 342px !important; }
+.pager-dots { padding: 6px 0 2px !important; }
