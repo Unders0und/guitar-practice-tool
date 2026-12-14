@@ -290,8 +290,6 @@ function songRow(song, color = '#05d9e8') {
     song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
     song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
     song.genre ? `<span class="mini-chip">${esc(song.genre)}</span>` : '',
-    song.earCopy === 'in-progress' ? '<span class="mini-chip ear-chip">耳コピー中</span>' : '',
-    song.earCopy === 'completed' ? '<span class="mini-chip ear-chip done">耳コピー完了</span>' : '',
   ].join('');
   return `<div class="song-row-wrap">
     <div class="song-row lib-song-row slim" style="--cat:${color}">
@@ -657,51 +655,65 @@ function songView(songId, from) {
   if (!song) { ui.view = { type: 'main' }; return mainView(); }
   const fromName = from === 'search' ? 'Search results'
     : from && collectionById(from) ? collectionById(from).name : 'Library';
-
-  const sourceLink = song.sourceUrl
-    ? `<a class="source-link" href="${esc(song.sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source ↗</a>`
-    : '';
-
+  const pills = [
+    song.tuning, song.key, song.bpm ? `${song.bpm} BPM` : '', song.genre,
+  ].filter(Boolean).map((x) => `<span class="mini-chip">${esc(x)}</span>`).join('');
+  const memberNames = state.collections
+    .filter((c) => song.collectionIds.includes(c.id)).map((c) => c.name).join(', ');
+  const sectionCount = (song.sections || []).length;
+  const spotifyLink = song.spotifyUrl
+    ? `<a class="spotify-open-link" href="${esc(song.spotifyUrl)}" target="_blank" rel="noopener noreferrer">Open in Spotify ↗</a>`
+    : (song.sourceUrl
+      ? `<a class="spotify-open-link" href="${esc(song.sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source ↗</a>` : '');
   const deleteBlock = ui.deleteConfirm
-    ? `<div class="delete-confirm">
-        <span>Delete this song?</span>
+    ? `<span class="delete-confirm-inline">Delete?
         <button class="danger-btn" data-action="delete-song-confirm">Delete</button>
-        <button class="cancel-btn" data-action="delete-song-cancel">Cancel</button>
-      </div>`
+        <button class="cancel-btn" data-action="delete-song-cancel">Cancel</button></span>`
     : '<button class="delete-btn" data-action="delete-song">Delete song</button>';
 
   return `
-    <button class="back-btn" data-action="back-list">‹ ${esc(fromName)}</button>
-    <input class="song-title-input" type="text" data-field="title" value="${esc(song.title)}"
-      autocomplete="off" aria-label="Song title">
-    <input class="song-artist-input" type="text" data-field="artist" value="${esc(song.artist)}"
-      placeholder="Artist" autocomplete="off" aria-label="Artist">
-    <button class="accent-btn practice-song-btn" data-action="practice-song" data-id="${song.id}">▶ Practice</button>
-    ${spotifyEmbedHtml(song)}
-    <div class="song-block">
-      ${chipRow('耳コピー', 'set-earcopy', EAR_COPY, song.earCopy)}
+    <div class="song-head">
+      <input class="song-title-input" type="text" data-field="title" value="${esc(song.title)}"
+        autocomplete="off" aria-label="Song title">
+      <input class="song-artist-input" type="text" data-field="artist" value="${esc(song.artist)}"
+        placeholder="Artist" autocomplete="off" aria-label="Artist">
+      ${pills ? `<div class="song-pills">${pills}</div>` : ''}
     </div>
-    <div class="song-block">
-      <h2 class="block-heading">Details</h2>
-      <div class="field-grid">
-        ${fieldRow('Tuning', 'tuning', song.tuning, 'placeholder="EADGBE, Drop D…"')}
-        ${fieldRow('Key', 'key', song.key, 'placeholder="B Harmonic Minor"')}
-        ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
-        ${fieldRow('Tone', 'tone', song.tone, 'placeholder="Pocket-amp patch"')}
-        ${fieldRow('Genre', 'genre', song.genre || '', 'placeholder="Rock, OST…"')}
-      </div>
-      ${fieldRow('Chords', 'chords', song.chords, 'placeholder="Am – F – C – G"')}
-      ${fieldRow('Source', 'sourceUrl', song.sourceUrl, 'placeholder="https://…" inputmode="url"')}
-      ${sourceLink}
+    <div class="song-rows">
+      <details class="song-row-fold">
+        <summary><span>Notes</span><span class="row-hint">${song.notes ? '›' : 'add ›'}</span></summary>
+        <textarea class="song-notes" data-field="notes"
+          placeholder="Chords, licks, reminders…">${esc(song.notes)}</textarea>
+      </details>
+      <details class="song-row-fold">
+        <summary><span>Sections</span><span class="row-hint">${sectionCount || ''} ›</span></summary>
+        ${sectionsBlock(song)}
+      </details>
+      <details class="song-row-fold">
+        <summary><span>Chords</span><span class="row-hint">${esc(song.chords || 'add')} ›</span></summary>
+        ${fieldRow('Chords', 'chords', song.chords, 'placeholder="Am – F – C – G"')}
+      </details>
+      <details class="song-row-fold">
+        <summary><span>Details</span><span class="row-hint">tuning · key · BPM · tone · genre ›</span></summary>
+        <div class="field-grid">
+          ${fieldRow('Tuning', 'tuning', song.tuning, 'placeholder="EADGBE, Drop D…"')}
+          ${fieldRow('Key', 'key', song.key, 'placeholder="B Harmonic Minor"')}
+          ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
+          ${fieldRow('Tone', 'tone', song.tone, 'placeholder="Pocket-amp patch"')}
+          ${fieldRow('Genre', 'genre', song.genre || '', 'placeholder="Rock, OST…"')}
+        </div>
+        ${fieldRow('Source', 'sourceUrl', song.sourceUrl, 'placeholder="https://…" inputmode="url"')}
+      </details>
+      <details class="song-row-fold">
+        <summary><span>Playlists</span><span class="row-hint">${esc(memberNames || 'none')} ›</span></summary>
+        ${collectionsBlock(song)}
+      </details>
     </div>
-    <div class="song-block">
-      <h2 class="block-heading">Notes</h2>
-      <textarea class="song-notes" data-field="notes"
-        placeholder="Chords, licks, reminders…">${esc(song.notes)}</textarea>
-    </div>
-    ${sectionsBlock(song)}
-    ${collectionsBlock(song)}
-    ${deleteBlock}`;
+    <div class="song-foot-links">${spotifyLink}${deleteBlock}</div>
+    <div class="song-bottom-bar">
+      <button class="bar-back-pill" data-action="back-list">‹ ${esc(fromName)}</button>
+      <button class="accent-btn practice-song-btn" data-action="practice-song" data-id="${song.id}">▶ Practice</button>
+    </div>`;
 }
 
 // Cross-tab entry (Notes -> song card). Back lands on All Songs.

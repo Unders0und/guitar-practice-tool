@@ -1375,3 +1375,26 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .song-row-chips { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
 .mini-chip { padding: 1px 7px; border-radius: 999px; background: #26263a;
   font-size: .65rem; color: #9a9ab5; }
+.song-head .song-title-input { font-size: 1.25rem; font-weight: 800; }
+.song-head .song-artist-input { font-size: .92rem; color: #a9a9c4; }
+.song-pills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.song-rows { background: #15151f; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.song-row-fold { border-bottom: 1px solid #20202f; }
+.song-row-fold:last-child { border-bottom: 0; }
+.song-row-fold summary { display: flex; justify-content: space-between; align-items: center;
+  padding: 11px 12px; font-size: .9rem; cursor: pointer; list-style: none; }
+.song-row-fold summary::-webkit-details-marker { display: none; }
+.row-hint { color: var(--muted); font-size: .82rem; max-width: 60%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song-row-fold > *:not(summary) { margin: 0 12px 12px; }
+.song-foot-links { display: flex; justify-content: space-between; align-items: center;
+  font-size: .85rem; margin-bottom: 70px; }
+.spotify-open-link { color: #7ee2a3; text-decoration: none; }
+.song-bottom-bar { position: fixed; left: 0; right: 0;
+  bottom: calc(61px + env(safe-area-inset-bottom)); z-index: 20;
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+  background: var(--bg); border-top: 1px solid var(--border); }
+.bar-back-pill { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: .85rem; font-weight: 650;
+  cursor: pointer; white-space: nowrap; }
+.song-bottom-bar .practice-song-btn { flex: 1; margin: 0; }
