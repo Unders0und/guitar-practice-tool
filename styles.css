@@ -1636,3 +1636,13 @@ body:has(.view[data-tab="today"]) { overflow: hidden; }
 .view[data-tab="today"] .focus-title { font-size: 1.7rem; }
 .view[data-tab="today"] .card-label { font-size: 1rem; }
 .view[data-tab="today"] .card-line { font-size: .88rem; }
+.view[data-tab="today"] .card.expanded,
+.view[data-tab="today"] .card:nth-child(1).expanded,
+.view[data-tab="today"] .card:nth-child(2).expanded,
+.view[data-tab="today"] .card:nth-child(3).expanded {
+  position: relative !important; top: auto !important; left: auto; right: auto;
+  z-index: auto; box-shadow: none; height: auto; overflow: visible;
+}
+.view[data-tab="today"] .cards { height: auto !important; }
+.view[data-tab="today"] .card { height: auto !important; overflow: visible !important; }
+html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow: hidden; }
