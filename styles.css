@@ -1562,3 +1562,6 @@ body:has(.player-sheet) .back-btn { bottom: auto; top: 8px; left: auto; right: 1
 .transport.compact .play-btn { width: 54px; height: 54px; }
 .source-btn { padding: 7px 4px; }
 .loop-row .loop-btn { padding: 6px 2px; }
+.sections-overlay { top: 8px; height: 38vh; }
+.time-ab-line { display: none; }
+.progress-marker { display: none; }
