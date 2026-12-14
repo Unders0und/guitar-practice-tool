@@ -1675,3 +1675,4 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 .note-area { display: block; }
 .backup-row { display: flex; gap: 8px; margin: 10px 0 4px; }
 .backup-row .loop-btn { flex: 1; text-align: center; cursor: pointer; }
+.week-range-line { text-align: center; }
