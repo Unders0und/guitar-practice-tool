@@ -1658,3 +1658,9 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 .day-note-input { height: 48px !important; min-height: 48px !important; max-height: 48px !important;
   font-size: .9rem !important; padding: 8px 10px !important; }
 .editor-actions { margin-top: 8px !important; }
+.day-note-editor { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 32px)); z-index: 80; box-sizing: border-box;
+  box-shadow: 0 24px 60px rgba(0,0,0,.65); }
+.day-note-input { height: 120px !important; min-height: 120px !important; max-height: 120px !important; }
+body:has(.day-note-editor)::after { content: ''; position: fixed; inset: 0;
+  background: rgba(0,0,0,.55); z-index: 79; }
