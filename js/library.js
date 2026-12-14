@@ -300,7 +300,8 @@ function songRow(song, color = '#05d9e8') {
         aria-label="Select ${esc(song.title)}">${ui.selectedSongs.has(song.id) ? '✓' : ''}</button>` : ''}
       <button class="song-row-open" data-action="${ui.selectMode ? 'toggle-select-song' : 'open-song'}" data-id="${song.id}">
         <span class="song-row-main">
-          <span class="song-row-line"><span class="song-row-title">${esc(song.title)}</span>${song.artist ? ` <span class="song-row-artist">– ${esc(song.artist)}</span>` : ''}</span>
+          <span class="song-row-title trunc">${esc(song.title)}</span>
+          ${song.artist ? `<span class="song-row-artist trunc">${esc(song.artist)}</span>` : ''}
           ${chips ? `<span class="song-row-chips">${chips}</span>` : ''}
         </span>
       </button>

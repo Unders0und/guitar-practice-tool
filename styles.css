@@ -1367,3 +1367,11 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   background: var(--surface); border: 1px solid var(--border);
   color: var(--text); font-size: .85rem; font-weight: 650; cursor: pointer;
 }
+.song-row-open { min-width: 0; flex: 1; text-align: left; }
+.song-row-main { display: block; min-width: 0; }
+.trunc { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-song-row.slim .song-row-title { font-size: .95rem; font-weight: 650; }
+.lib-song-row.slim .song-row-artist { font-size: .85rem; color: #a9a9c4; }
+.song-row-chips { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+.mini-chip { padding: 1px 7px; border-radius: 999px; background: #26263a;
+  font-size: .65rem; color: #9a9ab5; }
