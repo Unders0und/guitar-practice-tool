@@ -64,8 +64,8 @@
 8. ~~Export/import whole library~~ — done 2026-12-14 (v119, Library → Playlists & sync)
 9. Cool inspiring pictures in the app
 10. Privacy: only Andrew uses it (login gate / private by default)
-11. Logo and app name rethink
-12. Real app icons (still placeholders)
+11. ~~Logo and app name rethink~~ — done 2026-12-14: GUITAR PLAYER, six diagonal split strings + pickups, cyberpunk grid/glitch (v122)
+12. ~~Real app icons~~ — logo.svg wired as icon (v122); PNG icons still old placeholders in repo
 13. ~~Improve the player experience~~ — done 2026-12-14 (v64–v76:
     mini-player + queue, tap loads paused, Play all, next/prev autoplay,
     synced state, Practice redesign with integrated notes/sections)
