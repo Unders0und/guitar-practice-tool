@@ -225,6 +225,12 @@ export function loadPracticeSong(songId, handoff = {}) {
   player.songId = songId;
   player.needsSetup = true;
   const song = songById(songId);
+  if (song) {
+    const p = practiceOf(song);
+    if (p.a != null || p.b != null || p.loop) {
+      persistPractice(song, { ...p, a: null, b: null, loop: false });
+    }
+  }
   if (song && !(song.audio && song.audio.kind) && !ui.autoTried.has(songId)) {
     ui.autoTried.add(songId);
     ui.finder = { status: 'loading', results: [], songId };
