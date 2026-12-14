@@ -297,7 +297,7 @@ function songRow(song, color = '#05d9e8') {
       ${ui.selectMode ? `<button class="select-check${ui.selectedSongs.has(song.id) ? ' on' : ''}"
         data-action="toggle-select-song" data-id="${song.id}"
         aria-label="Select ${esc(song.title)}">${ui.selectedSongs.has(song.id) ? '✓' : ''}</button>` : ''}
-      <button class="song-row-open" data-action="${ui.selectMode ? 'toggle-select-song' : 'load-song'}" data-id="${song.id}">
+      <button class="song-row-open" data-action="${ui.selectMode ? 'toggle-select-song' : 'practice-song'}" data-id="${song.id}">
         <span class="song-row-main">
           <span class="song-row-title trunc">${esc(song.title)}</span>
           ${song.artist ? `<span class="song-row-artist trunc">${esc(song.artist)}</span>` : ''}
