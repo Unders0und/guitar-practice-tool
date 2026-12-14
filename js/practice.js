@@ -1008,7 +1008,7 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-loop') {
     persistPractice(song, { ...p, loop: !p.loop });
     buzz(12);
-    syncUI();
+    rerender();
   } else if (action === 'practice-speed-step') {
     const next = Math.min(1.5, Math.max(0.25,
       Math.round((p.speed + 0.05 * parseInt(elBtn.dataset.dir, 10)) * 20) / 20));
