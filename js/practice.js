@@ -543,7 +543,7 @@ function sectionsHtml(song) {
   const listHtml = ui.sectionsOpen ? `<div class="sections-overlay"><div class="sections-overlay-head"><span>Sections</span><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></div><div class="sections-list">
       ${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
           data-action="practice-section" data-id="${sec.id}">
-        <span class="section-play-name">${esc(sec.name || 'Section')}</span>
+        <span class="section-play-name">${sec.parentId ? '↳ ' : ''}${esc(sec.name || 'Section')}</span>
         <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
         <span class="section-play-icon">↻</span></button>`).join('')
         || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
@@ -694,6 +694,7 @@ function playerHtml(song) {
       <button class="loop-btn loop-toggle${p.loop ? ' on' : ''}" data-action="practice-loop"
         aria-pressed="${p.loop}">↻ Loop</button>
       <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
+      ${p.a != null && p.b != null ? '<button class="loop-btn add-section-btn" data-action="practice-save-section">＋ Section</button>' : ''}
     </div>
     <div class="speed-row">
       <span class="field-label">Speed</span>
@@ -1028,6 +1029,30 @@ export function handlePracticeAction(action, elBtn) {
     play();
     syncUI();
     refreshSections(song);
+  } else if (action === 'practice-save-section') {
+    if (p.a == null || p.b == null) return;
+    const parent = song.sections.find((sec) => {
+      const st = parseTime(sec.start); const en = parseTime(sec.end);
+      return st != null && en != null && p.a >= st && p.b <= en
+        && !(Math.abs(p.a - st) < 0.5 && Math.abs(p.b - en) < 0.5);
+    });
+    let name;
+    if (parent) {
+      const siblings = song.sections.filter((sec) => sec.parentId === parent.id).length;
+      name = `${parent.name}.${siblings + 1}`;
+    } else {
+      const top = song.sections.filter((sec) => !sec.parentId).length;
+      name = String(top + 1).padStart(2, '0');
+    }
+    song.sections.push({
+      id: uid(), name, start: formatTime(p.a), end: formatTime(p.b),
+      parentId: parent ? parent.id : null,
+    });
+    song.sections.sort((x, y) => (parseTime(x.start) || 0) - (parseTime(y.start) || 0));
+    save();
+    persistPractice(song, { ...p, a: p.b, b: null });
+    buzz(15);
+    rerender();
   } else if (action === 'practice-add-section-open') {
     ui.addSectionOpen = true;
     refreshSections(song);
