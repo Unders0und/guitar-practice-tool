@@ -1646,3 +1646,11 @@ body:has(.view[data-tab="today"]) { overflow: hidden; }
 .view[data-tab="today"] .cards { height: auto !important; }
 .view[data-tab="today"] .card { height: auto !important; overflow: visible !important; }
 html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow: hidden; }
+.day-note-editor { background: #12121c; border: 1px solid #26263a; border-radius: 14px;
+  padding: 12px; }
+.day-note-input { width: 100%; min-height: 52px; height: 52px; box-sizing: border-box;
+  background: #0d0d14; border: 1px solid #26263a; border-radius: 10px;
+  padding: 10px 12px; font-size: .92rem; resize: none; }
+.editor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.save-note-btn { padding: 6px 16px; border-radius: 999px; background: #ff2a6d;
+  color: #fff; font-weight: 700; font-size: .82rem; border: 0; }

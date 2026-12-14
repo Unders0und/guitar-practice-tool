@@ -317,7 +317,7 @@ export function renderToday(root) {
     <div class="cards">${order.map(card).join('')}</div>
     ${weekStrip()}
     ${dayNotes()}
-    <p class="week-foot">v110</p>
+    <p class="week-foot">v111</p>
   `;
 
   const input = root.querySelector('.note-input, .day-note-input');
