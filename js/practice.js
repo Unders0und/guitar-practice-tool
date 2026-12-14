@@ -649,13 +649,10 @@ function playerHtml(song) {
   ].join('');
   const speed = effectiveSpeed(song);
   return `
-    <button class="change-song-btn" data-action="practice-picker-toggle">
-      ♪ ${esc(song.title)} <span class="chev small">${ui.pickerOpen ? '▴' : '▾'}</span>
-    </button>
-    ${ui.pickerOpen ? pickerHtml() : ''}
-    <h1 class="lib-title practice-title">${esc(song.title)}<span class="focus-dot">.</span></h1>
-    ${song.artist ? `<p class="practice-artist">${esc(song.artist)}</p>` : ''}
-    <div class="practice-chips">${chips}</div>
+    <div class="practice-head">
+      <div class="practice-head-title">${esc(song.title)}</div>
+      <div class="practice-head-sub">${esc(song.artist || '')}${chips ? ` <span class="practice-head-chips">${chips}</span>` : ''}</div>
+    </div>
     ${audio.kind === 'youtube' ? '<div class="yt-wrap"><div id="yt-mount"></div></div>' : ''}
     ${audio.kind ? `
     <div class="wave-wrap seek-wrap" aria-label="Seek">
@@ -681,24 +678,19 @@ function playerHtml(song) {
     <div class="loop-row">
       <button class="loop-btn${p.a != null ? ' set' : ''}" data-action="practice-set-a">Set A</button>
       <button class="loop-btn${p.b != null ? ' set' : ''}" data-action="practice-set-b">Set B</button>
-      <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
       <button class="loop-btn loop-toggle${p.loop ? ' on' : ''}" data-action="practice-loop"
         aria-pressed="${p.loop}">↻ Loop</button>
+      <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
     </div>
-    <div class="speed-block">
-      <div class="speed-head">
-        <span class="field-label">Speed</span>
-        <span class="speed-value">${speed.toFixed(2)}×</span>
-      </div>
+    ${sourceRowHtml(song)}
+    <div class="speed-row">
+      <span class="field-label">Speed</span>
+      ${[0.5, 0.75, 1].map((r) => `<button class="chip small${Math.abs(p.speed - r) < 0.001 ? ' on' : ''}"
+        data-action="practice-speed-chip" data-value="${r}">${r.toFixed(2)}×</button>`).join('')}
       <input class="speed-slider" type="range" min="0.25" max="1.5" step="0.05"
         value="${p.speed}" aria-label="Playback speed">
-      <div class="chip-wrap speed-chips">
-        ${[0.5, 0.75, 1].map((r) => `<button class="chip small${Math.abs(p.speed - r) < 0.001 ? ' on' : ''}"
-          data-action="practice-speed-chip" data-value="${r}">${r.toFixed(2)}×</button>`).join('')}
-      </div>
-      ${audio.kind === 'youtube' ? '<p class="speed-note">Fine speed in 0.05 steps.</p>' : ''}
+      <span class="speed-value">${speed.toFixed(2)}×</span>
     </div>` : ''}
-    ${sourceRowHtml(song)}
     ${attachHtml(song)}
     ${audio.kind ? sectionsHtml(song) : ''}
     <div class="practice-notes">

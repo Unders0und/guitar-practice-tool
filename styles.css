@@ -1454,3 +1454,14 @@ body.has-mini-player .back-btn { bottom: calc(139px + env(safe-area-inset-bottom
 .section-note { width: 100%; min-height: 52px; background: transparent; border: 0;
   color: #c9c9dc; font-size: .88rem; line-height: 1.5; resize: vertical; }
 .sections-list { display: grid; gap: 6px; margin-top: 8px; }
+.practice-head-title { font-weight: 800; font-size: 1.15rem; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.practice-head-sub { color: #a9a9c4; font-size: .88rem; margin: 2px 0 10px;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.practice-head-chips { display: inline-flex; gap: 4px; }
+.speed-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .8rem; }
+.speed-row .speed-slider { flex: 1; min-width: 60px; }
+.speed-row .speed-value { color: var(--muted); min-width: 44px; text-align: right; }
+.loop-row { display: flex; gap: 6px; margin-top: 8px; }
+.loop-row .loop-btn { flex: 1; padding: 7px 2px; font-size: .8rem; }
+.source-row { margin-top: 10px; }
