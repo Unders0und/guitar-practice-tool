@@ -1654,3 +1654,7 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 .editor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .save-note-btn { padding: 6px 16px; border-radius: 999px; background: #ff2a6d;
   color: #fff; font-weight: 700; font-size: .82rem; border: 0; }
+.day-note-editor { padding: 10px !important; }
+.day-note-input { height: 48px !important; min-height: 48px !important; max-height: 48px !important;
+  font-size: .9rem !important; padding: 8px 10px !important; }
+.editor-actions { margin-top: 8px !important; }
