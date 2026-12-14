@@ -102,7 +102,7 @@ async function ensurePlayer(videoId) {
         if (wantPlay) yt.playVideo();
       },
       onStateChange: (e) => {
-        playing = e.data === window.YT.PlayerState.PLAYING;
+        playing = e.data === window.YT.PlayerState.PLAYING || e.data === window.YT.PlayerState.BUFFERING;
         if (e.data === window.YT.PlayerState.ENDED) step(1, true);
         renderBar();
       },
@@ -134,8 +134,15 @@ async function loadCurrent(autoplay) {
 }
 
 export function loadQueue(ids, startId, autoplay = false) {
+  const alreadyLoaded = current() && current().id === startId && yt;
   queue.ids = ids.filter(Boolean);
   queue.index = Math.max(0, queue.ids.indexOf(startId));
+  if (alreadyLoaded) {
+    // Re-tapping the loaded song must not reload/restart it.
+    if (autoplay && !playing && ytReady) yt.playVideo();
+    renderBar();
+    return;
+  }
   playing = false;
   loadCurrent(autoplay);
 }
