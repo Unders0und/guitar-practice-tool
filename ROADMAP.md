@@ -61,7 +61,7 @@
 5. Rethink library theme and layout (maybe)
 6. Song as object: identity / sources / memberships / history
 7. YouTube playlist mirror
-8. Export/import whole library
+8. ~~Export/import whole library~~ — done 2026-12-14 (v119, Library → Playlists & sync)
 9. Cool inspiring pictures in the app
 10. Privacy: only Andrew uses it (login gate / private by default)
 11. Logo and app name rethink
