@@ -56,12 +56,11 @@ function focusHeader() {
   if (!state.focus) {
     const suggested = suggestedNext() || 'SPEED';
     const name = titleCase(suggested);
-    return `<div class="focus-header${ui.pickerOpen ? ' open' : ''}" data-action="hero"
+    return `<div class="focus-header${ui.pickerOpen ? ' open' : ''}" data-action="open-week-tab"
         role="button" aria-expanded="${ui.pickerOpen}" aria-label="Pick this week's focus">
       <p class="eyebrow">This week's focus</p>
       <h1>No focus picked yet</h1>
-      <p class="focus-sub">The rotation suggests ${name} next — tap to pick anything
-        from the rotation. This setup will run until ${fmtDM(untilDate())}.</p>
+      <p class="focus-sub">The rotation suggests ${name} next — pick it in This week. This setup will run until ${fmtDM(untilDate())}.</p>
       <div class="focus-row">
         <button class="pick-pill" data-action="pick-suggested" data-name="${suggested}">Pick ${name}</button>
         ${chev}
@@ -69,7 +68,7 @@ function focusHeader() {
     </div>`;
   }
   const color = categoryColor(state.focus);
-  return `<div class="focus-header${ui.pickerOpen ? ' open' : ''}" data-action="hero"
+  return `<div class="focus-header${ui.pickerOpen ? ' open' : ''}" data-action="open-week-tab"
       role="button" aria-expanded="${ui.pickerOpen}" aria-label="Change this week's focus"
       style="--cat:${color}">
     <p class="eyebrow">This week's focus</p>
@@ -313,7 +312,6 @@ export function renderToday(root) {
   root.innerHTML = `
     ${weekRange()}
     ${focusHeader()}
-    ${ui.pickerOpen ? rotationPicker() : ''}
     <h2 class="today-heading">Today — ${fmtDay(new Date())}</h2>
     <p class="suggestion">${suggestionHtml}</p>
     <div class="cards">${order.map(card).join('')}</div>

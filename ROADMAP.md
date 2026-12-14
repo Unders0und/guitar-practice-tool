@@ -6,6 +6,7 @@
 - Library folders: All Songs on top, Playable, Working on, More
 - Select Move/Delete, filters, sorts (first pass — rethink below)
 - Weekly graduation, small inline Graduate pill
+- Week focus chosen only in This week, not Today
 - Push to Spotify: all + per-playlist, preview diff, auto-match
 
 ## Next
@@ -18,3 +19,6 @@
 6. Song as object: identity / sources / memberships / history
 7. YouTube playlist mirror
 8. Export/import whole library
+9. Cool inspiring pictures in the app
+10. Privacy: only Andrew uses it (login gate / private by default)
+11. Logo and app name rethink
