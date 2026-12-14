@@ -276,7 +276,6 @@ export function renderWeek(root) {
     <section class="week-panels" aria-label="This week's setup">
       <div class="week-panel">
         <div class="week-panel-inner">
-          <h2 class="week-panel-title">${esc(focusName || 'No focus yet')}</h2>
           ${state.focus
             ? playlistBlock({
               title: 'Weekly playlist',
@@ -300,7 +299,6 @@ export function renderWeek(root) {
 
       <div class="week-panel">
         <div class="week-panel-inner">
-          <h2 class="week-panel-title">Repertoire</h2>
           ${playlistBlock({
             title: 'Jam playlist',
             collectionId: 'jam',
@@ -336,7 +334,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v37</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v38</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');
