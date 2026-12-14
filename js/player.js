@@ -103,8 +103,10 @@ async function ensurePlayer(videoId) {
       },
       onStateChange: (e) => {
         playing = e.data === window.YT.PlayerState.PLAYING;
-        if (e.data === window.YT.PlayerState.ENDED) step(1, true);
+        if (e.data === window.YT.PlayerState.ENDED
+          && !externalStateHandler) step(1, true);
         renderBar();
+        if (externalStateHandler) externalStateHandler(e);
       },
     },
   });
@@ -208,3 +210,47 @@ export function syncFromPractice({ songId, playing: wasPlaying, time }) {
     apply();
   });
 }
+
+// --- One persistent player, two homes (mini bar <-> Practice view) ---
+let externalStateHandler = null;
+
+export function setExternalStateHandler(fn) { externalStateHandler = fn; }
+
+// Move the actual YouTube iframe into the Practice mount. Playback never
+// stops because the player itself is never destroyed or recreated.
+export async function adoptInto(mount, songId, autoplay = false) {
+  if (!current() || current().id !== songId) {
+    loadQueue([songId], songId, autoplay);
+  } else if (autoplay && !playing) {
+    wantPlay = true;
+    if (yt && ytReady) yt.playVideo();
+  }
+  // Wait for the iframe to exist.
+  for (let i = 0; i < 40; i++) {
+    if (yt && yt.getIframe && yt.getIframe()) break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  if (!yt || !yt.getIframe || !yt.getIframe()) return null;
+  const iframe = yt.getIframe();
+  mount.replaceChildren(iframe);
+  iframe.style.width = '100%';
+  iframe.style.height = '100%';
+  iframe.style.opacity = '1';
+  iframe.style.pointerEvents = 'auto';
+  return yt;
+}
+
+export function releaseToMini() {
+  ensureBar();
+  if (yt && yt.getIframe && yt.getIframe()) {
+    const iframe = yt.getIframe();
+    const holder = bar.querySelector('#mini-yt');
+    holder.replaceChildren(iframe);
+    iframe.style.width = '1px';
+    iframe.style.height = '1px';
+  }
+  renderBar();
+}
+
+export function miniYt() { return ytReady ? yt : null; }
+export function miniPlaying() { return playing; }

@@ -6,6 +6,7 @@
 import { state, save, uid, songById, updateSong } from './store.js';
 import { putAudio, getAudio, deleteAudio } from './audio-store.js';
 import { searchSongs, formatDuration, scoreSongMatch } from './search.js';
+import { adoptInto, releaseToMini, setExternalStateHandler, miniPlaying } from './player.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -194,11 +195,13 @@ function effectiveSpeed(song) {
 // --- Loading / teardown ---
 
 export function teardownPractice() {
-  pause();
-  player.playing = false;
+  if (player.kind !== 'youtube') pause();
   if (player.rafId) cancelAnimationFrame(player.rafId);
   player.rafId = null;
-  if (player.yt && player.yt.destroy) { try { player.yt.destroy(); } catch { /* already gone */ } }
+  if (player.kind === 'youtube') {
+    setExternalStateHandler(null);
+    releaseToMini();
+  }
   player.yt = null;
   player.ytReady = false;
   if (player.objectUrl) URL.revokeObjectURL(player.objectUrl);
@@ -306,37 +309,30 @@ async function setupPlayer(song) {
   if (!audio.kind) { startLoop(); syncUI(); return; }
 
   if (audio.kind === 'youtube') {
-    await loadYouTubeApi();
-    if (player.songId !== song.id || !player.root) return; // navigated away
     const mount = player.root.querySelector('#yt-mount');
     if (!mount) return;
-    player.yt = new window.YT.Player(mount, {
-      videoId: (audio.active === 'backing' && audio.backingId) ? audio.backingId
-        : (audio.active === 'cover' && audio.coverId) ? audio.coverId : audio.youtubeId,
-      playerVars: { rel: 0, playsinline: 1 },
-      events: {
-        onReady: () => {
-          player.ytReady = true;
-          player.duration = player.yt.getDuration() || 0;
-          applySpeed(song);
-          const h = player.handoff || {};
-          if (h.time > 1) player.yt.seekTo(h.time, true);
-          if (h.playing) player.yt.playVideo();
-          player.handoff = {};
-          syncUI();
-        },
-        onStateChange: (e) => {
-          const S = window.YT.PlayerState;
-          player.playing = e.data === S.PLAYING;
-          if (e.data === S.ENDED) {
-            const p = practiceOf(song);
-            if (p.loop && p.a != null) { seek(p.a); play(); }
-          }
-          syncUI();
-        },
-      },
+    const h = player.handoff || {};
+    setExternalStateHandler((e) => {
+      const S = window.YT.PlayerState;
+      player.playing = e.data === S.PLAYING;
+      if (e.data === S.ENDED) {
+        const p = practiceOf(song);
+        if (p.loop && p.a != null) { seek(p.a); play(); }
+      }
+      syncUI();
     });
+    const adopted = await adoptInto(mount, song.id, !!h.playing);
+    if (player.songId !== song.id || !player.root) return;
+    player.yt = adopted;
+    player.ytReady = !!adopted;
+    player.playing = miniPlaying();
+    if (adopted) {
+      player.duration = adopted.getDuration ? adopted.getDuration() || 0 : 0;
+      applySpeed(song);
+    }
+    player.handoff = {};
     startLoop();
+    syncUI();
     return;
   }
 
@@ -681,6 +677,11 @@ function playerHtml(song) {
       </div>
       <textarea class="song-notes practice-notes-area" data-practice-field="notes"
         placeholder="Licks, reminders, what to work on…">${esc(song.notes || '')}</textarea>
+      <div class="practice-notes-actions">
+        <button class="loop-btn" data-action="practice-note-stamp">＋ Note at <span class="note-stamp-time">0:00</span></button>
+        ${(song.notes || '').match(/\b\d+:\d{2}\b/g)?.slice(0, 8).map((t) =>
+          `<button class="chip small" data-action="practice-note-seek" data-time="${t}">${t}</button>`).join('') || ''}
+      </div>
     </div>
     ${audio.kind ? sectionsHtml(song) : ''}`;
 }
@@ -732,6 +733,8 @@ function syncTimeUI() {
   const dur = getDuration();
   const cur = el('.time-current');
   if (cur) cur.textContent = formatTime(t);
+  const stampEl = el('.note-stamp-time');
+  if (stampEl) stampEl.textContent = formatTime(t);
   const durEl = el('.time-duration');
   if (durEl) durEl.textContent = dur ? formatTime(dur) : '--:--';
   drawWave();
@@ -913,7 +916,15 @@ export function handlePracticeAction(action, elBtn) {
   if (!song) return;
   const p = practiceOf(song);
 
-  if (action === 'practice-play') {
+  if (action === 'practice-note-stamp') {
+    const stamp = formatTime(getTime());
+    const area = el('.practice-notes-area');
+    const next = `${song.notes ? `${song.notes.replace(/\s+$/, '')}\n` : ''}${stamp} `;
+    updateSong(song.id, { notes: next });
+    if (area) { area.value = next; area.focus(); }
+  } else if (action === 'practice-note-seek') {
+    seek(parseTime(elBtn.dataset.time) || 0);
+  } else if (action === 'practice-play') {
     buzz(12);
     if (player.playing) pause(); else play();
   } else if (action === 'practice-back') {
