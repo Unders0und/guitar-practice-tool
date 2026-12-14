@@ -518,3 +518,18 @@ export async function pushCollectionToSpotify(collectionId) {
   for (const row of rows) await applyPushRow(row);
   return rows;
 }
+
+export function hideUnmappedPlaylists() {
+  const sp = spotifyState();
+  const mappings = sp.mappings || {};
+  const hidden = new Set(sp.hiddenPlaylists || []);
+  for (const pl of sp.playlists || []) {
+    if (!mappings[pl.id]) hidden.add(pl.id);
+  }
+  setSpotifyState({ hiddenPlaylists: [...hidden] });
+  return hidden.size;
+}
+
+export function restoreHiddenPlaylists() {
+  setSpotifyState({ hiddenPlaylists: [] });
+}

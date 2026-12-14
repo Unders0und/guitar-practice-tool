@@ -14,6 +14,7 @@ import {
   syncSpotify, saveClientId, saveMapping, disconnectSpotify, suggestCollectionId,
   applySuggestedMappings, cleanupUnmappedSpotifySongs, spotifyEmbedHtml,
   previewPush, pushAllToSpotify, pushCollectionToSpotify,
+  hideUnmappedPlaylists, restoreHiddenPlaylists,
 } from './spotify.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
@@ -205,7 +206,9 @@ export function renderSpotifySection() {
   const playlists = sp.playlists || [];
   const mappings = sp.mappings || {};
   const shelves = state.collections;
-  const ordered = [...playlists].sort((a, b) => {
+  const hidden = new Set(sp.hiddenPlaylists || []);
+  const visiblePlaylists = playlists.filter((pl) => mappings[pl.id] || !hidden.has(pl.id));
+  const ordered = [...visiblePlaylists].sort((a, b) => {
     const rank = (pl) => (mappings[pl.id] ? 0 : suggestCollectionId(pl.name) ? 1 : 2);
     return rank(a) - rank(b);
   });
@@ -234,6 +237,8 @@ export function renderSpotifySection() {
       <button class="quiet-btn" data-action="spotify-refresh-playlists" ${u.busy ? 'disabled' : ''}>${u.busy === 'playlists' ? 'Loading…' : playlists.length ? 'Refresh playlists' : 'Load playlists'}</button>
       <button class="quiet-btn" data-action="spotify-apply-suggested">Apply suggested mappings</button>
       <button class="quiet-btn" data-action="spotify-cleanup">${u.cleanupConfirm ? 'Tap again to remove unmapped songs' : 'Clean up unmapped'}</button>
+      <button class="quiet-btn" data-action="spotify-hide-unmapped">Remove unmapped from list</button>
+      ${hidden.size ? `<button class="quiet-btn" data-action="spotify-restore-hidden">Show ${hidden.size} hidden</button>` : ''}
       <button class="quiet-btn" data-action="spotify-disconnect">Disconnect</button>
     </div>
     ${messages}${last}${results}
@@ -820,6 +825,14 @@ export function handleLibraryAction(action, el, rerender) {
   } else if (action === 'spotify-connect') {
     ui.spotify.error = '';
     beginSpotifyLogin().catch((e) => { ui.spotify.error = e.message; rerender(); });
+  } else if (action === 'spotify-hide-unmapped') {
+    const n = hideUnmappedPlaylists();
+    ui.spotify.notice = `${n} unmapped playlists removed from the list. Nothing changed on Spotify.`;
+    rerender();
+  } else if (action === 'spotify-restore-hidden') {
+    restoreHiddenPlaylists();
+    ui.spotify.notice = 'Hidden playlists are back in the list.';
+    rerender();
   } else if (action === 'spotify-disconnect') {
     disconnectSpotify();
     ui.spotify.notice = 'Disconnected. Mappings kept for next time.';
