@@ -217,6 +217,7 @@ export function teardownPractice() {
 
 export function loadPracticeSong(songId, handoff = {}) {
   player.handoff = handoff;
+  player.playing = !!handoff.playing;
   state.lastPracticeSongId = songId;
   save();
   ui.pickerOpen = false;
