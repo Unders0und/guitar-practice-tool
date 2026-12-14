@@ -670,11 +670,7 @@ function playerHtml(song) {
     ${audio.kind ? `
     <div class="player-sheet">
     <div class="sheet-handle"></div>
-    <div class="sheet-head">
-      <div><div class="sheet-title">${esc(song.title)}</div>
-      <div class="sheet-artist">${esc(song.artist || '')}</div></div>
-      <div class="sheet-time"><span class="time-current">0:00</span> / <span class="time-duration">--:--</span></div>
-    </div>
+    <div class="sheet-time-row"><span class="time-current">0:00</span> / <span class="time-duration">--:--</span></div>
     <div class="wave-wrap seek-wrap thin" aria-label="Seek">
       <div class="progress-track">
         <div class="progress-region"></div>
