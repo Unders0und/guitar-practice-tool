@@ -532,6 +532,29 @@ function currentSection(song) {
   }) || null;
 }
 
+function sectionsOverlayHtml(song) {
+  const p = practiceOf(song);
+  const cur = currentSection(song);
+  return ui.sectionsOpen ? `<div class="sections-overlay"><div class="sections-overlay-head"><span>Sections</span><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></div><div class="sections-list">
+      ${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
+          data-action="practice-section" data-id="${sec.id}">
+        <span class="section-play-name">${sec.parentId ? '↳ ' : ''}${esc(sec.name || 'Section')}</span>
+        <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
+        <span class="section-play-icon">↻</span></button>`).join('')
+        || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
+      ${ui.addSectionOpen
+        ? `<form class="attach-form practice-add-section-form">
+            <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
+              autocomplete="off" autofocus>
+            <button class="accent-btn" type="submit">Save</button>
+            <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
+          </form>`
+        : (p.a != null && p.b != null
+          ? `<button class="note-pill-btn" data-action="practice-add-section-open">+ Add section from A/B (${formatTime(p.a)} – ${formatTime(p.b)})</button>`
+          : '')}
+    </div></div>` : '';
+}
+
 function sectionsHtml(song) {
   const p = practiceOf(song);
   // Migrate legacy global chords into the first section once.
@@ -551,24 +574,6 @@ function sectionsHtml(song) {
         placeholder="Section notes…">${esc(cur.note || '')}</textarea>
     </div>`
     : '<p class="empty-line small">No section at this point in the song.</p>';
-  const listHtml = ui.sectionsOpen ? `<div class="sections-overlay"><div class="sections-overlay-head"><span>Sections</span><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></div><div class="sections-list">
-      ${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
-          data-action="practice-section" data-id="${sec.id}">
-        <span class="section-play-name">${sec.parentId ? '↳ ' : ''}${esc(sec.name || 'Section')}</span>
-        <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
-        <span class="section-play-icon">↻</span></button>`).join('')
-        || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
-      ${ui.addSectionOpen
-        ? `<form class="attach-form practice-add-section-form">
-            <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
-              autocomplete="off" autofocus>
-            <button class="accent-btn" type="submit">Save</button>
-            <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
-          </form>`
-        : (p.a != null && p.b != null
-          ? `<button class="note-pill-btn" data-action="practice-add-section-open">+ Add section from A/B (${formatTime(p.a)} – ${formatTime(p.b)})</button>`
-          : '')}
-    </div></div>` : '';
   return `<div class="practice-sections">
     <div class="sections-head">
       <span class="field-label">Now playing</span>
@@ -578,7 +583,6 @@ function sectionsHtml(song) {
       </span>
     </div>
     ${curHtml}
-    ${listHtml}
   </div>`;
 }
 
@@ -670,6 +674,7 @@ function playerHtml(song) {
     </div>
     ${audio.kind === 'youtube' ? `<div class="yt-wrap${ui.videoSmall ? ' small' : ''}"><div id="yt-mount"></div>
       <button class="video-size-btn" data-action="practice-video-size">${ui.videoSmall ? '⤢ Big' : '⤡ Small'}</button></div>` : ''}
+    ${audio.kind ? sectionsOverlayHtml(song) : ''}
     <div class="practice-pager">
       <div class="practice-pages" style="transform: translateX(-${(ui.practicePage || 0) * 100}%)">
         <div class="practice-page">${audio.kind ? sectionsHtml(song) : ''}</div>
