@@ -51,8 +51,9 @@ function ensureBar() {
     else if (action === 'prev') step(-1, true);
     else if (action === 'close') closePlayer();
     else if (action === 'expand' && onExpand && current()) {
+      const state = getPlaybackState();
       pausePlayer();
-      onExpand(current().id);
+      onExpand(state);
     }
   });
   return bar;
@@ -88,8 +89,8 @@ function loadApi() {
 async function ensurePlayer(videoId) {
   await loadApi();
   if (yt && ytReady) {
-    yt.cueVideoById(videoId);
-    if (wantPlay) yt.playVideo();
+    if (wantPlay) yt.loadVideoById(videoId);
+    else yt.cueVideoById(videoId);
     return;
   }
   yt = new window.YT.Player('mini-yt', {
@@ -175,4 +176,35 @@ function closePlayer() {
 export function initPlayer(expandHandler) {
   onExpand = expandHandler;
   ensureBar();
+}
+
+export function getPlaybackState() {
+  const song = current();
+  return {
+    songId: song ? song.id : null,
+    playing,
+    time: yt && ytReady && yt.getCurrentTime ? yt.getCurrentTime() || 0 : 0,
+  };
+}
+
+export function setMiniVisible(visible) {
+  ensureBar();
+  bar.style.display = visible ? '' : 'none';
+}
+
+// Coming back from Practice: mini-player mirrors where Practice left off.
+export function syncFromPractice({ songId, playing: wasPlaying, time }) {
+  if (!songId) return;
+  if (!queue.ids.includes(songId)) queue.ids = [songId];
+  queue.index = queue.ids.indexOf(songId);
+  playing = false;
+  loadCurrent(false).then(() => {
+    const apply = () => {
+      if (yt && ytReady) {
+        if (time > 1) yt.seekTo(time, true);
+        if (wasPlaying) yt.playVideo();
+      } else setTimeout(apply, 300);
+    };
+    apply();
+  });
 }

@@ -10,9 +10,9 @@ import {
 } from './notes.js';
 import { renderWeek, handleWeekAction, handleWeekSubmit, handleWeekInput } from './week.js';
 import { handleSpotifyCallback } from './spotify.js';
-import { initPlayer } from './player.js';
+import { initPlayer, setMiniVisible, syncFromPractice } from './player.js';
 import {
-  renderPractice, teardownPractice, loadPracticeSong,
+  renderPractice, teardownPractice, loadPracticeSong, getPracticePlayback,
   handlePracticeAction, handlePracticeSubmit,
   handlePracticeInput, handlePracticeChange,
 } from './practice.js';
@@ -40,8 +40,14 @@ function render() {
 }
 
 function switchTab(name) {
-  if (current === 'practice' && name !== 'practice') teardownPractice();
+  if (current === 'practice' && name !== 'practice') {
+    const pb = getPracticePlayback();
+    teardownPractice();
+    setMiniVisible(true);
+    if (pb.songId) syncFromPractice(pb);
+  }
   current = name;
+  if (name === 'practice') setMiniVisible(false);
   tabs.forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   render();
 }
@@ -134,9 +140,9 @@ view.addEventListener('change', (e) => {
   else if (current === 'practice') handlePracticeChange(e.target);
 });
 
-initPlayer((songId) => {
+initPlayer((handoff) => {
   practiceReturn = current;
-  loadPracticeSong(songId);
+  loadPracticeSong(handoff.songId, handoff);
   switchTab('practice');
   window.scrollTo(0, 0);
 });
@@ -154,7 +160,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=64')
+  navigator.serviceWorker.register('sw.js?v=65')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

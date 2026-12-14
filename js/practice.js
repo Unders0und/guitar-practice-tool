@@ -210,7 +210,8 @@ export function teardownPractice() {
   player.root = null;
 }
 
-export function loadPracticeSong(songId) {
+export function loadPracticeSong(songId, handoff = {}) {
+  player.handoff = handoff;
   state.lastPracticeSongId = songId;
   save();
   ui.pickerOpen = false;
@@ -318,6 +319,10 @@ async function setupPlayer(song) {
           player.ytReady = true;
           player.duration = player.yt.getDuration() || 0;
           applySpeed(song);
+          const h = player.handoff || {};
+          if (h.time > 1) player.yt.seekTo(h.time, true);
+          if (h.playing) player.yt.playVideo();
+          player.handoff = {};
           syncUI();
         },
         onStateChange: (e) => {
@@ -667,6 +672,16 @@ function playerHtml(song) {
     </div>` : ''}
     ${sourceRowHtml(song)}
     ${attachHtml(song)}
+    <div class="practice-notes">
+      <div class="practice-notes-head">
+        <span class="field-label">Notes</span>
+        <input class="practice-chords" type="text" data-practice-field="chords"
+          value="${esc(song.chords || '')}" placeholder="Chords: Am – F – C – G"
+          autocomplete="off" aria-label="Chords">
+      </div>
+      <textarea class="song-notes practice-notes-area" data-practice-field="notes"
+        placeholder="Licks, reminders, what to work on…">${esc(song.notes || '')}</textarea>
+    </div>
     ${audio.kind ? sectionsHtml(song) : ''}`;
 }
 
@@ -1137,7 +1152,20 @@ export function handlePracticeSubmit(form) {
   }
 }
 
+export function getPracticePlayback() {
+  return {
+    songId: player.songId,
+    playing: player.playing,
+    time: getTime(),
+  };
+}
+
 export function handlePracticeInput(target) {
+  if (target.dataset && target.dataset.practiceField) {
+    const song = currentSong();
+    if (song) updateSong(song.id, { [target.dataset.practiceField]: target.value });
+    return;
+  }
   if (target.classList.contains('practice-search')) {
     ui.search = target.value;
     const list = el('.practice-picker-list');

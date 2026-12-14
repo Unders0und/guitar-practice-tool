@@ -1421,3 +1421,10 @@ body.has-mini-player .back-btn { bottom: calc(139px + env(safe-area-inset-bottom
 .folder-head-actions { display: inline-flex; gap: 14px; align-items: baseline; }
 .play-all-link { background: none; border: 0; color: #ff2a6d; font-size: .85rem;
   font-weight: 750; cursor: pointer; padding: 4px 0; white-space: nowrap; }
+.practice-notes { margin-top: 14px; background: #15151f; border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px; }
+.practice-notes-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.practice-chords { flex: 1; min-width: 0; background: transparent; border: 0;
+  border-bottom: 1px solid var(--border); color: var(--text); font-size: .88rem;
+  padding: 4px 2px; text-align: right; }
+.practice-notes-area { width: 100%; min-height: 84px; }
