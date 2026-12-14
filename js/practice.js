@@ -93,6 +93,7 @@ const ui = {
   addSectionOpen: false,
   sectionsOpen: false,
   videoSmall: false,
+  practicePage: 0,
   currentSectionId: null,
   error: '',
   finder: { status: 'idle', results: [], songId: null },
@@ -666,7 +667,10 @@ function playerHtml(song) {
     </div>
     ${audio.kind === 'youtube' ? `<div class="yt-wrap${ui.videoSmall ? ' small' : ''}"><div id="yt-mount"></div>
       <button class="video-size-btn" data-action="practice-video-size">${ui.videoSmall ? '⤢ Big' : '⤡ Small'}</button></div>` : ''}
-    ${audio.kind ? sectionsHtml(song) : ''}
+    <div class="practice-pager">
+      <div class="practice-pages" style="transform: translateX(-${(ui.practicePage || 0) * 100}%)">
+        <div class="practice-page">${audio.kind ? sectionsHtml(song) : ''}</div>
+        <div class="practice-page">
     <div class="practice-notes">
       <div class="practice-notes-head"><span class="field-label">Notes</span></div>
       <textarea class="song-notes practice-notes-area" data-practice-field="notes"
@@ -675,6 +679,13 @@ function playerHtml(song) {
         <button class="loop-btn" data-action="practice-note-stamp">＋ Note at <span class="note-stamp-time">0:00</span></button>
         ${(song.notes || '').match(/\b\d+:\d{2}\b/g)?.slice(0, 8).map((t) =>
           `<button class="chip small" data-action="practice-note-seek" data-time="${t}">${t}</button>`).join('') || ''}
+      </div>
+    </div>
+        </div>
+      </div>
+      <div class="pager-dots">
+        <button class="pager-dot${!ui.practicePage ? ' on' : ''}" data-action="practice-page" data-page="0" aria-label="Section page"></button>
+        <button class="pager-dot${ui.practicePage ? ' on' : ''}" data-action="practice-page" data-page="1" aria-label="Notes page"></button>
       </div>
     </div>
     ${audio.kind ? `
@@ -999,6 +1010,12 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-next') {
     const id = stepQueue(1);
     if (id) { loadPracticeSong(id, { playing: true }); rerender(); }
+  } else if (action === 'practice-page') {
+    ui.practicePage = parseInt(elBtn.dataset.page, 10) || 0;
+    const pages = el('.practice-pages');
+    if (pages) pages.style.transform = `translateX(-${ui.practicePage * 100}%)`;
+    document.querySelectorAll('.pager-dot').forEach((d, i) =>
+      d.classList.toggle('on', i === ui.practicePage));
   } else if (action === 'practice-sections-toggle') {
     ui.sectionsOpen = !ui.sectionsOpen;
     refreshSections(song);

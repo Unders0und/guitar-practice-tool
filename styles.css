@@ -1574,3 +1574,11 @@ body:has(.player-sheet) .back-btn { bottom: auto; top: 8px; left: auto; right: 1
   z-index: 3; pointer-events: none; box-shadow: 0 0 8px rgba(255,42,109,.7); }
 .playhead { width: 2px; height: 18px; border-radius: 1px; background: #fff;
   border: 0; box-shadow: 0 0 4px rgba(255,255,255,.8); }
+.practice-pager { overflow: hidden; }
+.practice-pages { display: flex; transition: transform .28s ease; }
+.practice-page { flex: 0 0 100%; min-width: 0; box-sizing: border-box; }
+.pager-dots { display: flex; justify-content: center; gap: 6px; padding: 8px 0 2px; }
+.pager-dot { width: 8px; height: 8px; border-radius: 50%; border: 0; padding: 0;
+  background: #34344a; cursor: pointer; }
+.pager-dot.on { background: #b967ff; }
+.practice-notes-area { min-height: 110px; }
