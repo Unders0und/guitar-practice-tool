@@ -330,7 +330,7 @@ function filterSelect(label, name, values) {
 function filterPanel() {
   const f = ui.filters;
   return `<div class="filter-panel">
-    ${filterSelect('Artist', 'artist', distinctValues('artist'))}
+    <p class="filter-group-title">Music</p>
     ${filterSelect('Key', 'key', distinctValues('key'))}
     ${filterSelect('Tuning', 'tuning', distinctValues('tuning'))}
     ${filterSelect('Genre', 'genre', distinctValues('genre'))}
@@ -340,6 +340,8 @@ function filterPanel() {
     <label class="filter-field"><span>BPM max</span>
       <input class="text-input filter-input" type="number" inputmode="numeric"
         data-filter="bpmMax" value="${esc(f.bpmMax)}" placeholder="999"></label>
+    <p class="filter-group-title">Library</p>
+    ${filterSelect('Artist', 'artist', distinctValues('artist'))}
     <label class="filter-field"><span>State</span>
       <select class="text-input filter-select" data-filter="state">
         <option value="">All</option>
@@ -365,6 +367,20 @@ function selectToolbar(selected) {
           <span class="shelf-chev">›</span></button>`).join('')}
     </div>` : ''}
   </div>`;
+}
+
+const SORT_OPTIONS = [['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
+  ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning'], ['genre', 'Genre']];
+
+function activeFilterPills() {
+  const labels = { artist: 'Artist', key: 'Key', tuning: 'Tuning', genre: 'Genre',
+    bpmMin: 'BPM ≥', bpmMax: 'BPM ≤', state: 'State' };
+  const pills = Object.entries(ui.filters)
+    .filter(([, v]) => v !== '')
+    .map(([name, v]) => `<button class="chip small on" data-action="clear-one-filter"
+      data-filter="${name}">${labels[name]}: ${esc(name === 'state' ? (v === 'playable' ? 'Playable' : 'Working on') : v)} ×</button>`)
+    .join('');
+  return pills ? `<div class="active-filters">${pills}</div>` : '';
 }
 
 function mainView() {
@@ -410,15 +426,21 @@ function mainView() {
     <button class="back-btn" data-action="folder-back">‹ Library</button>
     <section class="lib-section folder-view" id="lib-songs">
       <h2 class="lib-section-title">${esc(selected.name)}</h2>
-      <p class="lib-section-sub">${plural(songsInCollection(selected.id).length)}</p>
-      <input class="text-input search-input" type="search" placeholder="Filter songs…"
+      <p class="lib-section-sub">${songs.length === songsInCollection(selected.id).length
+        ? plural(songs.length)
+        : `${songs.length} of ${plural(songsInCollection(selected.id).length)}`}</p>
+      <input class="text-input search-input" type="search" placeholder="Search in ${esc(selected.name)}…"
         value="${esc(ui.search)}" autocomplete="off">
-      <div class="sort-row">${sortChips}</div>
-      <div class="sort-row">
+      <div class="lib-toolbar">
         <button class="chip small${ui.filterOpen ? ' on' : ''}" data-action="toggle-filter">Filter</button>
+        <label class="sort-select-wrap">Sort
+          <select class="text-input sort-select" data-sort-select>
+            ${SORT_OPTIONS.map(([v, label]) => `<option value="${v}"${ui.sort === v ? ' selected' : ''}>${label}</option>`).join('')}
+          </select></label>
         <button class="chip small${ui.selectMode ? ' on' : ''}" data-action="toggle-select-mode">Select</button>
         ${selected.id !== 'all' && isConnected() ? `<button class="chip small" data-action="push-collection" data-id="${selected.id}">Push to Spotify</button>` : ''}
       </div>
+      ${activeFilterPills()}
       ${ui.filterOpen ? filterPanel() : ''}
       ${ui.selectMode ? selectToolbar(selected) : ''}
       ${pushState.notice ? `<p class="spotify-notice">${esc(pushState.notice)}</p>` : ''}
@@ -728,6 +750,9 @@ export function handleLibraryAction(action, el, rerender) {
     window.scrollTo({ top: 0 });
   } else if (action === 'toggle-filter') {
     ui.filterOpen = !ui.filterOpen; rerender();
+  } else if (action === 'clear-one-filter') {
+    ui.filters[el.dataset.filter] = '';
+    rerender();
   } else if (action === 'clear-filters') {
     ui.filters = { artist: '', key: '', tuning: '', genre: '', bpmMin: '', bpmMax: '', state: '' };
     rerender();
@@ -1018,6 +1043,11 @@ export function handleLibraryInput(el, rerender) {
 // Song-card field edits save on change (blur) without re-rendering,
 // so tabbing through fields never loses focus.
 export function handleLibraryChange(el, rerender) {
+  if (el.dataset && el.dataset.sortSelect !== undefined) {
+    ui.sort = el.value;
+    if (rerender) rerender();
+    return;
+  }
   if (el.dataset && el.dataset.filter) {
     ui.filters[el.dataset.filter] = el.value;
     if (rerender) rerender();

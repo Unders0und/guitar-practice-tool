@@ -1288,3 +1288,9 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .folder-view { overflow-x: hidden; }
 .spotify-fold { margin-top: 14px; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
 .spotify-fold summary { cursor: pointer; font-weight: 700; }
+.lib-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.sort-select-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+.sort-select { width: auto; padding: 7px 10px; border-radius: 999px; }
+.active-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.filter-group-title { grid-column: 1 / -1; margin: 4px 0 0; font-size: .72rem;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
