@@ -156,7 +156,7 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
         </button>
       </div>
       <button class="graduate-big-btn" data-action="${graduateAction}" data-id="${picked.id}"
-        aria-label="Graduate ${esc(picked.title)} to playable">🎓 Graduate to playable</button>`
+        aria-label="Graduate ${esc(picked.title)} to playable">🎓 Graduate</button>`
       : `<p class="week-empty-line">${shelf
           ? `No workout song yet — pick one from ${esc(shelf.name)} below.`
           : 'Pick a focus above and its workout playlist lands here.'}</p>`}
@@ -338,7 +338,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v41</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v42</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');
