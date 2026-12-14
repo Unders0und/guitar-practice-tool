@@ -1237,3 +1237,9 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   border-color: color-mix(in srgb, var(--card) 35%, transparent) !important;
 }
 .card.dim .circle-check { color: color-mix(in srgb, var(--card) 55%, transparent) !important; }
+
+/* Simpler This week panels */
+.week-panel { padding: 16px; }
+.week-panel-title { font-size: 1.35rem; margin: 2px 0 8px; }
+.week-block { padding: 12px 0 4px; }
+.week-track-row { padding: 8px 2px; }

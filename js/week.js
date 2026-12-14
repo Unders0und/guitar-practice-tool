@@ -10,7 +10,6 @@ import {
   collectionById, songsInCollection, focusCollectionId, songById,
   workoutSong, weekSetup, setWeekSetup, addNote, deleteNote,
 } from './store.js';
-import { spotifyEmbedHtml } from './spotify.js';
 import { renderSpotifySection, renderBulkAudioSection } from './library.js';
 
 const buzz = (ms = 15) => { if (navigator.vibrate) navigator.vibrate(ms); };
@@ -29,8 +28,8 @@ const ui = {
   weeklyPickerOpen: false,
   jamPickerOpen: false,
   pickerSearch: { weekly: '', jam: '' },
-  weeklyListOpen: true,
-  jamListOpen: true,
+  weeklyListOpen: false,
+  jamListOpen: false,
   notesOpen: false,
   noteEditorOpen: false,
   shelvesOpen: false,
@@ -84,22 +83,15 @@ function playlistBlock({ title, collectionId, listOpen, toggleAction, emptyText 
     </div>`;
   }
   const songs = songsInCollection(collection.id);
-  const rows = songs.map((song, i) => {
-    const playing = ui.spotifyPlayingId === song.id;
-    return `<div class="week-track-wrap">
-      <div class="week-track-row static">
-        <span class="week-track-num">${i + 1}</span>
-        <button class="week-track-main week-track-open" data-action="practice-song" data-id="${song.id}">
-          <span class="week-track-title">${esc(song.title)}</span>
-          ${song.artist ? `<span class="week-track-artist">${esc(song.artist)}</span>` : ''}
-        </button>
-        ${song.spotifyId ? `<button class="spotify-play-btn${playing ? ' on' : ''}" data-action="week-spotify-play"
-          data-id="${song.id}" aria-label="${playing ? 'Hide' : 'Play'} Spotify audio for ${esc(song.title)}">${playing ? '×' : '▶'}</button>` : ''}
-        <span class="shelf-chev">›</span>
-      </div>
-      ${playing ? spotifyEmbedHtml(song) : ''}
-    </div>`;
-  }).join('');
+  const rows = songs.map((song, i) => `
+    <button class="week-track-row" data-action="practice-song" data-id="${song.id}">
+      <span class="week-track-num">${i + 1}</span>
+      <span class="week-track-main">
+        <span class="week-track-title">${esc(song.title)}</span>
+        ${song.artist ? `<span class="week-track-artist">${esc(song.artist)}</span>` : ''}
+      </span>
+      <span class="shelf-chev">›</span>
+    </button>`).join('');
   return `<div class="week-block">
     <div class="week-block-head">
       <p class="week-eyebrow">${esc(title)}</p>
@@ -172,8 +164,6 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
       : `<p class="week-empty-line">${shelf
           ? `No workout song yet — pick one from ${esc(shelf.name)} below.`
           : 'Pick a focus above and its workout playlist lands here.'}</p>`}
-    ${shelf ? `<p class="week-from-line">from <button class="week-inline-link"
-        data-action="open-collection-library" data-id="${shelf.id}">${esc(shelf.name)}</button></p>` : ''}
     ${picker}
   </div>`;
 }
@@ -289,7 +279,6 @@ export function renderWeek(root) {
 
     <section class="week-panels" aria-label="This week's setup">
       <div class="week-panel">
-        <span class="week-ghost" aria-hidden="true">${esc((focusName || 'W')[0])}</span>
         <div class="week-panel-inner">
           <p class="week-eyebrow"><span class="shelf-dot" style="--cat:${categoryColor(state.focus)}"></span> Weekly track</p>
           <h2 class="week-panel-title">${esc(focusName || 'No focus yet')}</h2>
@@ -315,7 +304,6 @@ export function renderWeek(root) {
       </div>
 
       <div class="week-panel">
-        <span class="week-ghost" aria-hidden="true">J</span>
         <div class="week-panel-inner">
           <p class="week-eyebrow"><span class="shelf-dot" style="--cat:${TRACK_COLORS.jam}"></span> Jam track</p>
           <h2 class="week-panel-title">Repertoire</h2>
@@ -354,7 +342,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v34</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v35</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');
