@@ -755,6 +755,24 @@ export function renderPractice(root) {
   }
   root.innerHTML = playerHtml(song);
   bindSeekSurface(root);
+  const pager = root.querySelector('.practice-pager');
+  if (pager) {
+    let startX = null;
+    pager.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+    pager.addEventListener('touchend', (e) => {
+      if (startX == null) return;
+      const dx = e.changedTouches[0].clientX - startX;
+      startX = null;
+      if (Math.abs(dx) < 48) return;
+      const target = dx < 0 ? 1 : 0;
+      if (target === ui.practicePage) return;
+      ui.practicePage = target;
+      const pages = root.querySelector('.practice-pages');
+      if (pages) pages.style.transform = `translateX(-${target * 100}%)`;
+      root.querySelectorAll('.pager-dot').forEach((d, i) =>
+        d.classList.toggle('on', i === target));
+    }, { passive: true });
+  }
   if (player.needsSetup) {
     setupPlayer(song);
   } else {
