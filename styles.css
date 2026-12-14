@@ -1821,3 +1821,11 @@ textarea { resize: none; }
 .view:has(.player-sheet) { padding-bottom: 318px !important; }
 .practice-page { overflow: visible !important; }
 .current-section { overflow: hidden; }
+/* frame model: pager = frame between video and player card */
+.practice-pager { flex: 1 !important; min-height: 0; display: flex; flex-direction: column; }
+.practice-pages { flex: 1; min-height: 0; }
+.practice-sections { height: 100%; display: flex; flex-direction: column; justify-content: flex-start; }
+.current-section { flex: none !important; }
+.section-note { flex: none !important; height: 64px !important; max-height: 64px !important; }
+.section-note:focus { height: 96px !important; max-height: 96px !important; }
+.pager-dots { margin-top: auto; }
