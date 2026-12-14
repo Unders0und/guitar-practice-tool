@@ -1502,3 +1502,4 @@ html, body { overflow-x: hidden; }
 .speed-step { padding: 3px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: transparent; color: var(--text); cursor: pointer; }
 .practice-view { padding-bottom: 340px; }
+body:has(.player-sheet) .back-btn { bottom: calc(64px + 330px); z-index: 41; }
