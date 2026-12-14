@@ -37,6 +37,12 @@ const ui = {
   yt: { status: 'idle', query: '', results: [], collectionId: null, token: 0, added: new Set() },
   spotify: { busy: '', error: '', notice: '', setupOpen: false, cleanupConfirm: false },
   spotifyPlayingId: null,
+  selectMode: false,
+  selectedSongs: new Set(),
+  moveOpen: false,
+  deleteSelectedConfirm: false,
+  filterOpen: false,
+  filters: { artist: '', key: '', tuning: '', genre: '', bpmMin: '', bpmMax: '', state: '' },
 };
 
 const EAR_COPY = [
@@ -238,30 +244,57 @@ export function renderSpotifySection() {
 
 function sortedSongs(songs) {
   const list = [...songs];
-  if (ui.sort === 'artist') {
-    list.sort((a, b) => (a.artist || '').localeCompare(b.artist || '')
-      || a.title.localeCompare(b.title));
-  } else if (ui.sort === 'recent') {
-    list.sort((a, b) => b.createdAt - a.createdAt);
-  } else {
-    list.sort((a, b) => a.title.localeCompare(b.title));
-  }
+  const byText = (field) => (a, b) => String(a[field] || '￿').localeCompare(String(b[field] || '￿'))
+    || a.title.localeCompare(b.title);
+  const byNum = (field) => (a, b) => (Number(a[field]) || 1e9) - (Number(b[field]) || 1e9)
+    || a.title.localeCompare(b.title);
+  const sorters = {
+    title: (a, b) => a.title.localeCompare(b.title),
+    artist: byText('artist'), key: byText('key'), tuning: byText('tuning'),
+    genre: byText('genre'), bpm: byNum('bpm'), duration: byNum('durationMs'),
+    recent: (a, b) => b.createdAt - a.createdAt,
+  };
+  list.sort(sorters[ui.sort] || sorters.title);
   return list;
+}
+
+function songState(song) {
+  const kinds = new Set(song.collectionIds
+    .map((id) => (collectionById(id) || {}).kind).filter(Boolean));
+  if (kinds.has('standing')) return 'playable';
+  if (kinds.has('workout')) return 'working';
+  return '';
+}
+
+function applyFilters(songs) {
+  const f = ui.filters;
+  return songs.filter((song) => {
+    if (f.artist && song.artist !== f.artist) return false;
+    if (f.key && song.key !== f.key) return false;
+    if (f.tuning && song.tuning !== f.tuning) return false;
+    if (f.genre && song.genre !== f.genre) return false;
+    if (f.bpmMin && !(Number(song.bpm) >= Number(f.bpmMin))) return false;
+    if (f.bpmMax && !(Number(song.bpm) <= Number(f.bpmMax))) return false;
+    if (f.state && songState(song) !== f.state) return false;
+    return true;
+  });
 }
 
 function songRow(song, color = '#05d9e8') {
   const chips = [
     song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
     song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
+    song.genre ? `<span class="mini-chip">${esc(song.genre)}</span>` : '',
     song.earCopy === 'in-progress' ? '<span class="mini-chip ear-chip">耳コピー中</span>' : '',
     song.earCopy === 'completed' ? '<span class="mini-chip ear-chip done">耳コピー完了</span>' : '',
   ].join('');
-  const initial = (song.title.trim()[0] || '♪').toUpperCase();
   const playing = ui.spotifyPlayingId === song.id;
   return `<div class="song-row-wrap">
     <div class="song-row lib-song-row" style="--cat:${color}">
-      <button class="song-row-open" data-action="open-song" data-id="${song.id}">
-        <span class="song-tile" aria-hidden="true">${esc(initial)}</span>
+      ${ui.selectMode ? `<button class="select-check${ui.selectedSongs.has(song.id) ? ' on' : ''}"
+        data-action="toggle-select-song" data-id="${song.id}"
+        aria-label="Select ${esc(song.title)}">${ui.selectedSongs.has(song.id) ? '✓' : ''}</button>` : ''}
+      <button class="song-row-open" data-action="${ui.selectMode ? 'toggle-select-song' : 'open-song'}" data-id="${song.id}">
         <span class="song-row-main">
           <span class="song-row-title">${esc(song.title)}</span>
           ${song.artist ? `<span class="song-row-artist">${esc(song.artist)}</span>` : ''}
@@ -276,6 +309,59 @@ function songRow(song, color = '#05d9e8') {
 }
 
 
+function distinctValues(field) {
+  return [...new Set(state.songs.map((s) => s[field]).filter(Boolean))].sort();
+}
+
+function filterSelect(label, name, values) {
+  const current = ui.filters[name];
+  return `<label class="filter-field"><span>${label}</span>
+    <select class="text-input filter-select" data-filter="${name}">
+      <option value="">All</option>
+      ${values.map((v) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(v)}</option>`).join('')}
+    </select></label>`;
+}
+
+function filterPanel() {
+  const f = ui.filters;
+  return `<div class="filter-panel">
+    ${filterSelect('Artist', 'artist', distinctValues('artist'))}
+    ${filterSelect('Key', 'key', distinctValues('key'))}
+    ${filterSelect('Tuning', 'tuning', distinctValues('tuning'))}
+    ${filterSelect('Genre', 'genre', distinctValues('genre'))}
+    <label class="filter-field"><span>BPM min</span>
+      <input class="text-input filter-input" type="number" inputmode="numeric"
+        data-filter="bpmMin" value="${esc(f.bpmMin)}" placeholder="0"></label>
+    <label class="filter-field"><span>BPM max</span>
+      <input class="text-input filter-input" type="number" inputmode="numeric"
+        data-filter="bpmMax" value="${esc(f.bpmMax)}" placeholder="999"></label>
+    <label class="filter-field"><span>State</span>
+      <select class="text-input filter-select" data-filter="state">
+        <option value="">All</option>
+        <option value="playable"${f.state === 'playable' ? ' selected' : ''}>Playable</option>
+        <option value="working"${f.state === 'working' ? ' selected' : ''}>Working on</option>
+      </select></label>
+    <button class="quiet-btn" data-action="clear-filters">Clear filters</button>
+  </div>`;
+}
+
+function selectToolbar(selected) {
+  const n = ui.selectedSongs.size;
+  return `<div class="select-toolbar">
+    <span>${n} selected</span>
+    <button class="chip small" data-action="toggle-move" ${n ? '' : 'disabled'}>Move</button>
+    <button class="chip small danger-chip" data-action="delete-selected" ${n ? '' : 'disabled'}>
+      ${ui.deleteSelectedConfirm ? 'Tap again to delete' : 'Delete'}</button>
+    <button class="chip small" data-action="toggle-select-mode">Done</button>
+    ${ui.moveOpen ? `<div class="move-picker">
+      ${state.collections.filter((c) => c.id !== selected.id).map((c) => `
+        <button class="shelf-row" data-action="move-selected" data-id="${c.id}" style="--cat:${c.color}">
+          <span class="shelf-dot"></span><span class="shelf-row-name">${esc(c.name)}</span>
+          <span class="shelf-chev">›</span></button>`).join('')}
+    </div>` : ''}
+  </div>`;
+}
+
 function mainView() {
   const total = state.songs.length;
   const standing = state.collections.filter((c) => c.kind === 'standing');
@@ -289,10 +375,11 @@ function mainView() {
     songs = songs.filter((x) => [x.title, x.artist, x.tuning, x.key]
       .some((f) => (f || '').toLowerCase().includes(q)));
   }
-  songs = sortedSongs(songs);
+  songs = sortedSongs(applyFilters(songs));
   const chip = (c) => `<button class="chip small lib-filter-chip${ui.filter === c.id ? ' on' : ''}"
       data-action="open-collection" data-id="${c.id}" style="--cat:${c.color}">${esc(c.name)}</button>`;
-  const sortChips = [['title', 'Title'], ['artist', 'Artist'], ['recent', 'Recent']]
+  const sortChips = [['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
+    ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning'], ['genre', 'Genre']]
     .map(([v, label]) => `<button class="chip small${ui.sort === v ? ' on' : ''}"
       data-action="sort" data-sort="${v}">${label}</button>`).join('');
   const addForm = ui.addCollectionOpen ? `<form class="inline-form add-collection-form">
@@ -321,9 +408,14 @@ function mainView() {
       <p class="lib-section-sub">${plural(songsInCollection(selected.id).length)}</p>
       <input class="text-input search-input" type="search" placeholder="Filter songs…"
         value="${esc(ui.search)}" autocomplete="off">
-      <div class="sort-row">${sortChips}
+      <div class="sort-row">${sortChips}</div>
+      <div class="sort-row">
+        <button class="chip small${ui.filterOpen ? ' on' : ''}" data-action="toggle-filter">Filter</button>
+        <button class="chip small${ui.selectMode ? ' on' : ''}" data-action="toggle-select-mode">Select</button>
         ${selected.id !== 'all' && isConnected() ? `<button class="chip small" data-action="push-collection" data-id="${selected.id}">Push to Spotify</button>` : ''}
       </div>
+      ${ui.filterOpen ? filterPanel() : ''}
+      ${ui.selectMode ? selectToolbar(selected) : ''}
       ${pushState.notice ? `<p class="spotify-notice">${esc(pushState.notice)}</p>` : ''}
       ${pushState.error ? `<p class="attach-error">${esc(pushState.error)}</p>` : ''}
       ${body}
@@ -340,6 +432,7 @@ function mainView() {
       <p class="lib-sub">${total ? plural(total) : 'Your songs live here, not in a streaming catalogue.'}</p>
     </header>
     ${ytSearchBar('', 'Search songs to add…')}
+    <div class="shelf-list all-songs-top">${shelfRow(SMART_COLLECTIONS[0])}</div>
     <section class="lib-section">
       <h2 class="lib-section-title">Playable</h2>
       <p class="lib-section-sub">Rotation repertoire you can just play — plus Jam.</p>
@@ -353,7 +446,6 @@ function mainView() {
     <section class="lib-section">
       <h2 class="lib-section-title">More playlists</h2>
       <div class="shelf-list">
-        ${shelfRow(SMART_COLLECTIONS[0])}
         ${smart.map((c) => shelfRow(c)).join('')}
         ${custom.map((c) => shelfRow(c)).join('')}
         <button class="shelf-row add-row-btn" data-action="add-collection-open">
@@ -550,6 +642,7 @@ function songView(songId, from) {
         ${fieldRow('Key', 'key', song.key, 'placeholder="B Harmonic Minor"')}
         ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
         ${fieldRow('Tone', 'tone', song.tone, 'placeholder="Pocket-amp patch"')}
+        ${fieldRow('Genre', 'genre', song.genre || '', 'placeholder="Rock, OST…"')}
       </div>
       ${fieldRow('Chords', 'chords', song.chords, 'placeholder="Am – F – C – G"')}
       ${fieldRow('Source', 'sourceUrl', song.sourceUrl, 'placeholder="https://…" inputmode="url"')}
@@ -608,6 +701,41 @@ export function handleLibraryAction(action, el, rerender) {
     ui.addSongOpen = false;
     rerender();
     window.scrollTo({ top: 0 });
+  } else if (action === 'toggle-filter') {
+    ui.filterOpen = !ui.filterOpen; rerender();
+  } else if (action === 'clear-filters') {
+    ui.filters = { artist: '', key: '', tuning: '', genre: '', bpmMin: '', bpmMax: '', state: '' };
+    rerender();
+  } else if (action === 'toggle-select-mode') {
+    ui.selectMode = !ui.selectMode;
+    if (!ui.selectMode) { ui.selectedSongs.clear(); ui.moveOpen = false; ui.deleteSelectedConfirm = false; }
+    rerender();
+  } else if (action === 'toggle-select-song') {
+    if (ui.selectedSongs.has(el.dataset.id)) ui.selectedSongs.delete(el.dataset.id);
+    else ui.selectedSongs.add(el.dataset.id);
+    ui.deleteSelectedConfirm = false;
+    rerender();
+  } else if (action === 'toggle-move') {
+    ui.moveOpen = !ui.moveOpen; rerender();
+  } else if (action === 'move-selected') {
+    const from = ui.filter;
+    for (const song of state.songs) {
+      if (!ui.selectedSongs.has(song.id)) continue;
+      song.collectionIds = song.collectionIds.filter((id) => id !== from);
+      if (!song.collectionIds.includes(el.dataset.id)) song.collectionIds.push(el.dataset.id);
+    }
+    save();
+    ui.selectedSongs.clear(); ui.moveOpen = false; ui.selectMode = false;
+    rerender();
+  } else if (action === 'delete-selected') {
+    if (!ui.deleteSelectedConfirm) {
+      ui.deleteSelectedConfirm = true; rerender();
+    } else {
+      state.songs = state.songs.filter((song) => !ui.selectedSongs.has(song.id));
+      save();
+      ui.selectedSongs.clear(); ui.deleteSelectedConfirm = false; ui.selectMode = false;
+      rerender();
+    }
   } else if (action === 'back-collections') {
     ui.view = { type: 'main' };
     ui.addCollectionOpen = false;
@@ -832,6 +960,11 @@ export function handleLibrarySubmit(form, rerender) {
 
 // Search typing: re-render list, keep focus + caret.
 export function handleLibraryInput(el, rerender) {
+  if (el.dataset && el.dataset.filter) {
+    ui.filters[el.dataset.filter] = el.value;
+    rerender();
+    return;
+  }
   if (el.classList.contains('search-input')) {
     ui.search = el.value;
     ui.keepSearchFocus = true;
@@ -841,7 +974,12 @@ export function handleLibraryInput(el, rerender) {
 
 // Song-card field edits save on change (blur) without re-rendering,
 // so tabbing through fields never loses focus.
-export function handleLibraryChange(el) {
+export function handleLibraryChange(el, rerender) {
+  if (el.dataset && el.dataset.filter) {
+    ui.filters[el.dataset.filter] = el.value;
+    if (rerender) rerender();
+    return;
+  }
   if (el.classList.contains('spotify-map-select')) {
     saveMapping(el.dataset.playlist, el.value || null);
     return;

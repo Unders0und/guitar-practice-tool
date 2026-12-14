@@ -120,7 +120,7 @@ view.addEventListener('input', (e) => {
 });
 
 view.addEventListener('change', (e) => {
-  if (current === 'library' || current === 'week') handleLibraryChange(e.target);
+  if (current === 'library' || current === 'week') handleLibraryChange(e.target, render);
   else if (current === 'practice') handlePracticeChange(e.target);
 });
 
@@ -138,7 +138,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=45')
+  navigator.serviceWorker.register('sw.js?v=46')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }
