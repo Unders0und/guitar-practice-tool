@@ -1699,3 +1699,9 @@ textarea { resize: none; }
 .sections-overlay { top: 8px; height: calc(100dvh - 470px); min-height: 180px; }
 .practice-notes { margin-top: 2px; height: calc(100% - 14px); box-sizing: border-box; }
 .practice-notes-area { max-height: 100%; overflow-y: auto; }
+.section-note:focus, .practice-notes-area:focus, .song-notes:focus {
+  position: fixed; left: 50%; top: 42%; transform: translate(-50%,-50%);
+  width: min(440px, calc(100% - 32px)); height: 46dvh; max-height: 46dvh;
+  z-index: 90; box-sizing: border-box; background: #12121c;
+  border: 1px solid #34344a; border-radius: 14px; padding: 14px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.65); }
