@@ -1743,3 +1743,10 @@ textarea { resize: none; }
 .speed-slider::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%;
   background: #b967ff; box-shadow: 0 0 14px #b967ff88; border: 0; }
 .speed-value { color: #eee; }
+.player-sheet { padding: 12px 14px 10px !important; bottom: 64px !important; }
+.loop-row { gap: 6px; }
+.loop-btn { flex: 1 1 0; min-width: 0; padding: 10px 2px !important;
+  font-size: .82rem; text-align: center; overflow: hidden; }
+.sections-far { flex: 1.3 1 0; margin-left: 6px; }
+.transport.compact { margin-top: 12px; }
+.speed-row { margin-top: 12px; }
