@@ -300,7 +300,6 @@ export function renderWeek(root) {
 
       <div class="week-panel">
         <div class="week-panel-inner">
-          <p class="week-eyebrow"><span class="shelf-dot" style="--cat:${TRACK_COLORS.jam}"></span> Jam track</p>
           <h2 class="week-panel-title">Repertoire</h2>
           ${playlistBlock({
             title: 'Jam playlist',
@@ -337,7 +336,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v36</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v37</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');
