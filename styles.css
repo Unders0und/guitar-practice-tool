@@ -1604,3 +1604,7 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .practice-notes { height: 100%; display: flex; flex-direction: column; }
 .practice-notes-area { flex: 1; }
 .pager-dots { padding: 6px 0 0; }
+.practice-notes { padding: 10px 12px; }
+.practice-notes-head { margin-bottom: 6px; }
+.practice-notes-area { flex: 1; min-height: 0; }
+.practice-notes-actions { display: none; }

@@ -676,7 +676,6 @@ function playerHtml(song) {
       <textarea class="song-notes practice-notes-area" data-practice-field="notes"
         placeholder="Licks, reminders, what to work on…">${esc(song.notes || '')}</textarea>
       <div class="practice-notes-actions">
-        <button class="loop-btn" data-action="practice-note-stamp">＋ Note at <span class="note-stamp-time">0:00</span></button>
         ${(song.notes || '').match(/\b\d+:\d{2}\b/g)?.slice(0, 8).map((t) =>
           `<button class="chip small" data-action="practice-note-seek" data-time="${t}">${t}</button>`).join('') || ''}
       </div>
