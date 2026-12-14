@@ -1792,3 +1792,8 @@ textarea { resize: none; }
   .transport .skip-btn { width: 38px; height: 38px; }
   .transport .play-btn { width: 54px; height: 54px; }
 }
+.loop-btn { font-size: .6rem !important; letter-spacing: -.01em; }
+.section-note:focus, .practice-notes-area:focus, .song-notes:focus {
+  position: static !important; transform: none !important; width: 100% !important;
+  height: 110px !important; max-height: 110px !important; box-shadow: none !important; }
+.practice-notes-area:focus { height: 100% !important; max-height: 100% !important; }
