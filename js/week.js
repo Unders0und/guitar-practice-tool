@@ -63,8 +63,6 @@ function rotationTiles() {
         aria-label="${esc(titleCase(cat.name))}${crossed ? ', done this cycle' : ''}">
       <span class="tile-name">${esc(titleCase(cat.name))}</span>
       <span class="tile-status">${esc(status)}</span>
-      ${shelf ? `<span class="tile-shelf">${esc(shelf.name)} · ${songsInCollection(shelf.id).length}</span>
-      <span class="tile-shelf">🎯 ${esc(shelf.name)} Workout · ${songsInCollection(`${shelf.id}-workout`).length}</span>` : ''}
       <button class="tile-x" data-action="week-uncross" data-name="${cat.name}"
         aria-label="${crossed ? 'Uncross' : 'Cross out'} ${esc(titleCase(cat.name))}">${crossed ? '+' : '×'}</button>
       ${current ? '<span class="tile-check" aria-hidden="true">✓</span>' : ''}
