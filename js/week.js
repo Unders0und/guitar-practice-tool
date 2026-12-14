@@ -263,12 +263,6 @@ export function renderWeek(root) {
         aria-label="${state.focus ? "This week's focus — tap to change it" : 'No focus picked yet — tap to pick from the rotation'}">
         <h1 class="week-hero-title">${esc(focusName || 'This week')}<span class="focus-dot"
           style="--cat:${categoryColor(state.focus)}">.</span></h1>
-        <span class="week-hero-sub">
-          <span>${missing.length === 0
-            ? '✓ Your week is set — playlists and workout songs, both tracks.'
-            : `A few decisions left: ${esc(missing.join(', '))}.`}</span>
-          <span class="chev-circle"><span class="chev${rotationShown ? ' open' : ''}">⌄</span></span>
-        </span>
       </button>
       ${!state.focus ? `<button class="pick-pill" data-action="week-pick-suggested"
         data-name="${suggestedNext() || 'SPEED'}">Pick ${esc(titleCase(suggestedNext() || 'SPEED'))}</button>` : ''}

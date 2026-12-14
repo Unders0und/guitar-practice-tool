@@ -1684,3 +1684,7 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 .day-note-text { margin: 3px 0 0; }
 .note-pill-btn { justify-self: center; }
 .tab-icon { display: flex; justify-content: center; }
+.week-range-line { width: 100%; text-align: center; }
+@keyframes focus-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.week-hero-title { animation: focus-bounce 1.6s ease-in-out infinite; }
+.week-hero-wrap .picker, .week-hero-wrap .tiles { animation: fold-in .3s ease; }
