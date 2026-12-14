@@ -1670,3 +1670,6 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 .day-note-card { background: #1a1426; border: 1px solid #33254d; }
 .view[data-tab="today"] { min-height: calc(100dvh - 58px); display: flex;
   flex-direction: column; justify-content: center; box-sizing: border-box; }
+.view[data-tab="today"] { min-height: 100dvh; padding: 16px 18px 76px;
+  justify-content: center; }
+.note-area { display: block; }
