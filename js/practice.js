@@ -92,6 +92,8 @@ const ui = {
   attachOpen: false,
   addSectionOpen: false,
   sectionsOpen: false,
+  sectionsFull: false,
+  sourceOpen: false,
   videoSmall: false,
   practicePage: 0,
   currentSectionId: null,
@@ -535,7 +537,7 @@ function currentSection(song) {
 function sectionsOverlayHtml(song) {
   const p = practiceOf(song);
   const cur = currentSection(song);
-  return ui.sectionsOpen ? `<div class="sections-overlay"><div class="sections-overlay-head"><span>Sections</span><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></div><div class="sections-list">
+  return ui.sectionsOpen ? `<div class="sections-overlay${ui.sectionsFull ? ' full' : ''}"><div class="sections-overlay-head"><span>sections</span><span class="sections-head-actions"><button class="sections-toggle" data-action="practice-sections-full">${ui.sectionsFull ? '⤡' : '⤢'}</button><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></span></div><div class="sections-list">
       ${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
           data-action="practice-section" data-id="${sec.id}">
         <span class="section-play-name">${sec.parentId ? '↳ ' : ''}${esc(sec.name || 'Section')}</span>
@@ -549,9 +551,7 @@ function sectionsOverlayHtml(song) {
             <button class="accent-btn" type="submit">Save</button>
             <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
           </form>`
-        : (p.a != null && p.b != null
-          ? `<button class="note-pill-btn" data-action="practice-add-section-open">+ Add section from A/B (${formatTime(p.a)} – ${formatTime(p.b)})</button>`
-          : '')}
+        : ''}
     </div></div>` : '';
 }
 
@@ -577,11 +577,9 @@ function sectionsHtml(song) {
   return `<div class="practice-sections">
     <div class="sections-head">
       <span class="field-label">Now playing</span>
-      <span class="sections-head-actions">
-        <button class="sections-toggle" data-action="practice-add-section-open">+ section</button>
-        <button class="sections-toggle" data-action="practice-sections-toggle">Sections (${song.sections.length}) ${ui.sectionsOpen ? '▴' : '›'}</button>
-      </span>
+      <button class="sections-toggle" data-action="practice-source-toggle">source ${ui.sourceOpen ? '▴' : '›'}</button>
     </div>
+    ${ui.sourceOpen ? `<div class="source-panel">${sourceRowHtml(song)}</div>` : ''}
     ${curHtml}
   </div>`;
 }
@@ -715,7 +713,10 @@ function playerHtml(song) {
       <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
       ${p.loop && p.b != null ? '<button class="skip-btn queue-btn" data-action="practice-loop-end" aria-label="End of loop, start next section">⏭</button>' : '<span class="skip-btn queue-btn ghost" aria-hidden="true"></span>'}
     </div>
-    ${sourceRowHtml(song)}
+    <div class="sheet-sections-row">
+      <button class="sections-toggle" data-action="practice-add-section-open">+ section</button>
+      <button class="sections-toggle" data-action="practice-sections-toggle">sections (${song.sections.length})</button>
+    </div>
     <div class="loop-row">
       <button class="loop-btn chip-a${p.a != null ? ' set' : ''}" data-action="practice-set-a">${p.a != null ? `A: ${formatTime(p.a)}` : 'Set A'}</button>
       <button class="loop-btn chip-b${p.b != null ? ' set' : ''}" data-action="practice-set-b">${p.b != null ? `B: ${formatTime(p.b)}` : 'Set B'}</button>
@@ -1043,6 +1044,12 @@ export function handlePracticeAction(action, elBtn) {
       d.classList.toggle('on', i === ui.practicePage));
   } else if (action === 'practice-sections-toggle') {
     ui.sectionsOpen = !ui.sectionsOpen;
+    refreshSections(song);
+  } else if (action === 'practice-sections-full') {
+    ui.sectionsFull = !ui.sectionsFull;
+    refreshSections(song);
+  } else if (action === 'practice-source-toggle') {
+    ui.sourceOpen = !ui.sourceOpen;
     refreshSections(song);
   } else if (action === 'practice-play') {
     buzz(12);
