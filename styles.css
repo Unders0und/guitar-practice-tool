@@ -1565,3 +1565,4 @@ body:has(.player-sheet) .back-btn { bottom: auto; top: 8px; left: auto; right: 1
 .sections-overlay { top: 8px; height: 38vh; }
 .time-ab-line { display: none; }
 .progress-marker { display: none; }
+.sections-overlay { height: 34vh; }
