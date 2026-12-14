@@ -1283,3 +1283,6 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   background: transparent; color: #111; font-weight: 800; cursor: pointer; }
 .select-check.on { background: #fcee0a; border-color: #fcee0a; }
 .danger-chip { color: #ff7a93; }
+.sort-row { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.sort-row .chip { flex: 0 1 auto; white-space: nowrap; }
+.folder-view { overflow-x: hidden; }
