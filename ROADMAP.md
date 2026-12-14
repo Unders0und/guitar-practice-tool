@@ -38,7 +38,18 @@
   Practice page rebuilt to approved preview (compact transport, fine
   0.05 speed, current-section-only with per-section chords, song notes
   integrated with timestamp stamps) — v73 features, v74 full-page
-  skeleton match, v76 overflow fix. On-phone verification pending.
+  skeleton match, v76 overflow fix.
+- Practice bottom sheet (v77–v105, 2026-12-14): old-app sheet player,
+  big/small video, current-section-only + Sections overlay over video,
+  section chords, thin seek bar + thin playhead, fine speed slider only,
+  seekers (loop on ⏮→A ⏭→B, loop off ⏮→0:00 ⏭ hidden), section tap
+  closes picker + autoplay only if already playing, opening a song
+  clears A/B/loop, song notes swipe page, single-screen Practice.
+  Save+next/chaining rejected and removed; BPM history parked.
+- Today cleanup (v106–v118, 2026-12-14): one expanded card at a time,
+  version on Today, note editor centered modal, date card alone at top
+  (week range/until-pill/Today heading/focus header removed), scrolling
+  back for notes under the cards, note cards tinted, content centered.
 
 ## Next
 1. Login/sync (Supabase recommended): cloud truth, local cache,
