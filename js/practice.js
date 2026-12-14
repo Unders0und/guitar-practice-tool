@@ -1056,8 +1056,10 @@ export function handlePracticeAction(action, elBtn) {
     });
     buzz(15);
     ui.sectionsOpen = false;
+    const wasPlaying = player.playing;
     seek(start);
-    if (player.playing) play();
+    if (wasPlaying) play();
+    else setTimeout(() => { if (!player.playing) pause(); }, 350);
     syncUI();
     refreshSections(song);
   } else if (action === 'practice-save-section') {
