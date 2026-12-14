@@ -1751,3 +1751,6 @@ textarea { resize: none; }
 .transport.compact { margin-top: 12px; }
 .speed-row { margin-top: 12px; }
 .loop-btn { font-size: .72rem !important; }
+.section-play { font-size: .85rem !important; }
+.section-play-name { font-size: .9rem !important; }
+.section-play-time { font-size: .8rem !important; }
