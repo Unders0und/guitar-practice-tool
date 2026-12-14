@@ -24,6 +24,7 @@ const plural = (n) => `${n} song${n === 1 ? '' : 's'}`;
 
 // Ephemeral UI state (not persisted).
 const ui = {
+  folderOpen: false,
   view: { type: 'main' }, // | {type:'song', songId, from} | {type:'search', collectionId}
   filter: 'all',
   search: '',
@@ -312,17 +313,10 @@ function mainView() {
     ? `<div class="song-list">${songs.map((song) => songRow(song, selected.color)).join('')}</div>`
     : `<div class="lib-empty"><p>${q ? 'No songs match that search.' : 'Nothing here yet.'}</p>
         <p class="lib-empty-sub">Search to add above — it lands in ${esc(selected.name)} with audio attached.</p></div>`;
-  return `
-    <header class="lib-header">
-      <p class="eyebrow">Repertoire</p>
-      <h1 class="lib-title">Library</h1>
-      <p class="lib-sub">${total ? plural(total) : 'Your songs live here, not in a streaming catalogue.'}</p>
-    </header>
-    ${ytSearchBar('', 'Search songs to add…')}
-    <div class="lib-filter-row" aria-label="Playlists">
-      ${chip(SMART_COLLECTIONS[0])}${standing.map(chip).join('')}${workouts.map(chip).join('')}${smart.map(chip).join('')}${custom.map(chip).join('')}
-    </div>
-    <section class="lib-section" id="lib-songs">
+  if (ui.folderOpen) {
+    return `
+    <button class="back-btn" data-action="folder-back">‹ Library</button>
+    <section class="lib-section folder-view" id="lib-songs">
       <h2 class="lib-section-title">${esc(selected.name)}</h2>
       <p class="lib-section-sub">${plural(songsInCollection(selected.id).length)}</p>
       <input class="text-input search-input" type="search" placeholder="Filter songs…"
@@ -337,7 +331,15 @@ function mainView() {
         <button class="note-pill-btn" data-action="search-to-add">⌕ Search to add</button>
         <button class="note-pill-btn" data-action="add-song-open">+ Song</button>
       </div>`}
-    </section>
+    </section>`;
+  }
+  return `
+    <header class="lib-header">
+      <p class="eyebrow">Repertoire</p>
+      <h1 class="lib-title">Library</h1>
+      <p class="lib-sub">${total ? plural(total) : 'Your songs live here, not in a streaming catalogue.'}</p>
+    </header>
+    ${ytSearchBar('', 'Search songs to add…')}
     <section class="lib-section">
       <h2 class="lib-section-title">Playable</h2>
       <p class="lib-section-sub">Rotation repertoire you can just play — plus Jam.</p>
@@ -351,6 +353,7 @@ function mainView() {
     <section class="lib-section">
       <h2 class="lib-section-title">More playlists</h2>
       <div class="shelf-list">
+        ${shelfRow(SMART_COLLECTIONS[0])}
         ${smart.map((c) => shelfRow(c)).join('')}
         ${custom.map((c) => shelfRow(c)).join('')}
         <button class="shelf-row add-row-btn" data-action="add-collection-open">
