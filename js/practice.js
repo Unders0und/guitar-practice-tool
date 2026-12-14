@@ -133,6 +133,7 @@ function persistPractice(song, practice) {
 }
 
 function getTime() {
+  if (player.seekTarget != null && Date.now() - player.seekAt < 1200) return player.seekTarget;
   if (player.scrubbing && player.scrubTime != null) return player.scrubTime;
   if (player.kind === 'youtube') {
     return player.ytReady && player.yt.getCurrentTime ? player.yt.getCurrentTime() || 0 : 0;
@@ -151,6 +152,8 @@ function getDuration() {
 function seek(t) {
   const dur = getDuration();
   const target = Math.max(0, dur ? Math.min(t, dur) : t);
+  player.seekTarget = target;
+  player.seekAt = Date.now();
   if (player.kind === 'youtube') {
     if (player.ytReady && player.yt.seekTo) player.yt.seekTo(target, true);
   } else if (player.audio) {
