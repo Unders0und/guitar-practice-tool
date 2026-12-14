@@ -1,4 +1,4 @@
-const CACHE = 'gpt-v86';
+const CACHE = 'gpt-v87';
 const SHELL = [
   './',
   'index.html',
