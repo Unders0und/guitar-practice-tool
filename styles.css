@@ -1434,3 +1434,6 @@ body.has-mini-player .back-btn { bottom: calc(139px + env(safe-area-inset-bottom
   border-radius: 12px; background: #000; }
 .yt-wrap > div, .yt-wrap iframe { position: absolute; inset: 0; width: 100% !important;
   height: 100% !important; border: 0; }
+.mini-yt { position: static; width: 56px; height: 32px; flex: none; overflow: hidden;
+  opacity: 1; pointer-events: none; border-radius: 6px; background: #000; }
+.mini-yt iframe { width: 56px !important; height: 32px !important; border: 0; display: block; }

@@ -94,7 +94,7 @@ async function ensurePlayer(videoId) {
     return;
   }
   yt = new window.YT.Player('mini-yt', {
-    height: '1', width: '1', videoId,
+    height: '32', width: '56', videoId,
     playerVars: { playsinline: 1, rel: 0 },
     events: {
       onReady: () => {
