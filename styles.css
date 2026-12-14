@@ -1760,3 +1760,35 @@ textarea { resize: none; }
 .speed-slider::-webkit-slider-thumb { width: 14px; height: 14px; }
 .speed-slider::-moz-range-thumb { width: 14px; height: 14px; }
 .speed-value { font-size: .85rem; min-width: 44px; }
+/* v145 consolidated player fit */
+.player-sheet { padding: 10px 14px 8px !important; }
+.loop-row { gap: 5px; }
+.loop-btn { flex: 1 1 0; min-width: 0; padding: 8px 1px !important;
+  font-size: .68rem !important; line-height: 1.15; }
+.sections-far { flex: 1.35 1 0; }
+.transport.compact { margin-top: 10px; gap: 12px; }
+.transport .skip-btn { width: 42px; height: 42px; font-size: .78rem; }
+.transport .play-btn { width: 60px; height: 60px; font-size: 1.3rem; }
+.speed-row { margin-top: 6px; gap: 7px; font-size: .72rem; }
+.speed-row .field-label { font-size: .68rem; letter-spacing: .08em; }
+.speed-step { width: 22px; height: 22px; font-size: .8rem; padding: 0; }
+.speed-slider { height: 14px; min-width: 0; }
+.speed-slider::-webkit-slider-thumb { width: 12px; height: 12px; }
+.speed-slider::-moz-range-thumb { width: 12px; height: 12px; }
+.speed-value { font-size: .75rem; min-width: 38px; }
+.section-play { padding: 10px 12px !important; font-size: .8rem !important; gap: 8px; }
+.section-play-name { font-size: .85rem !important; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.section-play-time { font-size: .75rem !important; white-space: nowrap; }
+.current-section { padding: 10px 12px !important; }
+.section-note { height: 52px; max-height: 52px; font-size: .9rem; }
+.section-chords { font-size: .9rem; }
+.practice-notes { height: calc(100% - 8px); margin-top: 0; padding: 10px 12px; }
+.practice-notes-area { font-size: .9rem; }
+.sections-overlay.full { top: 0 !important;
+  height: calc(100dvh - 64px - 292px) !important; }
+@media (max-width: 380px) {
+  .loop-btn { font-size: .62rem !important; }
+  .transport .skip-btn { width: 38px; height: 38px; }
+  .transport .play-btn { width: 54px; height: 54px; }
+}
