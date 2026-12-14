@@ -1465,3 +1465,16 @@ body.has-mini-player .back-btn { bottom: calc(139px + env(safe-area-inset-bottom
 .loop-row { display: flex; gap: 6px; margin-top: 8px; }
 .loop-row .loop-btn { flex: 1; padding: 7px 2px; font-size: .8rem; }
 .source-row { margin-top: 10px; }
+html, body { overflow-x: hidden; }
+.view { max-width: 520px; width: 100%; box-sizing: border-box; overflow-x: hidden; }
+.transport.compact { display: flex; justify-content: center; align-items: center; gap: 14px; width: 100%; }
+.transport.compact .skip-btn { width: auto; height: auto; min-width: 40px; padding: 8px 6px;
+  border-radius: 999px; font-size: .85rem; flex: none; }
+.transport.compact .queue-btn { font-size: 1rem; min-width: 36px; }
+.transport.compact .play-btn { width: 52px; height: 52px; flex: none; }
+.speed-row { flex-wrap: wrap; }
+.speed-row .speed-slider { flex: 1 1 90px; }
+.sections-head { flex-wrap: wrap; gap: 8px; }
+.loop-row .loop-btn { min-width: 0; }
+.source-toggle { display: flex; width: 100%; }
+.source-toggle .source-btn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
