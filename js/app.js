@@ -3,7 +3,7 @@
 import { renderToday, handleTodayAction, handleNoteSubmit, handleDayNoteSubmit } from './today.js';
 import {
   renderLibrary, handleLibraryAction, handleLibrarySubmit,
-  handleLibraryInput, handleLibraryChange, openSongInLibrary, openCollectionInLibrary,
+  handleLibraryInput, handleLibraryChange, openSongInLibrary, openCollectionInLibrary, resetLibraryHome,
 } from './library.js';
 import {
   renderNotes, handleNotesAction, handleNotesSubmit, handleNotesInput,
@@ -46,7 +46,16 @@ function switchTab(name) {
 }
 
 tabs.forEach((tab) => {
-  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+  tab.addEventListener('click', () => {
+    // Re-tapping Library while already in it goes back to Library home.
+    if (tab.dataset.tab === 'library' && current === 'library') {
+      resetLibraryHome();
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    switchTab(tab.dataset.tab);
+  });
 });
 
 view.addEventListener('click', (e) => {
@@ -138,7 +147,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=61')
+  navigator.serviceWorker.register('sw.js?v=62')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

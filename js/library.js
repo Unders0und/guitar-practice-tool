@@ -713,6 +713,17 @@ export function openCollectionInLibrary(id) {
   ui.addSongOpen = false;
 }
 
+export function resetLibraryHome() {
+  ui.folderOpen = false;
+  ui.view = { type: 'main' };
+  ui.filter = 'all';
+  ui.search = '';
+  ui.addSongOpen = false;
+  ui.selectMode = false;
+  ui.selectedSongs = new Set();
+  ui.filterOpen = false;
+}
+
 export function openSongInLibrary(id) {
   ui.view = { type: 'song', songId: id, from: 'all' };
   ui.deleteConfirm = false;
