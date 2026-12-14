@@ -205,12 +205,13 @@ export function syncFromPractice({ songId, playing: wasPlaying, time }) {
   if (!queue.ids.includes(songId)) queue.ids = [songId];
   queue.index = queue.ids.indexOf(songId);
   playing = false;
-  loadCurrent(false).then(() => {
+  loadCurrent(wasPlaying).then(() => {
+    let tries = 0;
     const apply = () => {
       if (yt && ytReady) {
         if (time > 1) yt.seekTo(time, true);
         if (wasPlaying) yt.playVideo();
-      } else setTimeout(apply, 300);
+      } else if (tries++ < 20) setTimeout(apply, 300);
     };
     apply();
   });
