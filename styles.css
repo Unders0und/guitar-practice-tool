@@ -1797,3 +1797,14 @@ textarea { resize: none; }
   position: static !important; transform: none !important; width: 100% !important;
   height: 110px !important; max-height: 110px !important; box-shadow: none !important; }
 .practice-notes-area:focus { height: 100% !important; max-height: 100% !important; }
+.speed-row { max-width: 340px; margin-left: auto; margin-right: auto; width: 100%; }
+.section-note { height: 44px !important; max-height: 44px !important;
+  border: 1px solid #26263a !important; border-radius: 10px; padding: 8px 10px;
+  background: #0d0d16; box-sizing: border-box; width: 100%; }
+.section-note:focus { height: 76px !important; max-height: 76px !important;
+  outline: none !important; border-color: #b967ff !important; }
+.current-section { display: flex; flex-direction: column; gap: 6px; }
+.practice-pager { flex: none !important; }
+.practice-pages { min-height: 0 !important; }
+.view:has(.player-sheet) { padding-bottom: 330px !important; }
+.pager-dots { padding: 4px 0 0 !important; }
