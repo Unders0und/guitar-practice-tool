@@ -41,8 +41,10 @@ function render() {
 
 function switchTab(name) {
   if (current === 'practice' && name !== 'practice') {
+    const pb = getPracticePlayback();
     teardownPractice();
     setMiniVisible(true);
+    if (pb.songId) syncFromPractice(pb);
   }
   current = name;
   if (name === 'practice') setMiniVisible(false);
@@ -158,7 +160,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=67')
+  navigator.serviceWorker.register('sw.js?v=68')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }
