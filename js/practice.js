@@ -1280,7 +1280,7 @@ function refreshSections(song) {
   if (ui.sectionsOpen) {
     const holder = document.createElement('div');
     holder.innerHTML = sectionsOverlayHtml(song);
-    if (holder.firstElementChild) document.body.appendChild(holder.firstElementChild);
+    if (holder.firstElementChild) document.getElementById('view').appendChild(holder.firstElementChild);
   }
 }
 
