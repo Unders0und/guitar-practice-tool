@@ -1550,3 +1550,15 @@ body:has(.player-sheet) .back-btn { bottom: calc(64px + 392px); }
 body:has(.player-sheet) .back-btn { bottom: auto; top: 8px; left: auto; right: 14px; }
 .sections-overlay { bottom: calc(64px + 330px); }
 .sections-overlay { bottom: calc(64px + 12px); top: 12px; z-index: 60; }
+.sections-overlay { top: 10px; bottom: auto; height: 46vh; z-index: 60; }
+.yt-wrap { max-height: 26vh; }
+.yt-wrap iframe, .yt-wrap #yt-mount { max-height: 26vh; }
+.current-section { padding: 8px 12px; }
+.section-note { min-height: 30px; }
+.practice-notes-area { min-height: 44px; }
+.player-sheet { padding-top: 4px; }
+.sheet-handle { margin-bottom: 4px; }
+.transport.compact .skip-btn { min-width: 44px; height: 44px; }
+.transport.compact .play-btn { width: 54px; height: 54px; }
+.source-btn { padding: 7px 4px; }
+.loop-row .loop-btn { padding: 6px 2px; }
