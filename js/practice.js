@@ -92,6 +92,7 @@ const ui = {
   attachOpen: false,
   addSectionOpen: false,
   sectionsOpen: false,
+  videoSmall: false,
   currentSectionId: null,
   error: '',
   finder: { status: 'idle', results: [], songId: null },
@@ -653,45 +654,8 @@ function playerHtml(song) {
       <div class="practice-head-title">${esc(song.title)}</div>
       <div class="practice-head-sub">${esc(song.artist || '')}${chips ? ` <span class="practice-head-chips">${chips}</span>` : ''}</div>
     </div>
-    ${audio.kind === 'youtube' ? '<div class="yt-wrap"><div id="yt-mount"></div></div>' : ''}
-    ${audio.kind ? `
-    <div class="wave-wrap seek-wrap" aria-label="Seek">
-      <div class="progress-track">
-        <div class="progress-region"></div>
-        <div class="progress-fill"></div>
-        <div class="progress-marker marker-a" hidden>A</div>
-        <div class="progress-marker marker-b" hidden>B</div>
-      </div>
-    </div>
-    <div class="time-row">
-      <span class="time-current">0:00</span>
-      <span class="time-ab">${p.a != null ? `A ${formatTime(p.a)}` : ''}${p.b != null ? ` · B ${formatTime(p.b)}` : ''}</span>
-      <span class="time-duration">--:--</span>
-    </div>
-    <div class="transport compact">
-      <button class="skip-btn queue-btn" data-action="practice-prev" aria-label="Previous song">⏮</button>
-      <button class="skip-btn" data-action="practice-back" aria-label="Back 5 seconds">−5s</button>
-      <button class="play-btn" data-action="practice-play" aria-label="Play or pause">▶</button>
-      <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
-      <button class="skip-btn queue-btn" data-action="practice-next" aria-label="Next song">⏭</button>
-    </div>
-    ${sourceRowHtml(song)}
-    <div class="loop-row">
-      <button class="loop-btn${p.a != null ? ' set' : ''}" data-action="practice-set-a">Set A</button>
-      <button class="loop-btn${p.b != null ? ' set' : ''}" data-action="practice-set-b">Set B</button>
-      <button class="loop-btn loop-toggle${p.loop ? ' on' : ''}" data-action="practice-loop"
-        aria-pressed="${p.loop}">↻ Loop</button>
-      <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
-    </div>
-    <div class="speed-row">
-      <span class="field-label">Speed</span>
-      ${[0.5, 0.75, 1].map((r) => `<button class="chip small${Math.abs(p.speed - r) < 0.001 ? ' on' : ''}"
-        data-action="practice-speed-chip" data-value="${r}">${r.toFixed(2)}×</button>`).join('')}
-      <input class="speed-slider" type="range" min="0.25" max="1.5" step="0.05"
-        value="${p.speed}" aria-label="Playback speed">
-      <span class="speed-value">${speed.toFixed(2)}×</span>
-    </div>` : ''}
-    ${attachHtml(song)}
+    ${audio.kind === 'youtube' ? `<div class="yt-wrap${ui.videoSmall ? ' small' : ''}"><div id="yt-mount"></div>
+      <button class="video-size-btn" data-action="practice-video-size">${ui.videoSmall ? '⤢ Big' : '⤡ Small'}</button></div>` : ''}
     ${audio.kind ? sectionsHtml(song) : ''}
     <div class="practice-notes">
       <div class="practice-notes-head"><span class="field-label">Notes</span></div>
@@ -702,7 +666,51 @@ function playerHtml(song) {
         ${(song.notes || '').match(/\b\d+:\d{2}\b/g)?.slice(0, 8).map((t) =>
           `<button class="chip small" data-action="practice-note-seek" data-time="${t}">${t}</button>`).join('') || ''}
       </div>
-    </div>`;
+    </div>
+    ${audio.kind ? `
+    <div class="player-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div><div class="sheet-title">${esc(song.title)}</div>
+      <div class="sheet-artist">${esc(song.artist || '')}</div></div>
+      <div class="sheet-time"><span class="time-current">0:00</span> / <span class="time-duration">--:--</span></div>
+    </div>
+    <div class="wave-wrap seek-wrap thin" aria-label="Seek">
+      <div class="progress-track">
+        <div class="progress-region"></div>
+        <div class="progress-fill"></div>
+        <div class="progress-marker marker-a" hidden>A</div>
+        <div class="progress-marker marker-b" hidden>B</div>
+      </div>
+    </div>
+    <div class="time-ab-line"><span class="time-ab">${p.a != null ? `A ${formatTime(p.a)}` : ''}${p.b != null ? ` · B ${formatTime(p.b)}` : ''}</span></div>
+    <div class="transport compact">
+      <button class="skip-btn queue-btn" data-action="practice-restart" aria-label="Restart song">⏮</button>
+      <button class="skip-btn" data-action="practice-back" aria-label="Back 5 seconds">−5s</button>
+      <button class="play-btn" data-action="practice-play" aria-label="Play or pause">▶</button>
+      <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
+      <button class="skip-btn queue-btn" data-action="practice-next" aria-label="Next song">⏭</button>
+    </div>
+    ${sourceRowHtml(song)}
+    <div class="loop-row">
+      <button class="loop-btn chip-a${p.a != null ? ' set' : ''}" data-action="practice-set-a">${p.a != null ? `A: ${formatTime(p.a)}` : 'Set A'}</button>
+      <button class="loop-btn chip-b${p.b != null ? ' set' : ''}" data-action="practice-set-b">${p.b != null ? `B: ${formatTime(p.b)}` : 'Set B'}</button>
+      <button class="loop-btn loop-toggle${p.loop ? ' on' : ''}" data-action="practice-loop"
+        aria-pressed="${p.loop}">↻ Loop</button>
+      <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
+    </div>
+    <div class="speed-row">
+      <span class="field-label">Speed</span>
+      <button class="speed-step" data-action="practice-speed-step" data-dir="-1">−</button>
+      ${[0.5, 0.75, 1].map((r) => `<button class="chip small${Math.abs(p.speed - r) < 0.001 ? ' on' : ''}"
+        data-action="practice-speed-chip" data-value="${r}">${r.toFixed(2)}×</button>`).join('')}
+      <input class="speed-slider" type="range" min="0.25" max="1.5" step="0.05"
+        value="${p.speed}" aria-label="Playback speed">
+      <button class="speed-step" data-action="practice-speed-step" data-dir="1">＋</button>
+      <span class="speed-value">${speed.toFixed(2)}×</span>
+    </div>
+    </div>` : ''}
+    ${attachHtml(song)}`;
 }
 
 export function renderPractice(root) {
@@ -955,8 +963,16 @@ export function handlePracticeAction(action, elBtn) {
     if (area) { area.value = next; area.focus(); }
   } else if (action === 'practice-note-seek') {
     seek(parseTime(elBtn.dataset.time) || 0);
-  } else if (action === 'practice-prev' || action === 'practice-next') {
-    const id = stepQueue(action === 'practice-next' ? 1 : -1);
+  } else if (action === 'practice-restart') {
+    seek(0);
+    play();
+  } else if (action === 'practice-video-size') {
+    ui.videoSmall = !ui.videoSmall;
+    const wrap = el('.yt-wrap');
+    if (wrap) wrap.classList.toggle('small', ui.videoSmall);
+    elBtn.textContent = ui.videoSmall ? '⤢ Big' : '⤡ Small';
+  } else if (action === 'practice-next') {
+    const id = stepQueue(1);
     if (id) { loadPracticeSong(id, { playing: true }); rerender(); }
   } else if (action === 'practice-sections-toggle') {
     ui.sectionsOpen = !ui.sectionsOpen;
@@ -986,6 +1002,12 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-loop') {
     persistPractice(song, { ...p, loop: !p.loop });
     buzz(12);
+    syncUI();
+  } else if (action === 'practice-speed-step') {
+    const next = Math.min(1.5, Math.max(0.25,
+      Math.round((p.speed + 0.05 * parseInt(elBtn.dataset.dir, 10)) * 20) / 20));
+    persistPractice(song, { ...p, speed: next });
+    applySpeed(song);
     syncUI();
   } else if (action === 'practice-speed-chip') {
     const speed = parseFloat(elBtn.dataset.value);

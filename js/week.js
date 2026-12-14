@@ -324,7 +324,7 @@ export function renderWeek(root) {
 
     ${graduatedSection()}
     ${notesSection()}
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v76</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v77</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');
