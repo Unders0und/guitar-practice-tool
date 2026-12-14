@@ -1276,6 +1276,12 @@ function refreshSections(song) {
   const tmp = document.createElement('div');
   tmp.innerHTML = sectionsHtml(song);
   block.replaceWith(tmp.firstElementChild);
+  document.querySelector('.sections-overlay')?.remove();
+  if (ui.sectionsOpen) {
+    const holder = document.createElement('div');
+    holder.innerHTML = sectionsOverlayHtml(song);
+    if (holder.firstElementChild) document.body.appendChild(holder.firstElementChild);
+  }
 }
 
 export function handlePracticeSubmit(form) {

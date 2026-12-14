@@ -1707,3 +1707,4 @@ textarea { resize: none; }
   box-shadow: 0 24px 60px rgba(0,0,0,.65); }
 .sections-overlay { top: 8px !important; height: 36dvh !important; min-height: 0 !important;
   bottom: auto !important; z-index: 70 !important; }
+.sections-overlay { z-index: 200 !important; }
