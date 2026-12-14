@@ -1829,3 +1829,4 @@ textarea { resize: none; }
 .section-note { flex: none !important; height: 64px !important; max-height: 64px !important; }
 .section-note:focus { height: 96px !important; max-height: 96px !important; }
 .pager-dots { margin-top: auto; }
+.view:has(.player-sheet) { padding-bottom: 300px !important; }
