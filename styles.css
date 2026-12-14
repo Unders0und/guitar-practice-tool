@@ -1318,3 +1318,13 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .seg-btn.on { background: color-mix(in srgb, #fcee0a 16%, transparent); }
 .seg-sort { flex: 1.4; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .seg-select { background: transparent; border: 0; color: var(--text); font-size: .78rem; max-width: 92px; }
+.filter-panel.compact { gap: 10px 14px; padding: 12px 14px; }
+.filter-panel.compact .filter-field { font-size: .78rem; }
+.filter-panel.compact .filter-select,
+.filter-panel.compact .filter-input {
+  padding: 5px 12px; border-radius: 999px; font-size: .8rem; width: 100%; min-width: 0;
+}
+.bpm-range { display: flex; gap: 5px; align-items: center; }
+.filter-clear-wrap { display: flex; align-items: flex-end; justify-content: flex-end; }
+.clear-filters-link { background: none; border: 0; color: #ff7a93; font-size: .8rem;
+  cursor: pointer; padding: 6px 0; }

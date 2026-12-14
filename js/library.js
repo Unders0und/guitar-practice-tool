@@ -329,26 +329,27 @@ function filterSelect(label, name, values) {
 
 function filterPanel() {
   const f = ui.filters;
-  return `<div class="filter-panel">
-    <p class="filter-group-title">Music</p>
+  return `<div class="filter-panel compact">
     ${filterSelect('Key', 'key', distinctValues('key'))}
     ${filterSelect('Tuning', 'tuning', distinctValues('tuning'))}
     ${filterSelect('Genre', 'genre', distinctValues('genre'))}
-    <label class="filter-field"><span>BPM min</span>
-      <input class="text-input filter-input" type="number" inputmode="numeric"
-        data-filter="bpmMin" value="${esc(f.bpmMin)}" placeholder="0"></label>
-    <label class="filter-field"><span>BPM max</span>
-      <input class="text-input filter-input" type="number" inputmode="numeric"
-        data-filter="bpmMax" value="${esc(f.bpmMax)}" placeholder="999"></label>
-    <p class="filter-group-title">Library</p>
-    ${filterSelect('Artist', 'artist', distinctValues('artist'))}
+    <label class="filter-field"><span>BPM</span>
+      <span class="bpm-range">
+        <input class="text-input filter-input" type="number" inputmode="numeric"
+          data-filter="bpmMin" value="${esc(f.bpmMin)}" placeholder="min">
+        <span>–</span>
+        <input class="text-input filter-input" type="number" inputmode="numeric"
+          data-filter="bpmMax" value="${esc(f.bpmMax)}" placeholder="max">
+      </span></label>
     <label class="filter-field"><span>State</span>
       <select class="text-input filter-select" data-filter="state">
         <option value="">All</option>
         <option value="playable"${f.state === 'playable' ? ' selected' : ''}>Playable</option>
         <option value="working"${f.state === 'working' ? ' selected' : ''}>Working on</option>
       </select></label>
-    <button class="quiet-btn" data-action="clear-filters">Clear filters</button>
+    <div class="filter-clear-wrap">
+      <button class="clear-filters-link" data-action="clear-filters">Clear filters</button>
+    </div>
   </div>`;
 }
 
@@ -393,7 +394,7 @@ function mainView() {
   const q = ui.search.trim().toLowerCase();
   let songs = songsInCollection(selected.id);
   if (q) {
-    songs = songs.filter((x) => [x.title, x.artist, x.tuning, x.key]
+    songs = songs.filter((x) => [x.title, x.artist, x.tuning, x.key, x.genre]
       .some((f) => (f || '').toLowerCase().includes(q)));
   }
   songs = sortedSongs(applyFilters(songs));
