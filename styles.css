@@ -1243,3 +1243,14 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .week-panel-title { font-size: 1.35rem; margin: 2px 0 8px; }
 .week-block { padding: 12px 0 4px; }
 .week-track-row { padding: 8px 2px; }
+
+/* This week declutter: one hierarchy, quiet dividers */
+.week-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; }
+.week-panel-title { font-size: 1.25rem; margin: 0 0 4px; }
+.week-block { border-top: 1px solid #20202f; padding: 12px 0 6px; margin-top: 10px; }
+.week-block:first-of-type { border-top: 0; margin-top: 0; }
+.week-eyebrow { font-size: .72rem; letter-spacing: .14em; opacity: .8; }
+.week-playlist-title { font-size: 1rem; }
+.week-track-title { font-size: .92rem; font-weight: 550; }
+.week-track-artist { font-size: .8rem; }
+.week-chosen-title { font-size: 1.05rem; }

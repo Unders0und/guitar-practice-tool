@@ -28,8 +28,8 @@ const ui = {
   weeklyPickerOpen: false,
   jamPickerOpen: false,
   pickerSearch: { weekly: '', jam: '' },
-  weeklyListOpen: false,
-  jamListOpen: false,
+  weeklyListOpen: true,
+  jamListOpen: true,
   notesOpen: false,
   noteEditorOpen: false,
   shelvesOpen: false,
@@ -93,10 +93,6 @@ function playlistBlock({ title, collectionId, listOpen, toggleAction, emptyText 
       <span class="shelf-chev">›</span>
     </button>`).join('');
   return `<div class="week-block">
-    <div class="week-block-head">
-      <p class="week-eyebrow">${esc(title)}</p>
-      <button class="week-quiet-btn" data-action="open-collection-library" data-id="${collection.id}">Open playlist</button>
-    </div>
     <button class="week-playlist-name" data-action="${toggleAction}" aria-expanded="${listOpen}">
       <span class="week-playlist-main">
         <span class="week-playlist-title">${esc(collection.name)}</span>
@@ -120,7 +116,7 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
     ? allSongs.filter((song) => [song.title, song.artist]
       .some((f) => (f || '').toLowerCase().includes(query)))
     : allSongs;
-  const label = track === 'weekly' ? 'Weekly workout song' : 'Jam workout song';
+  const label = 'Workout song';
   const picker = pickerOpen ? `<div class="week-picker-box">
       <p class="week-eyebrow">From ${shelf ? esc(shelf.name) : 'the workout playlist'} · ${allSongs.length} songs</p>
       <input class="text-input search-input picker-search" type="search"
@@ -280,7 +276,6 @@ export function renderWeek(root) {
     <section class="week-panels" aria-label="This week's setup">
       <div class="week-panel">
         <div class="week-panel-inner">
-          <p class="week-eyebrow"><span class="shelf-dot" style="--cat:${categoryColor(state.focus)}"></span> Weekly track</p>
           <h2 class="week-panel-title">${esc(focusName || 'No focus yet')}</h2>
           ${state.focus
             ? playlistBlock({
@@ -342,7 +337,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v35</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v36</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');
