@@ -1219,3 +1219,10 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .source-toggle-3 .source-btn { flex: 1; text-align: center; padding: 10px 6px; white-space: nowrap; }
 .seek-wrap { padding: 10px 2px 4px; cursor: pointer; touch-action: none; }
 .seek-wrap .progress-track { height: 6px; }
+
+/* Today check circle centered + dim until answered */
+.view[data-tab="today"] .card-main { align-items: center; }
+.view[data-tab="today"] .card-dot { margin-top: 0; }
+.card.dim { background: color-mix(in srgb, var(--card) 7%, var(--surface)); }
+.card.dim .circle.filled { background: color-mix(in srgb, var(--card) 38%, transparent); }
+.picker-search { margin: 8px 0 4px; }

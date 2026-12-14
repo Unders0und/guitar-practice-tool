@@ -26,8 +26,9 @@ const ddmm = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth
 const ui = {
   rotationOpen: null, // null = open until a focus is picked
   justPicked: null,
-  weeklyPickerOpen: null, // null = open until a workout song is picked
-  jamPickerOpen: null,
+  weeklyPickerOpen: false,
+  jamPickerOpen: false,
+  pickerSearch: { weekly: '', jam: '' },
   weeklyListOpen: true,
   jamListOpen: true,
   notesOpen: false,
@@ -121,10 +122,18 @@ function playlistBlock({ title, collectionId, listOpen, toggleAction, emptyText 
 function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, toggleAction, graduateAction }) {
   const shelfId = collectionId ? `${collectionId}-workout` : null;
   const shelf = shelfId ? collectionById(shelfId) : null;
-  const songs = shelfId ? songsInCollection(shelfId) : [];
+  const allSongs = shelfId ? songsInCollection(shelfId) : [];
+  const query = (ui.pickerSearch[track] || '').trim().toLowerCase();
+  const songs = query
+    ? allSongs.filter((song) => [song.title, song.artist]
+      .some((f) => (f || '').toLowerCase().includes(query)))
+    : allSongs;
   const label = track === 'weekly' ? 'Weekly workout song' : 'Jam workout song';
   const picker = pickerOpen ? `<div class="week-picker-box">
-      <p class="week-eyebrow">From ${shelf ? esc(shelf.name) : 'the workout playlist'} · ${songs.length} songs</p>
+      <p class="week-eyebrow">From ${shelf ? esc(shelf.name) : 'the workout playlist'} · ${allSongs.length} songs</p>
+      <input class="text-input search-input picker-search" type="search"
+        placeholder="Search songs…" value="${esc(ui.pickerSearch[track] || '')}"
+        data-picker-search="${track}" autocomplete="off">
       <div class="week-picker-list">
       ${songs.length ? songs.map((song, i) => `
         <div class="week-track-row static">
@@ -139,6 +148,7 @@ function workoutSection({ track, collectionId, picked, pickerOpen, pickAction, t
             ${picked && picked.id === song.id ? '✓' : '🎯'}
           </button>
         </div>`).join('')
+        : query ? '<p class="week-empty-line">No songs match that search.</p>'
         : `<p class="week-empty-line">No songs in ${shelf ? esc(shelf.name) : 'the workout playlist'} yet.
             <button class="week-inline-link" data-action="open-collection-library" data-id="${shelfId}">Open playlist</button>
             and add one.</p>`}
@@ -248,8 +258,8 @@ export function renderWeek(root) {
   const sun = sundayOf(new Date());
   const sat = new Date(sun); sat.setDate(sun.getDate() + 6);
   const rotationShown = ui.rotationOpen ?? !state.focus;
-  const weeklyPickerShown = ui.weeklyPickerOpen ?? !weeklyPicked;
-  const jamPickerShown = ui.jamPickerOpen ?? !jamPicked;
+  const weeklyPickerShown = ui.weeklyPickerOpen;
+  const jamPickerShown = ui.jamPickerOpen;
 
   const missing = [
     !state.focus ? 'a focus' : null,
@@ -344,7 +354,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v31</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v32</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');
@@ -401,10 +411,10 @@ export function handleWeekAction(action, el, rerender) {
     ui.jamListOpen = !ui.jamListOpen;
     rerender();
   } else if (action === 'week-toggle-weekly-picker') {
-    ui.weeklyPickerOpen = !(ui.weeklyPickerOpen ?? !weekSetup().weeklyWorkoutSongId);
+    ui.weeklyPickerOpen = !ui.weeklyPickerOpen;
     rerender();
   } else if (action === 'week-toggle-jam-picker') {
-    ui.jamPickerOpen = !(ui.jamPickerOpen ?? !weekSetup().jamWorkoutSongId);
+    ui.jamPickerOpen = !ui.jamPickerOpen;
     rerender();
   } else if (action === 'week-pick-weekly-workout') {
     const current = weekSetup().weeklyWorkoutSongId;
@@ -477,4 +487,17 @@ export function handleWeekSubmit(form, rerender) {
   ui.noteEditorOpen = false;
   buzz(15);
   rerender();
+}
+
+export function handleWeekInput(el, rerender) {
+  if (!el.dataset || !el.dataset.pickerSearch) return;
+  const track = el.dataset.pickerSearch;
+  ui.pickerSearch[track] = el.value;
+  const pos = el.selectionStart;
+  rerender();
+  const input = document.querySelector(`[data-picker-search="${track}"]`);
+  if (input) {
+    input.focus();
+    input.setSelectionRange(pos, pos);
+  }
 }

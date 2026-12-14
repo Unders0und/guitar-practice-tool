@@ -212,7 +212,7 @@ function card(track) {
     </div>` : '';
 
   const expanded = ui.expandedCards.has(track);
-  return `<section class="card${t.checked ? ' checked' : ''}${ui.justChecked === track ? ' pop' : ''}${expanded ? ' expanded' : ''}"
+  return `<section class="card${t.checked ? ' checked' : ''}${showWhat ? ' dim' : ''}${ui.justChecked === track ? ' pop' : ''}${expanded ? ' expanded' : ''}"
       style="--card:${meta.color}" data-action="card-toggle" data-track="${track}">
     <div class="card-main">
       <span class="card-dot" aria-hidden="true"></span>
@@ -359,7 +359,12 @@ export function handleTodayAction(action, el, rerender) {
   } else if (action === 'check') {
     const track = el.dataset.track;
     const t = today[track];
-    if (t.checked) {
+    const answered = track !== 'freedom' && (t.played || t.workedOn);
+    if (t.checked && answered && !ui.whatOpen.has(track)) {
+      // Reopen so the other option can be checked too; dim until chosen.
+      ui.whatOpen.add(track);
+      buzz(10);
+    } else if (t.checked) {
       today[track] = track === 'freedom'
         ? { checked: false }
         : { checked: false, played: false, workedOn: false };

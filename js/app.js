@@ -8,7 +8,7 @@ import {
 import {
   renderNotes, handleNotesAction, handleNotesSubmit, handleNotesInput,
 } from './notes.js';
-import { renderWeek, handleWeekAction, handleWeekSubmit } from './week.js';
+import { renderWeek, handleWeekAction, handleWeekSubmit, handleWeekInput } from './week.js';
 import { handleSpotifyCallback } from './spotify.js';
 import {
   renderPractice, teardownPractice, loadPracticeSong,
@@ -115,6 +115,7 @@ view.addEventListener('submit', (e) => {
 view.addEventListener('input', (e) => {
   if (current === 'library') handleLibraryInput(e.target, render);
   else if (current === 'practice') handlePracticeInput(e.target);
+  else if (current === 'week') handleWeekInput(e.target, render);
   else if (current === 'notes') handleNotesInput(e.target, render);
 });
 
@@ -137,7 +138,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=31')
+  navigator.serviceWorker.register('sw.js?v=32')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }
