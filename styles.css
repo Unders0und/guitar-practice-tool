@@ -1623,3 +1623,7 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .view[data-tab="today"] .week-cell { padding: 4px 14px; }
 .view[data-tab="today"] .week-date { font-size: 1rem; }
 .view[data-tab="today"] .day-notes { margin-top: 2px; }
+.view[data-tab="today"] .cards { height: 274px; flex: none; }
+.view[data-tab="today"] .card { height: 86px; box-sizing: border-box; overflow: hidden; }
+.view[data-tab="today"] .card.expanded { height: auto; min-height: 86px; overflow: visible; }
+.view[data-tab="today"] .card:nth-child(2):not(.expanded) { margin-top: 0; }
