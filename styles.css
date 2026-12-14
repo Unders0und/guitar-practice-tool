@@ -1437,3 +1437,20 @@ body.has-mini-player .back-btn { bottom: calc(139px + env(safe-area-inset-bottom
 .mini-yt { position: static; width: 56px; height: 32px; flex: none; overflow: hidden;
   opacity: 1; pointer-events: none; border-radius: 6px; background: #000; }
 .mini-yt iframe { width: 56px !important; height: 32px !important; border: 0; display: block; }
+.transport.compact { gap: 18px; }
+.transport.compact .play-btn { width: 52px; height: 52px; }
+.queue-btn { font-size: 1.05rem; }
+.practice-sections { margin-top: 14px; }
+.sections-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sections-toggle { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: transparent; color: var(--text); font-size: .82rem; cursor: pointer; }
+.current-section { padding: 12px; background: #15151f; border: 1px solid rgba(255,42,109,.65);
+  border-radius: 12px; }
+.current-section-head { display: flex; justify-content: space-between; align-items: baseline; }
+.current-section-name { font-weight: 800; font-size: 1rem; }
+.current-section-time { font-size: .8rem; color: var(--muted); }
+.section-chords { width: 100%; background: transparent; border: 0; color: #fcee0a;
+  font-size: 1rem; padding: 6px 0 2px; }
+.section-note { width: 100%; min-height: 52px; background: transparent; border: 0;
+  color: #c9c9dc; font-size: .88rem; line-height: 1.5; resize: vertical; }
+.sections-list { display: grid; gap: 6px; margin-top: 8px; }

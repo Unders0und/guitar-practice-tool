@@ -6,6 +6,7 @@
 import { state, save, uid, songById, updateSong } from './store.js';
 import { putAudio, getAudio, deleteAudio } from './audio-store.js';
 import { searchSongs, formatDuration, scoreSongMatch } from './search.js';
+import { stepQueue } from './player.js';
 
 const buzz = (ms = 15) => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -90,6 +91,8 @@ const ui = {
   pickerOpen: false,
   attachOpen: false,
   addSectionOpen: false,
+  sectionsOpen: false,
+  currentSectionId: null,
   error: '',
   finder: { status: 'idle', results: [], songId: null },
   autoTried: new Set(),
@@ -175,9 +178,7 @@ function applySpeed(song) {
   const { speed } = practiceOf(song);
   if (player.kind === 'youtube') {
     if (player.ytReady && player.yt.setPlaybackRate) {
-      const allowed = player.yt.getAvailablePlaybackRates
-        ? player.yt.getAvailablePlaybackRates() : YT_RATES;
-      player.yt.setPlaybackRate(snapRate(speed, allowed.length ? allowed : YT_RATES));
+      player.yt.setPlaybackRate(Math.round(speed * 20) / 20);
     }
   } else if (player.audio) {
     player.audio.playbackRate = speed;
@@ -188,7 +189,7 @@ function applySpeed(song) {
 
 function effectiveSpeed(song) {
   const { speed } = practiceOf(song);
-  return player.kind === 'youtube' ? snapRate(speed) : speed;
+  return Math.round(speed * 20) / 20;
 }
 
 // --- Loading / teardown ---
@@ -510,34 +511,59 @@ function attachHtml(song) {
   </div>`;
 }
 
-function sectionsHtml(song) {
-  const p = practiceOf(song);
-  const rows = song.sections.map((sec) => {
+function currentSection(song) {
+  const t = getTime();
+  return song.sections.find((sec) => {
     const start = parseTime(sec.start);
     const end = parseTime(sec.end);
-    const active = start != null && p.a != null && Math.abs(p.a - start) < 0.5
-      && ((end == null && p.b == null) || (end != null && p.b != null && Math.abs(p.b - end) < 0.5));
-    return `<button class="section-play${active ? ' active' : ''}"
-        data-action="practice-section" data-id="${sec.id}" ${start == null ? 'disabled' : ''}>
-      <span class="section-play-name">${esc(sec.name || 'Section')}</span>
-      <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
-      <span class="section-play-icon">↻</span>
-    </button>`;
-  }).join('');
-  const addForm = ui.addSectionOpen
-    ? `<form class="attach-form practice-add-section-form">
-        <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
-          autocomplete="off" autofocus>
-        <button class="accent-btn" type="submit">Save</button>
-        <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
-      </form>`
-    : (p.a != null && p.b != null
-      ? `<button class="note-pill-btn" data-action="practice-add-section-open">+ Add section from A/B (${formatTime(p.a)} – ${formatTime(p.b)})</button>`
-      : '');
-  return `<div class="song-block practice-sections">
-    <h2 class="block-heading">Sections</h2>
-    ${rows || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
-    ${addForm}
+    return start != null && t >= start && (end == null || t < end);
+  }) || null;
+}
+
+function sectionsHtml(song) {
+  const p = practiceOf(song);
+  // Migrate legacy global chords into the first section once.
+  if (song.chords && song.sections.length && !song.sections[0].chords) {
+    song.sections[0].chords = song.chords;
+    updateSong(song.id, { sections: song.sections, chords: '' });
+  }
+  const cur = currentSection(song);
+  const curHtml = cur ? `<div class="current-section">
+      <div class="current-section-head">
+        <span class="current-section-name">${esc(cur.name || 'Section')} ♪</span>
+        <span class="current-section-time">${esc(cur.start || '--:--')} – ${esc(cur.end || '--:--')} ↻</span>
+      </div>
+      <input class="section-chords" type="text" data-section-field="chords" data-id="${cur.id}"
+        value="${esc(cur.chords || '')}" placeholder="Chords: Am – F – C – G" autocomplete="off">
+      <textarea class="section-note" data-section-field="note" data-id="${cur.id}"
+        placeholder="Section notes…">${esc(cur.note || '')}</textarea>
+    </div>`
+    : '<p class="empty-line small">No section at this point in the song.</p>';
+  const listHtml = ui.sectionsOpen ? `<div class="sections-list">
+      ${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
+          data-action="practice-section" data-id="${sec.id}">
+        <span class="section-play-name">${esc(sec.name || 'Section')}</span>
+        <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
+        <span class="section-play-icon">↻</span></button>`).join('')
+        || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
+      ${ui.addSectionOpen
+        ? `<form class="attach-form practice-add-section-form">
+            <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
+              autocomplete="off" autofocus>
+            <button class="accent-btn" type="submit">Save</button>
+            <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
+          </form>`
+        : (p.a != null && p.b != null
+          ? `<button class="note-pill-btn" data-action="practice-add-section-open">+ Add section from A/B (${formatTime(p.a)} – ${formatTime(p.b)})</button>`
+          : '')}
+    </div>` : '';
+  return `<div class="practice-sections">
+    <div class="sections-head">
+      <span class="field-label">Now playing section</span>
+      <button class="sections-toggle" data-action="practice-sections-toggle">Sections (${song.sections.length}) ${ui.sectionsOpen ? '▴' : '›'}</button>
+    </div>
+    ${curHtml}
+    ${listHtml}
   </div>`;
 }
 
@@ -645,10 +671,12 @@ function playerHtml(song) {
       <span class="time-ab">${p.a != null ? `A ${formatTime(p.a)}` : ''}${p.b != null ? ` · B ${formatTime(p.b)}` : ''}</span>
       <span class="time-duration">--:--</span>
     </div>
-    <div class="transport">
+    <div class="transport compact">
+      <button class="skip-btn queue-btn" data-action="practice-prev" aria-label="Previous song">⏮</button>
       <button class="skip-btn" data-action="practice-back" aria-label="Back 5 seconds">−5s</button>
       <button class="play-btn" data-action="practice-play" aria-label="Play or pause">▶</button>
       <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
+      <button class="skip-btn queue-btn" data-action="practice-next" aria-label="Next song">⏭</button>
     </div>
     <div class="loop-row">
       <button class="loop-btn${p.a != null ? ' set' : ''}" data-action="practice-set-a">Set A</button>
@@ -668,17 +696,13 @@ function playerHtml(song) {
         ${[0.5, 0.75, 1].map((r) => `<button class="chip small${Math.abs(p.speed - r) < 0.001 ? ' on' : ''}"
           data-action="practice-speed-chip" data-value="${r}">${r.toFixed(2)}×</button>`).join('')}
       </div>
-      ${audio.kind === 'youtube' ? '<p class="speed-note">YouTube snaps to its own rates.</p>' : ''}
+      ${audio.kind === 'youtube' ? '<p class="speed-note">Fine speed in 0.05 steps.</p>' : ''}
     </div>` : ''}
     ${sourceRowHtml(song)}
     ${attachHtml(song)}
+    ${audio.kind ? sectionsHtml(song) : ''}
     <div class="practice-notes">
-      <div class="practice-notes-head">
-        <span class="field-label">Notes</span>
-        <input class="practice-chords" type="text" data-practice-field="chords"
-          value="${esc(song.chords || '')}" placeholder="Chords: Am – F – C – G"
-          autocomplete="off" aria-label="Chords">
-      </div>
+      <div class="practice-notes-head"><span class="field-label">Notes</span></div>
       <textarea class="song-notes practice-notes-area" data-practice-field="notes"
         placeholder="Licks, reminders, what to work on…">${esc(song.notes || '')}</textarea>
       <div class="practice-notes-actions">
@@ -686,8 +710,7 @@ function playerHtml(song) {
         ${(song.notes || '').match(/\b\d+:\d{2}\b/g)?.slice(0, 8).map((t) =>
           `<button class="chip small" data-action="practice-note-seek" data-time="${t}">${t}</button>`).join('') || ''}
       </div>
-    </div>
-    ${audio.kind ? sectionsHtml(song) : ''}`;
+    </div>`;
 }
 
 export function renderPractice(root) {
@@ -737,6 +760,18 @@ function syncTimeUI() {
   const dur = getDuration();
   const cur = el('.time-current');
   if (cur) cur.textContent = formatTime(t);
+  const songNow = currentSong();
+  if (songNow && songNow.sections && songNow.sections.length) {
+    const cur = currentSection(songNow);
+    const curId = cur ? cur.id : null;
+    const typing = document.activeElement
+      && document.activeElement.dataset
+      && document.activeElement.dataset.sectionField;
+    if (curId !== ui.currentSectionId && !typing) {
+      ui.currentSectionId = curId;
+      refreshSections(songNow);
+    }
+  }
   const stampEl = el('.note-stamp-time');
   if (stampEl) stampEl.textContent = formatTime(t);
   const durEl = el('.time-duration');
@@ -928,6 +963,12 @@ export function handlePracticeAction(action, elBtn) {
     if (area) { area.value = next; area.focus(); }
   } else if (action === 'practice-note-seek') {
     seek(parseTime(elBtn.dataset.time) || 0);
+  } else if (action === 'practice-prev' || action === 'practice-next') {
+    const id = stepQueue(action === 'practice-next' ? 1 : -1);
+    if (id) { loadPracticeSong(id, { playing: true }); rerender(); }
+  } else if (action === 'practice-sections-toggle') {
+    ui.sectionsOpen = !ui.sectionsOpen;
+    refreshSections(song);
   } else if (action === 'practice-play') {
     buzz(12);
     if (player.playing) pause(); else play();
@@ -1176,6 +1217,16 @@ export function getPracticePlayback() {
 }
 
 export function handlePracticeInput(target) {
+  if (target.dataset && target.dataset.sectionField) {
+    const song = currentSong();
+    if (!song) return;
+    const sec = song.sections.find((x) => x.id === target.dataset.id);
+    if (sec) {
+      sec[target.dataset.sectionField] = target.value;
+      updateSong(song.id, { sections: song.sections });
+    }
+    return;
+  }
   if (target.dataset && target.dataset.practiceField) {
     const song = currentSong();
     if (song) updateSong(song.id, { [target.dataset.practiceField]: target.value });

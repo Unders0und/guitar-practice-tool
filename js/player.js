@@ -215,3 +215,13 @@ export function syncFromPractice({ songId, playing: wasPlaying, time }) {
   loadCurrent(wasPlaying);
 }
 
+
+export function stepQueue(dir) {
+  const next = queue.index + dir;
+  if (next < 0 || next >= queue.ids.length) return null;
+  queue.index = next;
+  playing = false;
+  loadCurrent(false);
+  pausePlayer();
+  return queue.ids[next];
+}
