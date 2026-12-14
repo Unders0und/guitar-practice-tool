@@ -50,6 +50,18 @@
   version on Today, note editor centered modal, date card alone at top
   (week range/until-pill/Today heading/focus header removed), scrolling
   back for notes under the cards, note cards tinted, content centered.
+- Export/import whole library (v119, 2026-12-14): Library → Playlists &
+  sync downloads/imports the full app state JSON (songs, playlists, notes,
+  sections, chords, rotation crossed-outs, settings); Spotify login/
+  mappings and local audio files excluded.
+- Tap a song opens Practice directly (v120, 2026-12-14), loaded paused;
+  ⋯ still opens the song card, Play all still uses the mini-player queue.
+- Spotify sync diagnostics (v121, 2026-12-14): per-playlist sync report
+  now shows raw/skipped counts (JW (B) → JW Workout returning 0 songs
+  after a data reset — awaiting Andrew's diagnostic read).
+- Logo + app name (v122, 2026-12-14): GUITAR PLAYER — six diagonal split
+  pink/cyan strings of different thicknesses over pickups, cyberpunk
+  grid/glitch; logo.svg + regenerated PNG icons wired in the manifest.
 
 ## Next
 1. Login/sync (Supabase recommended): cloud truth, local cache,
@@ -65,7 +77,7 @@
 9. Cool inspiring pictures in the app
 10. Privacy: only Andrew uses it (login gate / private by default)
 11. ~~Logo and app name rethink~~ — done 2026-12-14: GUITAR PLAYER, six diagonal split strings + pickups, cyberpunk grid/glitch (v122)
-12. ~~Real app icons~~ — logo.svg wired as icon (v122); PNG icons still old placeholders in repo
+12. ~~Real app icons~~ — done 2026-12-14 (v122): logo.svg + regenerated icon-192/icon-512 PNGs from the GUITAR PLAYER logo, wired in manifest
 13. ~~Improve the player experience~~ — done 2026-12-14 (v64–v76:
     mini-player + queue, tap loads paused, Play all, next/prev autoplay,
     synced state, Practice redesign with integrated notes/sections)
@@ -91,3 +103,6 @@
   on PC — drafted, still unsent, awaiting his go-ahead
 
 - One-tap everything in Practice: section selection/jump and next/back seekers currently take 2 taps; 1 tap should do it. (2026-12-14)
+- Simplify Spotify mechanics (Andrew 2026-12-14): app is the main way
+  of managing playlists now; Spotify was one-time setup. Keep push /
+  occasional import, demote the rest.
