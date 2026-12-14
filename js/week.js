@@ -74,7 +74,7 @@ function rotationTiles() {
 
 // Playlist block: shelf name, count, tracklist showing by default.
 // Tapping a song opens it in Practice; the shelf name opens Library.
-function playlistBlock({ title, collectionId, listOpen, toggleAction, emptyText }) {
+function playlistBlock({ title, collectionId, listOpen, toggleAction, emptyText, color }) {
   const collection = collectionId ? collectionById(collectionId) : null;
   if (!collection) {
     return `<div class="week-block">
@@ -95,7 +95,7 @@ function playlistBlock({ title, collectionId, listOpen, toggleAction, emptyText 
   return `<div class="week-block">
     <button class="week-playlist-name" data-action="${toggleAction}" aria-expanded="${listOpen}">
       <span class="week-playlist-main">
-        <span class="week-playlist-title">${esc(collection.name)}</span>
+        <span class="week-playlist-title"><span class="shelf-dot" style="--cat:${color || collection.color}"></span>${esc(collection.name)}</span>
         <span class="week-playlist-sub">${songs.length} song${songs.length === 1 ? '' : 's'}${songs.length ? ` · ${listOpen ? 'hide' : 'show'} songs` : ''}</span>
       </span>
       ${songs.length ? `<span class="chev${listOpen ? ' open' : ''}">›</span>` : ''}
@@ -283,6 +283,7 @@ export function renderWeek(root) {
               listOpen: ui.weeklyListOpen,
               toggleAction: 'week-toggle-weekly-list',
               emptyText: `${focusName} has no playable playlist — it lives in practice, not playlists.`,
+              color: TRACK_COLORS.weekly,
             })
             : '<p class="week-empty-line">Pick a focus above and its playlists land here.</p>'}
           ${workoutSection({
@@ -334,7 +335,7 @@ export function renderWeek(root) {
         <button class="note-pill-btn" data-action="open-library-tab">Open Library</button>
       </div>` : ''}
     </section>
-    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v39</p>`;
+    <p class="week-foot">Today reads these picks. Change them here any time — no backlog, no guilt. · v40</p>`;
 
   if (ui.noteEditorOpen) {
     const input = root.querySelector('.week-note-input');

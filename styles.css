@@ -1256,3 +1256,4 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .week-chosen-title { font-size: 1.05rem; }
 .week-panel { padding-top: 10px; }
 .week-panel-inner > .week-block:first-child { margin-top: 0; padding-top: 2px; }
+.week-playlist-title { display: inline-flex; align-items: center; gap: 8px; }
