@@ -341,7 +341,7 @@ export function handleTodayAction(action, el, rerender) {
   if (action === 'card-toggle') {
     const track = el.dataset.track;
     if (ui.expandedCards.has(track)) ui.expandedCards.delete(track);
-    else ui.expandedCards.add(track);
+    else { ui.expandedCards.clear(); ui.expandedCards.add(track); }
     rerender();
   } else if (action === 'week-toggle') {
     ui.weekOpen = !ui.weekOpen;

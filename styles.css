@@ -1608,3 +1608,18 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .practice-notes-head { margin-bottom: 6px; }
 .practice-notes-area { flex: 1; min-height: 0; }
 .practice-notes-actions { display: none; }
+.view[data-tab="today"] { height: 100dvh; overflow: hidden; padding: 10px 16px 76px;
+  box-sizing: border-box; gap: 7px; }
+.view[data-tab="today"] .focus-title { font-size: 2rem; }
+.view[data-tab="today"] .today-heading { font-size: 1.05rem; margin: 4px 0 0; }
+.view[data-tab="today"] .suggestion { font-size: .85rem; margin: 0; }
+.view[data-tab="today"] .cards { gap: 8px; position: relative; }
+.view[data-tab="today"] .card { padding: 10px 12px; position: relative; }
+.view[data-tab="today"] .card.expanded { position: absolute; left: 0; right: 0; z-index: 20;
+  box-shadow: 0 14px 34px rgba(0,0,0,.6); background: #161622; }
+.view[data-tab="today"] .card:nth-child(1).expanded { top: 0; }
+.view[data-tab="today"] .card:nth-child(2).expanded { top: calc(33.33% + 3px); }
+.view[data-tab="today"] .card:nth-child(3).expanded { top: calc(66.66% + 6px); }
+.view[data-tab="today"] .week-cell { padding: 4px 14px; }
+.view[data-tab="today"] .week-date { font-size: 1rem; }
+.view[data-tab="today"] .day-notes { margin-top: 2px; }
