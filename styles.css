@@ -1818,3 +1818,6 @@ textarea { resize: none; }
 .section-note:focus { height: auto !important; max-height: none !important; }
 .view:has(.player-sheet) { padding-bottom: 342px !important; }
 .pager-dots { padding: 6px 0 2px !important; }
+.view:has(.player-sheet) { padding-bottom: 318px !important; }
+.practice-page { overflow: visible !important; }
+.current-section { overflow: hidden; }
