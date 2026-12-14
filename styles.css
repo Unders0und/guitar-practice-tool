@@ -1688,3 +1688,7 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 @keyframes focus-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 .week-hero-title { animation: focus-bounce 1.6s ease-in-out infinite; }
 .week-hero-wrap .picker, .week-hero-wrap .tiles { animation: fold-in .3s ease; }
+.week-hero-title { animation: none; }
+@keyframes focus-tap { 0% { transform: scale(1); } 35% { transform: scale(.94) translateY(4px); }
+  65% { transform: scale(1.03) translateY(-3px); } 100% { transform: scale(1); } }
+.week-hero:active .week-hero-title { animation: focus-tap .45s ease; }
