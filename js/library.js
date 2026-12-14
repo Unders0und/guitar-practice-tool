@@ -463,8 +463,11 @@ function mainView() {
       <h2 class="lib-section-title">Playlists & sync</h2>
       <p class="lib-section-sub">Practice audio first, Spotify as the mirror.</p>
       ${renderBulkAudioSection()}
-      ${renderPushSection()}
-      ${renderSpotifySection()}
+      <details class="spotify-fold">
+        <summary>Spotify</summary>
+        ${renderPushSection()}
+        ${renderSpotifySection()}
+      </details>
     </section>
     ${addForm}`;
 }

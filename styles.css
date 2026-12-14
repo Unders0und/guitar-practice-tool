@@ -1286,3 +1286,5 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .sort-row { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
 .sort-row .chip { flex: 0 1 auto; white-space: nowrap; }
 .folder-view { overflow-x: hidden; }
+.spotify-fold { margin-top: 14px; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+.spotify-fold summary { cursor: pointer; font-weight: 700; }
