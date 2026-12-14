@@ -1051,6 +1051,7 @@ export function handlePracticeAction(action, elBtn) {
       ...p, a: start, b: end != null && end > start ? end : null, loop: true,
     });
     buzz(15);
+    ui.sectionsOpen = false;
     seek(start);
     if (player.playing) play();
     syncUI();

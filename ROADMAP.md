@@ -30,6 +30,15 @@
   Open in Spotify + Delete as quiet links, fixed bottom bar with back
   bottom-left and ▶ Practice filling the rest; Spotify embed gone;
   耳コピー mechanics removed (ear-copying = a custom playlist)
+- Player slice 1 + Practice redesign (v64–v76, 2026-12-14): tap song
+  loads paused into bottom mini-player, Play all + queue/next-prev/
+  autoplay, no previews ever, source = Original/Backing/Cover+tabs;
+  synced play state and Practice handoff preserving position (v65–v72,
+  iframe-move v66/v67 rolled back — never move a live YouTube iframe);
+  Practice page rebuilt to approved preview (compact transport, fine
+  0.05 speed, current-section-only with per-section chords, song notes
+  integrated with timestamp stamps) — v73 features, v74 full-page
+  skeleton match, v76 overflow fix. On-phone verification pending.
 
 ## Next
 1. Login/sync (Supabase recommended): cloud truth, local cache,
@@ -46,10 +55,9 @@
 10. Privacy: only Andrew uses it (login gate / private by default)
 11. Logo and app name rethink
 12. Real app icons (still placeholders)
-13. Improve the player experience — mini-player + queue (slice 1 v64:
-    tap loads paused, Play all, next/prev, autoplay through playlist;
-    next: player tabs absorb song card, source switch Original/Backing/
-    Cover, no previews ever, Andrew 2026-12-14)
+13. ~~Improve the player experience~~ — done 2026-12-14 (v64–v76:
+    mini-player + queue, tap loads paused, Play all, next/prev autoplay,
+    synced state, Practice redesign with integrated notes/sections)
 14. Auto metadata on add — key/BPM/genre auto-fill, chords/tab
     best-match links, bulk fill (Andrew 2026-12-14)
 
@@ -70,3 +78,5 @@
 - Today "jam song" wording leftover, if it still exists
 - Muse feedback about approval notifications buzzing his phone while
   on PC — drafted, still unsent, awaiting his go-ahead
+
+- One-tap everything in Practice: section selection/jump and next/back seekers currently take 2 taps; 1 tap should do it. (2026-12-14)
