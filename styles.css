@@ -1869,3 +1869,4 @@ textarea { resize: none; }
   max-height: 68dvh; overflow-y: auto; background: #10101a;
   border-top: 1px solid #26263a; padding: 12px 14px; margin: 0; }
 .source-panel .finder-list { max-height: none; }
+.source-panel { max-height: none; }

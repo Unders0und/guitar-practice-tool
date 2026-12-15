@@ -760,7 +760,11 @@ export function renderPractice(root) {
   }
   root.innerHTML = playerHtml(song);
   const sp0 = root.querySelector('.source-panel');
-  if (sp0) root.appendChild(sp0);
+  if (sp0) {
+    const tg0 = root.querySelector('.source-label');
+    root.appendChild(sp0);
+    if (tg0) sp0.style.top = `${tg0.getBoundingClientRect().bottom + 8}px`;
+  }
   requestAnimationFrame(() => {
     const sheet = root.querySelector('.player-sheet');
     if (sheet) root.style.setProperty('padding-bottom', `${sheet.offsetHeight + 66}px`, 'important');
@@ -1299,7 +1303,11 @@ function refreshSections(song) {
       `${dots.getBoundingClientRect().top - 2}px`, 'important');
   });
   const sp = document.querySelector('.source-panel');
-  if (sp) document.getElementById('view').appendChild(sp);
+  if (sp) {
+    const tg = document.querySelector('.source-label');
+    document.getElementById('view').appendChild(sp);
+    if (tg) sp.style.top = `${tg.getBoundingClientRect().bottom + 8}px`;
+  }
   if (ui.sectionsOpen) {
     const holder = document.createElement('div');
     holder.innerHTML = sectionsOverlayHtml(song);
