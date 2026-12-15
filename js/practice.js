@@ -653,7 +653,7 @@ function sourceRowHtml(song) {
         <button class="source-btn${audio.active === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
       </div>
     </div>
-    ${audio.active === 'original' ? originalHtml : ''}${audio.active === 'backing' ? backingHtml : ''}${audio.active === 'cover' ? coverHtml : ''}`;
+    ${(ui.sourceTab || audio.active) === 'original' ? originalHtml : ''}${(ui.sourceTab || audio.active) === 'backing' ? backingHtml : ''}${(ui.sourceTab || audio.active) === 'cover' ? coverHtml : ''}`;
 }
 
 function playerHtml(song) {
@@ -1152,6 +1152,7 @@ export function handlePracticeAction(action, elBtn) {
     ui.error = '';
     rerender();
   } else if (action === 'practice-source-original') {
+    ui.sourceTab = 'original';
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     if (audio.active !== 'original') {
       attachAudio(song, { ...audio, active: 'original' });
@@ -1175,6 +1176,7 @@ export function handlePracticeAction(action, elBtn) {
         });
     }
   } else if (action === 'practice-source-backing') {
+    ui.sourceTab = 'backing';
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     if (audio.backingId && audio.active !== 'backing') {
       attachAudio(song, { ...audio, active: 'backing' });
@@ -1217,6 +1219,7 @@ export function handlePracticeAction(action, elBtn) {
     updateSong(song.id, { audio: { ...audio, backingId: null, coverId: null, active: 'original' } });
     handlePracticeAction('practice-source-backing', elBtn);
   } else if (action === 'practice-cover-search') {
+    ui.sourceTab = 'cover';
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     if (audio.coverId && audio.active !== 'cover'
       && !(ui.cover.songId === song.id && ui.cover.status === 'done')) {
@@ -1293,6 +1296,8 @@ function refreshSections(song) {
     if (ov && dots) ov.style.setProperty('height',
       `${dots.getBoundingClientRect().top - 2}px`, 'important');
   });
+  const sp = document.querySelector('.source-panel');
+  if (sp) document.getElementById('view').appendChild(sp);
   if (ui.sectionsOpen) {
     const holder = document.createElement('div');
     holder.innerHTML = sectionsOverlayHtml(song);
