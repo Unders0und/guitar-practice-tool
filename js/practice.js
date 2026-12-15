@@ -761,9 +761,9 @@ export function renderPractice(root) {
   root.innerHTML = playerHtml(song);
   const sp0 = root.querySelector('.source-panel');
   if (sp0) {
-    const tg0 = root.querySelector('.source-label');
+    const tg0 = root.querySelector('.current-section') || root.querySelector('.source-label');
     root.appendChild(sp0);
-    if (tg0) sp0.style.top = `${tg0.getBoundingClientRect().bottom + 8}px`;
+    if (tg0) sp0.style.top = `${tg0.getBoundingClientRect().top}px`;
   }
   requestAnimationFrame(() => {
     const sheet = root.querySelector('.player-sheet');
@@ -1313,9 +1313,9 @@ function refreshSections(song) {
   const sp = document.querySelector('.source-panel');
   if (sp && !ui.sourceOpen) sp.remove();
   else if (sp) {
-    const tg = document.querySelector('.source-label');
+    const tg = document.querySelector('.current-section') || document.querySelector('.source-label');
     document.getElementById('view').appendChild(sp);
-    if (tg) sp.style.top = `${tg.getBoundingClientRect().bottom + 8}px`;
+    if (tg) sp.style.top = `${tg.getBoundingClientRect().top}px`;
   }
   if (ui.sectionsOpen) {
     const holder = document.createElement('div');
