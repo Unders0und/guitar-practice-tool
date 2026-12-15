@@ -1287,6 +1287,12 @@ function refreshSections(song) {
   tmp.innerHTML = sectionsHtml(song);
   block.replaceWith(tmp.firstElementChild);
   document.querySelector('.sections-overlay')?.remove();
+  requestAnimationFrame(() => {
+    const ov = document.querySelector('.sections-overlay');
+    const dots = document.querySelector('.pager-dots');
+    if (ov && dots) ov.style.setProperty('height',
+      `${dots.getBoundingClientRect().top - 8}px`, 'important');
+  });
   if (ui.sectionsOpen) {
     const holder = document.createElement('div');
     holder.innerHTML = sectionsOverlayHtml(song);
