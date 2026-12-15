@@ -1863,3 +1863,5 @@ textarea { resize: none; }
 .loop-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; padding: 0; }
 .loop-btn { width: 100%; box-sizing: border-box; }
 .sections-far { margin-left: 0; }
+.sections-overlay { top: 0 !important; height: calc(100dvh - 64px - 292px - 26px) !important; }
+.sections-overlay.full { height: calc(100dvh - 64px - 292px - 26px) !important; }
