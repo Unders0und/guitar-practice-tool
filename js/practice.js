@@ -759,6 +759,10 @@ export function renderPractice(root) {
     return;
   }
   root.innerHTML = playerHtml(song);
+  requestAnimationFrame(() => {
+    const sheet = root.querySelector('.player-sheet');
+    if (sheet) root.style.paddingBottom = `${sheet.offsetHeight + 70}px`;
+  });
   bindSeekSurface(root);
   const pager = root.querySelector('.practice-pager');
   if (pager) {
