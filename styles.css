@@ -1833,3 +1833,5 @@ textarea { resize: none; }
 .current-section { flex: 1 !important; min-height: 0; }
 .section-note { flex: 1 !important; height: auto !important; max-height: none !important; }
 .section-note:focus { height: auto !important; max-height: none !important; }
+.current-section { margin-bottom: 10px; }
+.practice-notes { margin-bottom: 10px; }
