@@ -1,6 +1,9 @@
 # Roadmap (Andrew, 2026-12-13)
 
 ## Done same night
+- Simplify Spotify mechanics (v181, 2026-12-14): Push/Import by exact name
+  with diff preview + confirm; mapping/sync/refresh/find-audio removed.
+  Import only same-name matches; Push creates missing Spotify playlists.
 - Today resets on tab return (v179, 2026-12-14): expanded cards, note panels,
   week strip close; defaults to middle like first load. Verified in browser.
 - Search add picks playlist immediately; + Song button removed (v48)
@@ -81,7 +84,6 @@
 ### Quick wins (small, contained)
 - Refine player layout (ongoing polish)
 - Cool inspiring pictures in the app
-- Simplify Spotify mechanics (started v131) — demote to push/occasional import
 
 ### Medium (a focused session each)
 - Library theme/layout rethink (maybe)
