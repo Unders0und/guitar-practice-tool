@@ -1057,6 +1057,18 @@ export function handlePracticeAction(action, elBtn) {
     refreshSections(song);
   } else if (action === 'practice-source-toggle') {
     ui.sourceOpen = !ui.sourceOpen;
+    if (ui.sourceOpen) {
+      const act = (song.audio || {}).active || 'original';
+      ui.sourceTab = act;
+      const st = ui[act];
+      if (!(st && st.songId === song.id && st.status === 'done')) {
+        handlePracticeAction(
+          act === 'backing' ? 'practice-source-backing'
+            : act === 'cover' ? 'practice-cover-search'
+            : 'practice-source-original', elBtn);
+        return;
+      }
+    }
     refreshSections(song);
   } else if (action === 'practice-play') {
     buzz(12);
