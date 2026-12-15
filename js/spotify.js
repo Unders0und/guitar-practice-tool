@@ -601,3 +601,27 @@ export function importByName(rows) {
   for (const row of rows) applyPlaylistSync(row.playlistId, row.collectionId, row.tracks);
   return rows.length;
 }
+
+export async function listSpotifyPlaylists() {
+  return fetchMyPlaylists();
+}
+
+export async function previewImportOne(playlist) {
+  const tracks = await fetchPlaylistTracks(playlist.id);
+  const col = state.collections.find((c) => normName(c.name) === normName(playlist.name));
+  const have = col ? state.songs
+    .filter((s) => s.spotifyId && s.collectionIds.includes(col.id))
+    .map((s) => s.spotifyId) : [];
+  const diff = computePushDiff(tracks.map((t) => t.spotifyId), have);
+  return { name: playlist.name, playlistId: playlist.id,
+    collectionId: col ? col.id : null, create: !col, tracks, ...diff };
+}
+
+export function importOne(row) {
+  let collectionId = row.collectionId;
+  if (!collectionId) {
+    collectionId = uid();
+    state.collections.push({ id: collectionId, name: row.name, kind: 'custom' });
+  }
+  return applyPlaylistSync(row.playlistId, collectionId, row.tracks);
+}
