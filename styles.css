@@ -1851,3 +1851,4 @@ textarea { resize: none; }
 .speed-slider::-webkit-slider-thumb { width: 14px; height: 14px; }
 .speed-slider::-moz-range-thumb { width: 14px; height: 14px; }
 .speed-value { font-size: .8rem; min-width: 36px; }
+.speed-row { gap: 5px; padding: 4px 8px; }
