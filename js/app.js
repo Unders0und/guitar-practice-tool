@@ -1,6 +1,6 @@
 // App shell: tab bar, view switching, service worker.
 
-import { renderToday, handleTodayAction, handleNoteSubmit, handleDayNoteSubmit } from './today.js';
+import { renderToday, handleTodayAction, handleNoteSubmit, handleDayNoteSubmit, resetTodayUi } from './today.js';
 import {
   renderLibrary, handleLibraryAction, handleLibrarySubmit,
   handleLibraryInput, handleLibraryChange, openSongInLibrary, openCollectionInLibrary, resetLibraryHome,
@@ -46,6 +46,7 @@ function switchTab(name) {
     setMiniVisible(true);
     if (pb.songId) syncFromPractice(pb);
   }
+  if (name === 'today') resetTodayUi();
   current = name;
   if (name === 'practice') setMiniVisible(false);
   tabs.forEach((t) => t.classList.toggle('active', t.dataset.tab === name));

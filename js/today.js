@@ -28,6 +28,15 @@ const ui = {
   expandedCards: new Set(),
 };
 
+export function resetTodayUi() {
+  ui.expandedCards.clear();
+  ui.whatOpen.clear();
+  ui.noteOpen = null;
+  ui.dayNoteOpen = false;
+  ui.weekOpen = false;
+  ui.justChecked = null;
+}
+
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -309,7 +318,7 @@ export function renderToday(root) {
     <p class="suggestion">${suggestionHtml}</p>
     <div class="cards">${order.map(card).join('')}</div>
     ${dayNotes()}
-    <p class="week-foot">v178</p>
+    <p class="week-foot">v179</p>
   `;
 
   const input = root.querySelector('.note-input, .day-note-input');
