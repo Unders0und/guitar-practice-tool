@@ -653,7 +653,7 @@ function sourceRowHtml(song) {
         <button class="source-btn${audio.active === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
       </div>
     </div>
-    ${originalHtml}${backingHtml}${coverHtml}`;
+    ${audio.active === 'original' ? originalHtml : ''}${audio.active === 'backing' ? backingHtml : ''}${audio.active === 'cover' ? coverHtml : ''}`;
 }
 
 function playerHtml(song) {
@@ -1291,7 +1291,7 @@ function refreshSections(song) {
     const ov = document.querySelector('.sections-overlay');
     const dots = document.querySelector('.pager-dots');
     if (ov && dots) ov.style.setProperty('height',
-      `${dots.getBoundingClientRect().top - 8}px`, 'important');
+      `${dots.getBoundingClientRect().top - 2}px`, 'important');
   });
   if (ui.sectionsOpen) {
     const holder = document.createElement('div');

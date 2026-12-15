@@ -1865,3 +1865,7 @@ textarea { resize: none; }
 .sections-far { margin-left: 0; }
 .sections-overlay { top: 0 !important; height: calc(100dvh - 64px - 292px - 26px) !important; }
 .sections-overlay.full { height: calc(100dvh - 64px - 292px - 26px) !important; }
+.source-panel { position: fixed; left: 0; right: 0; bottom: 64px; z-index: 80;
+  max-height: 68dvh; overflow-y: auto; background: #10101a;
+  border-top: 1px solid #26263a; padding: 12px 14px; margin: 0; }
+.source-panel .finder-list { max-height: none; }
