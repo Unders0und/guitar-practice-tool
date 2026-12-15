@@ -648,9 +648,9 @@ function sourceRowHtml(song) {
         : '';
   return `<div class="source-row">
       <div class="source-toggle source-toggle-3" role="group" aria-label="Audio source">
-        <button class="source-btn${audio.active === 'original' ? ' on' : ''}" data-action="practice-source-original">Original</button>
-        <button class="source-btn${audio.active === 'backing' ? ' on' : ''}" data-action="practice-source-backing">🎸 Backing</button>
-        <button class="source-btn${audio.active === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
+        <button class="source-btn${(ui.sourceTab || audio.active) === 'original' ? ' on' : ''}" data-action="practice-source-original">Original</button>
+        <button class="source-btn${(ui.sourceTab || audio.active) === 'backing' ? ' on' : ''}" data-action="practice-source-backing">🎸 Backing</button>
+        <button class="source-btn${(ui.sourceTab || audio.active) === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
       </div>
     </div>
     ${(ui.sourceTab || audio.active) === 'original' ? originalHtml : ''}${(ui.sourceTab || audio.active) === 'backing' ? backingHtml : ''}${(ui.sourceTab || audio.active) === 'cover' ? coverHtml : ''}`;
