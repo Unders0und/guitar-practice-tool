@@ -1,6 +1,8 @@
 # Roadmap (Andrew, 2026-12-13)
 
 ## Done same night
+- Today resets on tab return (v179, 2026-12-14): expanded cards, note panels,
+  week strip close; defaults to middle like first load. Verified in browser.
 - Search add picks playlist immediately; + Song button removed (v48)
 - Playlists & sync moved to Library bottom (practice audio first, Spotify mirror) (v48)
 - Spotify area hidden under a collapsed fold in Playlists & sync (v50)
@@ -77,7 +79,6 @@
 ## Next — by category & difficulty
 
 ### Quick wins (small, contained)
-- Today defaults to middle / close open cards when switching back to tab
 - Refine player layout (ongoing polish)
 - Cool inspiring pictures in the app
 - Simplify Spotify mechanics (started v131) — demote to push/occasional import
