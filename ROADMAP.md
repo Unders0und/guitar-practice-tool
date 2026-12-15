@@ -126,3 +126,8 @@ Collapse styles.css override layers into one clean stylesheet, split practice.js
 (player / sections / sources), add a layout check run before every push.
 Same app, same look — no rewrite. Reason: appended CSS overrides fighting each
 other caused repeated alignment fixes not applying (v142–v174 saga).
+
+## Discuss: app complexity & iteration strategy (added 2026-12-14)
+Sit down and discuss how complex the app is getting and the most efficient
+strategy to keep iterating — workflow, testing, structure, what to simplify.
+Do this before/alongside the code cleanup above.
