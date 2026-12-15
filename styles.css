@@ -1845,3 +1845,9 @@ textarea { resize: none; }
 .speed-slider::-webkit-slider-thumb { width: 22px; height: 22px; }
 .speed-slider::-moz-range-thumb { width: 22px; height: 22px; }
 .speed-value { color: #b967ff; font-size: 1rem; min-width: 46px; }
+.speed-row { padding: 4px 10px; gap: 8px; margin-top: 6px; border-radius: 10px; }
+.speed-row .field-label { font-size: .75rem; }
+.speed-step { width: 28px; height: 24px; border-radius: 7px; font-size: .85rem; }
+.speed-slider::-webkit-slider-thumb { width: 14px; height: 14px; }
+.speed-slider::-moz-range-thumb { width: 14px; height: 14px; }
+.speed-value { font-size: .8rem; min-width: 36px; }
