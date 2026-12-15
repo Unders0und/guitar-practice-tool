@@ -1855,3 +1855,8 @@ textarea { resize: none; }
 .speed-row { max-width: 330px; margin-left: auto; margin-right: auto; width: 100%; }
 .speed-row .field-label { display: none; }
 .speed-row { max-width: none; margin-left: 0; margin-right: 0; background: transparent; padding: 4px 2px; }
+.speed-row { display: grid; grid-template-columns: 46px 28px 1fr 28px 46px;
+  align-items: center; gap: 6px; padding: 4px 6px; }
+.speed-row .field-label { display: block; font-size: .75rem; color: #aaa; }
+.speed-value { text-align: right; }
+.loop-row { padding: 0 2px; }
