@@ -6,6 +6,8 @@
   Import only same-name matches; Push creates missing Spotify playlists.
 - Today resets on tab return (v179, 2026-12-14): expanded cards, note panels,
   week strip close; defaults to middle like first load. Verified in browser.
+  v180: Practice's measured bottom padding cleared on exit, so
+  card → playlist → song → Practice → Today renders like first load.
 - Search add picks playlist immediately; + Song button removed (v48)
 - Playlists & sync moved to Library bottom (practice audio first, Spotify mirror) (v48)
 - Spotify area hidden under a collapsed fold in Playlists & sync (v50)
@@ -82,25 +84,32 @@
 ## Next — by category & difficulty
 
 ### Quick wins (small, contained)
+- This week rotation picker bounce adjust
 - Refine player layout (ongoing polish)
 - Cool inspiring pictures in the app
 
 ### Medium (a focused session each)
-- Library theme/layout rethink (maybe)
+- Song card/form rethink
+- Improve playlist management (incl. delete playlist button)
+- Continue improving Spotify integration
+- Library redesign / theme & layout rethink
 - Auto metadata on add — key/BPM/genre auto-fill, chords/tab links, bulk fill
 - Code cleanup — collapse CSS override layers, split practice.js,
   layout check before every push (no rewrite, same look)
 
 ### Big (multi-session, needs care)
+- Another Library version focused on playing + playlist management,
+  rather than practice
 - Login/sync (Supabase) — phone + PC share one library; covers Privacy
 - Privacy: only Andrew uses it (login gate / private by default)
 - Song as object — identity / sources / memberships / history refactor
 - YouTube playlist mirror
 
 ### Discuss first
+- App philosophy vs reusability/adaptability (Today, fixed playlists, etc.)
 - App complexity & iteration strategy — workflow, testing, structure,
   what to simplify (before/alongside code cleanup)
-- Version numbering — currently v178 and climbing fast; decide a scheme
+- Version numbering — currently v181 and climbing fast; decide a scheme
   that survives long-term iteration (e.g. major.minor.patch, or date-based)
   instead of one endless counter
 
