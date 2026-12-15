@@ -724,7 +724,7 @@ function playerHtml(song) {
     <div class="speed-row">
       <span class="field-label">Speed</span>
       <button class="speed-step" data-action="practice-speed-step" data-dir="-1">−</button>
-      <input class="speed-slider" type="range" min="0.25" max="1.5" step="0.05"
+      <input class="speed-slider" type="range" min="0.5" max="1.5" step="0.05"
         value="${p.speed}" aria-label="Playback speed">
       <button class="speed-step" data-action="practice-speed-step" data-dir="1">＋</button>
       <span class="speed-value">${speed.toFixed(2)}×</span>
@@ -1079,9 +1079,11 @@ export function handlePracticeAction(action, elBtn) {
     buzz(12);
     syncUI();
   } else if (action === 'practice-speed-step') {
-    const next = Math.min(1.5, Math.max(0.25,
+    const next = Math.min(1.5, Math.max(0.5,
       Math.round((p.speed + 0.05 * parseInt(elBtn.dataset.dir, 10)) * 20) / 20));
     persistPractice(song, { ...p, speed: next });
+    const slider = el('.speed-slider');
+    if (slider) slider.value = next;
     applySpeed(song);
     syncUI();
   } else if (action === 'practice-speed-chip') {
