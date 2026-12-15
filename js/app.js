@@ -46,6 +46,10 @@ function switchTab(name) {
     setMiniVisible(true);
     if (pb.songId) syncFromPractice(pb);
   }
+  if (name !== 'practice') {
+    view.style.removeProperty('padding-bottom');
+    view.querySelectorAll('.source-panel, .sections-overlay').forEach((n) => n.remove());
+  }
   if (name === 'today') resetTodayUi();
   current = name;
   if (name === 'practice') setMiniVisible(false);
