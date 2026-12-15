@@ -14,6 +14,7 @@ import {
   syncSpotify, saveClientId, saveMapping, disconnectSpotify, suggestCollectionId,
   applySuggestedMappings, cleanupUnmappedSpotifySongs, spotifyEmbedHtml,
   previewPush, pushAllToSpotify, pushCollectionToSpotify,
+  previewPushByName, pushByName, previewImportByName, importByName,
   hideUnmappedPlaylists, restoreHiddenPlaylists,
 } from './spotify.js';
 import { loadQueue } from './player.js';
@@ -151,23 +152,34 @@ async function runBulkFind(rerender) {
 const pushState = { busy: '', error: '', notice: '', preview: null };
 
 export function renderPushSection() {
-  if (!isConnected()) return '';
-  const preview = pushState.preview;
+  if (!isConnected()) {
+    return `<section class="lib-section">
+      <h2 class="lib-section-title">Spotify</h2>
+      <p class="lib-section-sub">Same name = same playlist. Push sends app playlists to Spotify, Import brings them back — diff preview first, nothing moves until you confirm.</p>
+      <button class="accent-btn" data-action="spotify-connect">Connect Spotify</button>
+    </section>`;
+  }
+  const pv = pushState.preview;
+  const rowsHtml = pv ? (pv.rows.length
+    ? `<div class="finder-list">${pv.rows.map((r) => `
+        <p class="spotify-result">${esc(r.name)}${r.create ? ' (new on Spotify)' : ''}: +${r.add.length} −${r.remove.length}</p>`).join('')}</div>
+      <button class="accent-btn attach-wide" data-action="${pv.kind}-confirm" ${pushState.busy ? 'disabled' : ''}>
+        ${pushState.busy ? 'Working…' : pv.kind === 'push' ? 'Push these changes' : 'Import these changes'}</button>
+      <button class="quiet-btn" data-action="push-cancel">Cancel</button>`
+    : '<p class="spotify-notice">Everything already matches.</p>') : '';
   return `<section class="lib-section">
     <h2 class="lib-section-title">Spotify</h2>
-    <p class="lib-section-sub">The app is in charge now. Push sends your playlist changes to the linked Spotify playlists.</p>
+    <p class="lib-section-sub">Same name = same playlist. Diff preview first — nothing moves until you confirm.</p>
     ${pushState.error ? `<p class="attach-error">${esc(pushState.error)}</p>` : ''}
     ${pushState.notice ? `<p class="spotify-notice">${esc(pushState.notice)}</p>` : ''}
-    ${preview ? (preview.length
-      ? `<div class="finder-list">${preview.map((r) => `
-          <p class="spotify-result">${esc(r.name)}: +${r.add.length} −${r.remove.length}</p>`).join('')}</div>
-        <button class="accent-btn attach-wide" data-action="push-confirm" ${pushState.busy ? 'disabled' : ''}>
-          ${pushState.busy === 'push' ? 'Pushing…' : 'Push these changes'}</button>`
-      : '<p class="spotify-notice">Everything already matches Spotify.</p>') : ''}
-    <button class="quiet-btn" data-action="push-preview" ${pushState.busy ? 'disabled' : ''}>
-      ${pushState.busy === 'preview' ? 'Checking…' : 'Preview push'}</button>
-    <button class="quiet-btn" data-action="push-all" ${pushState.busy ? 'disabled' : ''}>
-      ${pushState.busy === 'push' ? 'Pushing…' : 'Push all changes'}</button>
+    ${rowsHtml}
+    <div class="spotify-actions">
+      <button class="accent-btn" data-action="push-preview" ${pushState.busy ? 'disabled' : ''}>
+        ${pushState.busy === 'preview' ? 'Checking…' : 'Push ↑'}</button>
+      <button class="quiet-btn" data-action="import-preview" ${pushState.busy ? 'disabled' : ''}>
+        ${pushState.busy === 'import-preview' ? 'Checking…' : 'Import ↓'}</button>
+      <button class="quiet-btn" data-action="spotify-disconnect">Disconnect</button>
+    </div>
   </section>`;
 }
 
@@ -487,7 +499,6 @@ function mainView() {
     <section class="lib-section">
       <h2 class="lib-section-title">Playlists & sync</h2>
       <p class="lib-section-sub">Practice audio first, Spotify as the mirror.</p>
-      ${renderBulkAudioSection()}
       <div class="backup-row">
         <button class="loop-btn" data-action="export-library">⬇ Export library</button>
         <label class="loop-btn backup-import">⬆ Import library
@@ -498,7 +509,6 @@ function mainView() {
       <details class="spotify-fold">
         <summary>Spotify</summary>
         ${renderPushSection()}
-        ${renderSpotifySection()}
       </details>
     </section>
     ${addForm}`;
@@ -925,17 +935,34 @@ export function handleLibraryAction(action, el, rerender) {
     rerender();
   } else if (action === 'push-preview') {
     pushState.busy = 'preview'; pushState.error = ''; rerender();
-    previewPush().then((rows) => {
-      pushState.preview = rows; pushState.busy = ''; rerender();
+    previewPushByName().then((rows) => {
+      pushState.preview = { kind: 'push', rows }; pushState.busy = ''; rerender();
     }).catch((e) => { pushState.error = e.message; pushState.busy = ''; rerender(); });
-  } else if (action === 'push-all' || action === 'push-confirm') {
+  } else if (action === 'push-confirm') {
+    const rows = (pushState.preview || {}).rows || [];
     pushState.busy = 'push'; pushState.error = ''; rerender();
-    pushAllToSpotify().then(({ rows, matched }) => {
+    pushByName(rows).then(() => {
       const added = rows.reduce((n, r) => n + r.add.length, 0);
       const removed = rows.reduce((n, r) => n + r.remove.length, 0);
-      pushState.notice = `Pushed: +${added} −${removed} across ${rows.length} playlists${matched ? ` · matched ${matched} songs on Spotify` : ''}.`;
+      pushState.notice = `Pushed: +${added} −${removed} across ${rows.length} playlists.`;
       pushState.preview = null; pushState.busy = ''; buzz(20); rerender();
     }).catch((e) => { pushState.error = e.message; pushState.busy = ''; rerender(); });
+  } else if (action === 'import-preview') {
+    pushState.busy = 'import-preview'; pushState.error = ''; rerender();
+    previewImportByName().then((rows) => {
+      pushState.preview = { kind: 'import', rows }; pushState.busy = ''; rerender();
+    }).catch((e) => { pushState.error = e.message; pushState.busy = ''; rerender(); });
+  } else if (action === 'import-confirm') {
+    const rows = (pushState.preview || {}).rows || [];
+    try {
+      importByName(rows);
+      const added = rows.reduce((n, r) => n + r.add.length, 0);
+      const removed = rows.reduce((n, r) => n + r.remove.length, 0);
+      pushState.notice = `Imported: +${added} −${removed} across ${rows.length} playlists.`;
+    } catch (e) { pushState.error = e.message; }
+    pushState.preview = null; buzz(20); rerender();
+  } else if (action === 'push-cancel') {
+    pushState.preview = null; rerender();
   } else if (action === 'push-collection') {
     pushState.busy = 'push'; pushState.error = ''; rerender();
     pushCollectionToSpotify(el.dataset.id).then((rows) => {

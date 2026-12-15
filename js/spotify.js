@@ -536,3 +536,68 @@ export function hideUnmappedPlaylists() {
 export function restoreHiddenPlaylists() {
   setSpotifyState({ hiddenPlaylists: [] });
 }
+
+// --- Push / Import by name (v181): same name = same playlist, no mapping ---
+
+const normName = (n) => String(n || '').trim().toLowerCase();
+
+export async function previewPushByName() {
+  const playlists = await fetchMyPlaylists();
+  const rows = [];
+  for (const col of state.collections) {
+    await matchMissingSpotifyIds(col.id);
+    const desired = state.songs
+      .filter((s) => s.spotifyId && s.collectionIds.includes(col.id))
+      .map((s) => s.spotifyId);
+    const match = playlists.find((p) => normName(p.name) === normName(col.name));
+    if (!match) {
+      if (desired.length) rows.push({ name: col.name, create: true, add: desired, remove: [] });
+      continue;
+    }
+    const current = await playlistTrackIds(match.id);
+    const diff = computePushDiff(desired, current);
+    if (diff.add.length || diff.remove.length) {
+      rows.push({ name: col.name, playlistId: match.id, ...diff });
+    }
+  }
+  return rows;
+}
+
+export async function pushByName(rows) {
+  for (const row of rows) {
+    let playlistId = row.playlistId;
+    if (row.create) {
+      const created = await pushApi('/me/playlists', {
+        method: 'POST',
+        body: JSON.stringify({ name: row.name, public: false }),
+      });
+      playlistId = created.id;
+    }
+    await applyPushRow({ ...row, playlistId });
+  }
+  return rows.length;
+}
+
+export async function previewImportByName() {
+  const playlists = await fetchMyPlaylists();
+  const rows = [];
+  for (const col of state.collections) {
+    const match = playlists.find((p) => normName(p.name) === normName(col.name));
+    if (!match) continue;
+    const tracks = await fetchPlaylistTracks(match.id);
+    const incoming = tracks.map((t) => t.spotifyId);
+    const have = state.songs
+      .filter((s) => s.spotifyId && s.collectionIds.includes(col.id))
+      .map((s) => s.spotifyId);
+    const diff = computePushDiff(incoming, have);
+    if (diff.add.length || diff.remove.length) {
+      rows.push({ name: col.name, collectionId: col.id, playlistId: match.id, tracks, ...diff });
+    }
+  }
+  return rows;
+}
+
+export function importByName(rows) {
+  for (const row of rows) applyPlaylistSync(row.playlistId, row.collectionId, row.tracks);
+  return rows.length;
+}
