@@ -84,13 +84,12 @@
 ## Next — by category & difficulty
 
 ### Quick wins (small, contained)
-- This week rotation picker bounce adjust
 - Refine player layout (ongoing polish)
 - Cool inspiring pictures in the app
 
 ### Medium (a focused session each)
 - Song card/form rethink
-- Improve playlist management (incl. delete playlist button)
+- Improve playlist management (delete playlist button done v183, custom only)
 - Continue improving Spotify integration
 - Library redesign / theme & layout rethink
 - Auto metadata on add — key/BPM/genre auto-fill, chords/tab links, bulk fill
