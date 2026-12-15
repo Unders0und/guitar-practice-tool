@@ -1860,3 +1860,6 @@ textarea { resize: none; }
 .speed-row .field-label { display: block; font-size: .75rem; color: #aaa; }
 .speed-value { text-align: right; }
 .loop-row { padding: 0 2px; }
+.loop-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; padding: 0; }
+.loop-btn { width: 100%; box-sizing: border-box; }
+.sections-far { margin-left: 0; }
