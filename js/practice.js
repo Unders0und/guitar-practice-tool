@@ -1170,11 +1170,13 @@ export function handlePracticeAction(action, elBtn) {
     ui.error = '';
     rerender();
   } else if (action === 'practice-source-original') {
-    ui.sourceTab = 'original';
+    const prevTab_original = ui.sourceTab; ui.sourceTab = 'original';
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     if (false) {
-    } else if (ui.original.songId === song.id && ui.original.status === 'done') {
+    } else if (prevTab_original === 'original' && ui.original.songId === song.id && ui.original.status === 'done') {
       ui.original = { status: 'idle', results: [], songId: null };
+      rerender();
+    } else if (ui.original.songId === song.id && ui.original.status === 'done') {
       rerender();
     } else {
       ui.original = { status: 'loading', results: [], songId: song.id };
@@ -1193,11 +1195,13 @@ export function handlePracticeAction(action, elBtn) {
         });
     }
   } else if (action === 'practice-source-backing') {
-    ui.sourceTab = 'backing';
+    const prevTab_backing = ui.sourceTab; ui.sourceTab = 'backing';
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     if (false) {
-    } else if (ui.backing.songId === song.id && ui.backing.status === 'done') {
+    } else if (prevTab_backing === 'backing' && ui.backing.songId === song.id && ui.backing.status === 'done') {
       ui.backing = { status: 'idle', results: [], songId: null };
+      rerender();
+    } else if (ui.backing.songId === song.id && ui.backing.status === 'done') {
       rerender();
     } else if (!ui.backingSearch) {
       ui.backingSearch = true;
@@ -1237,13 +1241,14 @@ export function handlePracticeAction(action, elBtn) {
     updateSong(song.id, { audio: { ...audio, backingId: null, coverId: null, active: 'original' } });
     handlePracticeAction('practice-source-backing', elBtn);
   } else if (action === 'practice-cover-search') {
-    ui.sourceTab = 'cover';
+    const prevTab_cover = ui.sourceTab; ui.sourceTab = 'cover';
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
-    if (ui.cover.songId === song.id && ui.cover.status === 'done') {
+    if (prevTab_cover === 'cover' && ui.cover.songId === song.id && ui.cover.status === 'done') {
       ui.cover = { status: 'idle', results: [], songId: null };
       rerender();
       return;
     }
+    if (ui.cover.songId === song.id && ui.cover.status === 'done') { rerender(); return; }
     ui.cover = { status: 'loading', results: [], songId: song.id };
     rerender();
     searchSongs(`${[song.artist, song.title].filter(Boolean).join(' ')} guitar cover tab`)
