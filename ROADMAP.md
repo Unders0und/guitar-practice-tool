@@ -131,3 +131,10 @@ other caused repeated alignment fixes not applying (v142–v174 saga).
 Sit down and discuss how complex the app is getting and the most efficient
 strategy to keep iterating — workflow, testing, structure, what to simplify.
 Do this before/alongside the code cleanup above.
+
+## Today defaults to middle (added 2026-12-14)
+Fix Today navigation/render so it always defaults to the middle the way it was
+the first time — close any open cards when switching back to the tab.
+
+## Refine player layout (added 2026-12-14)
+Further polish of the Practice player layout.
