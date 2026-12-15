@@ -761,7 +761,7 @@ export function renderPractice(root) {
   root.innerHTML = playerHtml(song);
   requestAnimationFrame(() => {
     const sheet = root.querySelector('.player-sheet');
-    if (sheet) root.style.paddingBottom = `${sheet.offsetHeight + 62}px`;
+    if (sheet) root.style.setProperty('padding-bottom', `${sheet.offsetHeight + 66}px`, 'important');
   });
   bindSeekSurface(root);
   const pager = root.querySelector('.practice-pager');
