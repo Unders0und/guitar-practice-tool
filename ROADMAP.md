@@ -1,6 +1,14 @@
 # Roadmap (Andrew, 2026-12-13)
 
 ## Done same night
+- Rotation bounce on tap + delete playlist (v183, 2026-12-15): This week
+  focus bounce/unfold now triggers on a single tap, not only on hold;
+  custom playlists get a Delete playlist button (two-tap confirm, songs
+  stay in the library, returns to Library home). Core playlists are not
+  deletable yet — tied to the philosophy discussion. Browser-verified.
+- Pick-a-playlist Import (v182, 2026-12-14): Import opens the Spotify
+  playlist list, pick one, preview diff, confirm; lands in the
+  same-named app playlist or creates it.
 - Simplify Spotify mechanics (v181, 2026-12-14): Push/Import by exact name
   with diff preview + confirm; mapping/sync/refresh/find-audio removed.
   Import only same-name matches; Push creates missing Spotify playlists.
@@ -84,7 +92,6 @@
 ## Next — by category & difficulty
 
 ### Quick wins (small, contained)
-- Refine player layout (ongoing polish)
 - Cool inspiring pictures in the app
 
 ### Medium (a focused session each)
@@ -108,7 +115,7 @@
 - App philosophy vs reusability/adaptability (Today, fixed playlists, etc.)
 - App complexity & iteration strategy — workflow, testing, structure,
   what to simplify (before/alongside code cleanup)
-- Version numbering — currently v181 and climbing fast; decide a scheme
+- Version numbering — currently v183 and climbing fast; decide a scheme
   that survives long-term iteration (e.g. major.minor.patch, or date-based)
   instead of one endless counter
 
@@ -122,6 +129,7 @@
   permission before first push
 
 ## Parked / optional
+- Refine player layout — parked 2026-12-15, player gets the job done for now
 - Spotify full-track player (Web Playback SDK) — offered, not picked
 - BPM history charts, themes (ear-copy mechanics removed in v63 —
   ear-copying now just means a custom playlist)
