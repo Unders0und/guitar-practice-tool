@@ -759,6 +759,8 @@ export function renderPractice(root) {
     return;
   }
   root.innerHTML = playerHtml(song);
+  const sp0 = root.querySelector('.source-panel');
+  if (sp0) root.appendChild(sp0);
   requestAnimationFrame(() => {
     const sheet = root.querySelector('.player-sheet');
     if (sheet) root.style.setProperty('padding-bottom', `${sheet.offsetHeight + 66}px`, 'important');
