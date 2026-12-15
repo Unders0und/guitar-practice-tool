@@ -62,6 +62,17 @@
 - Logo + app name (v122, 2026-12-14): GUITAR PLAYER — six diagonal split
   pink/cyan strings of different thicknesses over pickups, cyberpunk
   grid/glitch; logo.svg + regenerated PNG icons wired in the manifest.
+- Today notes fixes (v125–v127, 2026-12-14): card-note Save bug fixed
+  (click was toggling the card and destroying the form), notes no longer
+  pile inside the card / no counter on the pencil, presentation latest
+  on top with category colored border + timestamp and Add note above.
+- Bottom bar icons (v128, 2026-12-14): clean line icons — ◉ Today ·
+  🗓 This week · ♫ Library · ✎ Notes.
+- This week header (v124, v129–v130, 2026-12-14): date "13/12 SUN ~
+  19/12 SAT" centered, decisions text and arrow gone, focus bounces
+  (squash-and-bounce) and the rotation list unfolds underneath it.
+- Rotation picker no longer shows Spotify playlist lines (v131,
+  2026-12-14) — first step of simplifying Spotify mechanics.
 
 ## Next
 1. Login/sync (Supabase recommended): cloud truth, local cache,
@@ -103,6 +114,15 @@
   on PC — drafted, still unsent, awaiting his go-ahead
 
 - One-tap everything in Practice: section selection/jump and next/back seekers currently take 2 taps; 1 tap should do it. (2026-12-14)
-- Simplify Spotify mechanics (Andrew 2026-12-14): app is the main way
-  of managing playlists now; Spotify was one-time setup. Keep push /
-  occasional import, demote the rest.
+
+## Next additions (2026-12-14)
+15. Simplify Spotify mechanics (Andrew 2026-12-14): app is the main way
+    of managing playlists now; Spotify was one-time setup. Keep push /
+    occasional import, demote the rest. Started v131 (rotation picker
+    shows no Spotify playlist lines).
+
+## Code cleanup (added 2026-12-14)
+Collapse styles.css override layers into one clean stylesheet, split practice.js
+(player / sections / sources), add a layout check run before every push.
+Same app, same look — no rewrite. Reason: appended CSS overrides fighting each
+other caused repeated alignment fixes not applying (v142–v174 saga).
