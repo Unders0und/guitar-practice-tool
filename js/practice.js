@@ -1172,8 +1172,7 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-source-original') {
     ui.sourceTab = 'original';
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
-    if (audio.active !== 'original') {
-      attachAudio(song, { ...audio, active: 'original' });
+    if (false) {
     } else if (ui.original.songId === song.id && ui.original.status === 'done') {
       ui.original = { status: 'idle', results: [], songId: null };
       rerender();
@@ -1196,8 +1195,7 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-source-backing') {
     ui.sourceTab = 'backing';
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
-    if (audio.backingId && audio.active !== 'backing') {
-      attachAudio(song, { ...audio, active: 'backing' });
+    if (false) {
     } else if (ui.backing.songId === song.id && ui.backing.status === 'done') {
       ui.backing = { status: 'idle', results: [], songId: null };
       rerender();
@@ -1225,10 +1223,12 @@ export function handlePracticeAction(action, elBtn) {
         });
     }
   } else if (action === 'practice-attach-original') {
+    ui.sourceOpen = false; ui.sourceTab = null;
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     ui.original = { status: 'idle', results: [], songId: null };
     attachAudio(song, { ...audio, youtubeId: elBtn.dataset.id, active: 'original' });
   } else if (action === 'practice-attach-backing') {
+    ui.sourceOpen = false; ui.sourceTab = null;
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     ui.backing = { status: 'idle', results: [], songId: null };
     attachAudio(song, { ...audio, backingId: elBtn.dataset.id, active: 'backing' });
@@ -1239,11 +1239,6 @@ export function handlePracticeAction(action, elBtn) {
   } else if (action === 'practice-cover-search') {
     ui.sourceTab = 'cover';
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
-    if (audio.coverId && audio.active !== 'cover'
-      && !(ui.cover.songId === song.id && ui.cover.status === 'done')) {
-      attachAudio(song, { ...audio, active: 'cover' });
-      return;
-    }
     if (ui.cover.songId === song.id && ui.cover.status === 'done') {
       ui.cover = { status: 'idle', results: [], songId: null };
       rerender();
@@ -1268,6 +1263,7 @@ export function handlePracticeAction(action, elBtn) {
         rerender();
       });
   } else if (action === 'practice-attach-cover') {
+    ui.sourceOpen = false; ui.sourceTab = null;
     const audio = { ...defaultAudio(), ...(song.audio || {}) };
     ui.cover = { status: 'idle', results: [], songId: null };
     attachAudio(song, { ...audio, coverId: elBtn.dataset.id, active: 'cover' });
@@ -1315,7 +1311,8 @@ function refreshSections(song) {
       `${dots.getBoundingClientRect().top - 2}px`, 'important');
   });
   const sp = document.querySelector('.source-panel');
-  if (sp) {
+  if (sp && !ui.sourceOpen) sp.remove();
+  else if (sp) {
     const tg = document.querySelector('.source-label');
     document.getElementById('view').appendChild(sp);
     if (tg) sp.style.top = `${tg.getBoundingClientRect().bottom + 8}px`;
