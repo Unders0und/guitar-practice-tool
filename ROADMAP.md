@@ -97,6 +97,9 @@
 ### Discuss first
 - App complexity & iteration strategy — workflow, testing, structure,
   what to simplify (before/alongside code cleanup)
+- Version numbering — currently v178 and climbing fast; decide a scheme
+  that survives long-term iteration (e.g. major.minor.patch, or date-based)
+  instead of one endless counter
 
 ## Verify on phone
 - v48+ actually landed (check served version, not just shipped)
