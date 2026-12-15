@@ -257,7 +257,7 @@ export function renderWeek(root) {
   root.innerHTML = `
     <header class="week-hero-wrap">
       <p class="week-range-line">${ddmm(sun)} ${DAY_SHORT[sun.getDay()].toUpperCase()} ~ ${ddmm(sat)} ${DAY_SHORT[sat.getDay()].toUpperCase()}</p>
-      <button class="week-hero" data-action="week-toggle-rotation" aria-expanded="${rotationShown}"
+      <button class="week-hero${ui.bouncing ? ' bouncing' : ''}" data-action="week-toggle-rotation" aria-expanded="${rotationShown}"
         aria-label="${state.focus ? "This week's focus — tap to change it" : 'No focus picked yet — tap to pick from the rotation'}">
         <h1 class="week-hero-title">${esc(focusName || 'This week')}<span class="focus-dot"
           style="--cat:${categoryColor(state.focus)}">.</span></h1>
@@ -345,7 +345,12 @@ export function handleWeekAction(action, el, rerender) {
     rerender();
   } else if (action === 'week-toggle-rotation') {
     ui.rotationOpen = !(ui.rotationOpen ?? !state.focus);
+    ui.bouncing = true;
     rerender();
+    setTimeout(() => {
+      ui.bouncing = false;
+      document.querySelector('.week-hero')?.classList.remove('bouncing');
+    }, 500);
   } else if (action === 'week-pick-focus' || action === 'week-pick-suggested') {
     if (el.dataset.name !== state.focus) {
       pickFocus(el.dataset.name);

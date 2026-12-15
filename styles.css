@@ -1871,3 +1871,5 @@ textarea { resize: none; }
 .source-panel .finder-list { max-height: none; }
 .source-panel { max-height: none; }
 .source-label { position: relative; z-index: 90; }
+.week-hero.bouncing .week-hero-title { animation: focus-tap .45s ease; }
+.delete-playlist { color: #ff5c7a; }

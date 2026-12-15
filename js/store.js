@@ -107,6 +107,14 @@ export function addCollection(name) {
   return collection;
 }
 
+export function deleteCollection(id) {
+  state.collections = state.collections.filter((c) => c.id !== id);
+  for (const song of state.songs) {
+    song.collectionIds = song.collectionIds.filter((c) => c !== id);
+  }
+  save();
+}
+
 export function songByYoutubeId(videoId) {
   if (!videoId) return null;
   return state.songs.find((s) => (s.audio && s.audio.youtubeId === videoId)

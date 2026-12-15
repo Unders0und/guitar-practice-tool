@@ -4,7 +4,7 @@
 
 import {
   state, save, uid, SMART_COLLECTIONS, collectionById, songsInCollection,
-  songById, songByYoutubeId, addCollection, addSong, updateSong, deleteSong,
+  songById, songByYoutubeId, addCollection, deleteCollection, addSong, updateSong, deleteSong,
   toggleSongCollection,
 } from './store.js';
 import { deleteAudio } from './audio-store.js';
@@ -446,6 +446,7 @@ function mainView() {
         <span class="folder-head-actions">
           ${songs.length ? '<button class="play-all-link" data-action="play-all">▶ Play all</button>' : ''}
           ${selected.id !== 'all' && isConnected() ? `<button class="push-link" data-action="push-collection" data-id="${selected.id}">Push ↑</button>` : ''}
+          ${selected.kind === 'custom' ? `<button class="push-link delete-playlist" data-action="delete-collection" data-id="${selected.id}">${ui.deleteConfirm === selected.id ? 'Tap again to delete' : 'Delete playlist'}</button>` : ''}
         </span>
       </div>
       <p class="lib-section-sub">${songs.length === songsInCollection(selected.id).length
@@ -1028,6 +1029,14 @@ export function handleLibraryAction(action, el, rerender) {
   } else if (action === 'add-song-cancel') {
     ui.addSongOpen = false;
     rerender();
+  } else if (action === 'delete-collection') {
+    if (ui.deleteConfirm !== el.dataset.id) {
+      ui.deleteConfirm = el.dataset.id; rerender(); return;
+    }
+    ui.deleteConfirm = null;
+    deleteCollection(el.dataset.id);
+    ui.folderOpen = false; ui.filter = 'all';
+    buzz(20); rerender();
   } else if (action === 'add-collection-open') {
     ui.addCollectionOpen = true;
     rerender();
