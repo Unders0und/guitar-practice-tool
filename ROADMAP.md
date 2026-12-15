@@ -74,26 +74,29 @@
 - Rotation picker no longer shows Spotify playlist lines (v131,
   2026-12-14) — first step of simplifying Spotify mechanics.
 
-## Next
-1. Login/sync (Supabase recommended): cloud truth, local cache,
-   last-write-wins, phone + PC share one library
-2. ~~Rethink filters and sorting~~ — done 2026-12-14 (v52–v55)
-3. ~~Rethink play button / Spotify button~~ — mostly done 2026-12-14
-   (tracklist play buttons gone v56, song-card Spotify embed gone v63)
-4. ~~Rethink song card layout entirely~~ — done 2026-12-14 (v63)
-5. Rethink library theme and layout (maybe)
-6. Song as object: identity / sources / memberships / history
-7. YouTube playlist mirror
-8. ~~Export/import whole library~~ — done 2026-12-14 (v119, Library → Playlists & sync)
-9. Cool inspiring pictures in the app
-10. Privacy: only Andrew uses it (login gate / private by default)
-11. ~~Logo and app name rethink~~ — done 2026-12-14: GUITAR PLAYER, six diagonal split strings + pickups, cyberpunk grid/glitch (v122)
-12. ~~Real app icons~~ — done 2026-12-14 (v122): logo.svg + regenerated icon-192/icon-512 PNGs from the GUITAR PLAYER logo, wired in manifest
-13. ~~Improve the player experience~~ — done 2026-12-14 (v64–v76:
-    mini-player + queue, tap loads paused, Play all, next/prev autoplay,
-    synced state, Practice redesign with integrated notes/sections)
-14. Auto metadata on add — key/BPM/genre auto-fill, chords/tab
-    best-match links, bulk fill (Andrew 2026-12-14)
+## Next — by category & difficulty
+
+### Quick wins (small, contained)
+- Today defaults to middle / close open cards when switching back to tab
+- Refine player layout (ongoing polish)
+- Cool inspiring pictures in the app
+- Simplify Spotify mechanics (started v131) — demote to push/occasional import
+
+### Medium (a focused session each)
+- Library theme/layout rethink (maybe)
+- Auto metadata on add — key/BPM/genre auto-fill, chords/tab links, bulk fill
+- Code cleanup — collapse CSS override layers, split practice.js,
+  layout check before every push (no rewrite, same look)
+
+### Big (multi-session, needs care)
+- Login/sync (Supabase) — phone + PC share one library; covers Privacy
+- Privacy: only Andrew uses it (login gate / private by default)
+- Song as object — identity / sources / memberships / history refactor
+- YouTube playlist mirror
+
+### Discuss first
+- App complexity & iteration strategy — workflow, testing, structure,
+  what to simplify (before/alongside code cleanup)
 
 ## Verify on phone
 - v48+ actually landed (check served version, not just shipped)
@@ -114,27 +117,3 @@
   on PC — drafted, still unsent, awaiting his go-ahead
 
 - One-tap everything in Practice: section selection/jump and next/back seekers currently take 2 taps; 1 tap should do it. (2026-12-14)
-
-## Next additions (2026-12-14)
-15. Simplify Spotify mechanics (Andrew 2026-12-14): app is the main way
-    of managing playlists now; Spotify was one-time setup. Keep push /
-    occasional import, demote the rest. Started v131 (rotation picker
-    shows no Spotify playlist lines).
-
-## Code cleanup (added 2026-12-14)
-Collapse styles.css override layers into one clean stylesheet, split practice.js
-(player / sections / sources), add a layout check run before every push.
-Same app, same look — no rewrite. Reason: appended CSS overrides fighting each
-other caused repeated alignment fixes not applying (v142–v174 saga).
-
-## Discuss: app complexity & iteration strategy (added 2026-12-14)
-Sit down and discuss how complex the app is getting and the most efficient
-strategy to keep iterating — workflow, testing, structure, what to simplify.
-Do this before/alongside the code cleanup above.
-
-## Today defaults to middle (added 2026-12-14)
-Fix Today navigation/render so it always defaults to the middle the way it was
-the first time — close any open cards when switching back to the tab.
-
-## Refine player layout (added 2026-12-14)
-Further polish of the Practice player layout.
