@@ -1854,3 +1854,4 @@ textarea { resize: none; }
 .speed-row { gap: 5px; padding: 4px 8px; }
 .speed-row { max-width: 330px; margin-left: auto; margin-right: auto; width: 100%; }
 .speed-row .field-label { display: none; }
+.speed-row { max-width: none; margin-left: 0; margin-right: 0; background: transparent; padding: 4px 2px; }
