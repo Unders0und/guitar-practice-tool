@@ -1870,3 +1870,4 @@ textarea { resize: none; }
   border-top: 1px solid #26263a; padding: 12px 14px; margin: 0; }
 .source-panel .finder-list { max-height: none; }
 .source-panel { max-height: none; }
+.source-label { position: relative; z-index: 90; }
