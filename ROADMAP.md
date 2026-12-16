@@ -121,6 +121,8 @@
 - Saved tunings list (Manage Tunings) + tuning autocomplete (key autocomplete done v186)
 - Global notepads — Creation, Fretboard Mastery, Tone Notes
 
+- Notes surfaces audit (2026-12-16, later): old pattern clamped preview -> fullscreen view-first serif modal, autosave; pick-list a) fullscreen modal personal/tone, b) clamped previews, c) global notepads Creation/Fretboard/Tone, d) expand button
+
 ## Big (multi-session, needs care)
 - Another Library version focused on playing + playlist management,
   rather than practice
