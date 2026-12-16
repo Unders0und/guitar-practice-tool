@@ -103,7 +103,15 @@
 - Code cleanup — collapse CSS override layers, split practice.js,
   layout check before every push (no rewrite, same look)
 
-### Big (multi-session, needs care)
+#- Better calendar (from old app, 2026-12-16) — practice calendar: day navigation, month view, year grid, weekly counter
+- Lick editor (from old app) — tab-grid notation, beats, per-lick tuning/notes
+- Chord diagrams (from old app) — dot/barre/open-mute editor + library
+- Rename playlist
+- Drag-reorder songs in a playlist; drag-reorder sections
+- Saved tunings list (Manage Tunings) + tuning/key autocomplete
+- Global notepads — Creation, Fretboard Mastery, Tone Notes
+
+## Big (multi-session, needs care)
 - Another Library version focused on playing + playlist management,
   rather than practice
 - Login/sync (Supabase) — phone + PC share one library; covers Privacy
