@@ -113,7 +113,7 @@
 - Code cleanup — collapse CSS override layers, split practice.js,
   layout check before every push (no rewrite, same look)
 
-#- Better calendar (from old app, 2026-12-16) — practice calendar: day navigation, month view, year grid, weekly counter
+- Better calendar (from old app, 2026-12-16) — practice calendar: day navigation, month view, year grid, weekly counter
 - Lick editor (from old app) — tab-grid notation, beats, per-lick tuning/notes
 - Chord diagrams (from old app) — dot/barre/open-mute editor + library
 - Rename playlist
@@ -121,6 +121,8 @@
 - Saved tunings list (Manage Tunings) + tuning autocomplete (key autocomplete done v186)
 - Global notepads — Creation, Fretboard Mastery, Tone Notes
 
+- Song card view/edit mode (old app: opens read-only chips+progress, Edit reveals tabs) — discussed 2026-12-16
+- Wheel picker for section start/end times + section total-duration chip (old card) — discussed 2026-12-16, undecided
 - Notes surfaces audit (2026-12-16, later): old pattern clamped preview -> fullscreen view-first serif modal, autosave; pick-list a) fullscreen modal personal/tone, b) clamped previews, c) global notepads Creation/Fretboard/Tone, d) expand button
 
 ## Big (multi-session, needs care)
@@ -149,6 +151,7 @@
   permission before first push
 
 ## Parked / optional
+- Duration picker + jump-to-loop (old card) — Andrew 2026-12-16: not necessary / no need felt yet
 - Refine player layout — parked 2026-12-15, player gets the job done for now
 - Spotify full-track player (Web Playback SDK) — offered, not picked
 - BPM history charts, themes (ear-copy mechanics removed in v63 —
