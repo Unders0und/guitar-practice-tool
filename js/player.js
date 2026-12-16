@@ -10,6 +10,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => (
 const queue = { ids: [], index: -1 };
 let yt = null;
 let ytReady = false;
+let loadedVid = null;
+let pendingVid = null;
 let playing = false;
 let wantPlay = false;
 let pendingSeek = null;
@@ -90,17 +92,34 @@ function loadApi() {
 async function ensurePlayer(videoId) {
   await loadApi();
   if (yt && ytReady) {
+    loadedVid = videoId;
     if (wantPlay) yt.loadVideoById(videoId);
     else yt.cueVideoById(videoId);
     return;
   }
+  if (yt) {
+    // Player exists but is not ready: creating a second YT.Player on the
+    // same element breaks loading. Remember the wanted video instead;
+    // onReady below loads it.
+    pendingVid = videoId;
+    return;
+  }
+  loadedVid = videoId;
+  const createdVid = videoId;
   yt = new window.YT.Player('mini-yt', {
     height: '32', width: '56', videoId,
     playerVars: { playsinline: 1, rel: 0 },
     events: {
       onReady: () => {
         ytReady = true;
-        if (wantPlay) yt.playVideo();
+        const target = pendingVid;
+        pendingVid = null;
+        if (target && target !== createdVid && current()) {
+          loadedVid = target;
+          if (wantPlay) yt.loadVideoById(target);
+          else yt.cueVideoById(target);
+        } else if (wantPlay && current()) yt.playVideo();
+        renderBar();
       },
       onStateChange: (e) => {
         playing = e.data === window.YT.PlayerState.PLAYING || e.data === window.YT.PlayerState.BUFFERING;
@@ -134,18 +153,39 @@ async function loadCurrent(autoplay) {
           audio: { ...(song.audio || {}), kind: 'youtube', youtubeId: vid, active: 'original' },
         });
       }
-    } catch { /* stays loaded without audio; Practice can find it */ }
+    } catch { /* no audio found for this song (yet) */ }
   }
-  if (vid && current() && current().id === song.id) ensurePlayer(vid);
+  if (vid && current() && current().id === song.id) {
+    ensurePlayer(vid);
+    return;
+  }
+  // Play all / autoplay with no playable audio for this song must not
+  // dead-end silently on it: skip to the next queue song. Paused loads
+  // (autoplay false, e.g. returning from Practice) stay put so Practice
+  // can find audio for the song later.
+  if (!vid && autoplay && wantPlay && current() && current().id === song.id
+    && queue.index + 1 < queue.ids.length) {
+    queue.index += 1;
+    playing = false;
+    loadCurrent(true);
+  }
 }
 
 export function loadQueue(ids, startId, autoplay = false) {
-  const alreadyLoaded = current() && current().id === startId && yt;
+  const before = current();
+  const beforeVid = before ? videoIdFor(before) : null;
+  const alreadyLoaded = before && before.id === startId && yt && beforeVid
+    && (loadedVid === beforeVid || pendingVid === beforeVid);
   queue.ids = ids.filter(Boolean);
   queue.index = Math.max(0, queue.ids.indexOf(startId));
   if (alreadyLoaded) {
-    // Re-tapping the loaded song must not reload/restart it.
-    if (autoplay && !playing && ytReady) yt.playVideo();
+    // Re-tapping the loaded song must not reload/restart it. When the
+    // player is still loading, remember the play intent so onReady
+    // starts playback instead of the tap being swallowed.
+    if (autoplay) {
+      wantPlay = true;
+      if (!playing && ytReady) yt.playVideo();
+    }
     renderBar();
     return;
   }
@@ -183,6 +223,8 @@ function closePlayer() {
   pausePlayer();
   queue.ids = [];
   queue.index = -1;
+  loadedVid = null;
+  pendingVid = null;
   renderBar();
 }
 
