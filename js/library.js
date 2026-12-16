@@ -46,7 +46,7 @@ const ui = {
   moveOpen: false,
   deleteSelectedConfirm: false,
   filterOpen: false,
-  filters: { artist: '', key: '', tuning: '', bpmMin: '', bpmMax: '', state: '' },
+  filters: { artist: '', key: '', tuning: '', genre: '', bpmMin: '', bpmMax: '', state: '' },
   // Song card (v184, old Guitar Journal structure)
   cardTab: 'notes', playlistsOpen: false, sectionEdit: false,
   bookPage: null, // null closed; 0 personal notes; 1..N sections
@@ -280,7 +280,7 @@ function sortedSongs(songs) {
   const sorters = {
     title: (a, b) => a.title.localeCompare(b.title),
     artist: byText('artist'), key: byText('key'), tuning: byText('tuning'),
-    bpm: byNum('bpm'), duration: byNum('durationMs'),
+    genre: byText('genre'), bpm: byNum('bpm'), duration: byNum('durationMs'),
     recent: (a, b) => b.createdAt - a.createdAt,
   };
   list.sort(sorters[ui.sort] || sorters.title);
@@ -301,6 +301,7 @@ function applyFilters(songs) {
     if (f.artist && song.artist !== f.artist) return false;
     if (f.key && song.key !== f.key) return false;
     if (f.tuning && song.tuning !== f.tuning) return false;
+    if (f.genre && !genreList(song).includes(f.genre)) return false;
     if (f.bpmMin && !(Number(song.bpm) >= Number(f.bpmMin))) return false;
     if (f.bpmMax && !(Number(song.bpm) <= Number(f.bpmMax))) return false;
     if (f.state && songState(song) !== f.state) return false;
@@ -312,6 +313,7 @@ function songRow(song, color = '#05d9e8') {
   const chips = [
     song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
     song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
+    ...genreList(song).map((g) => `<span class="mini-chip">${esc(g)}</span>`),
   ].join('');
   return `<div class="song-row-wrap">
     <div class="song-row lib-song-row slim" style="--cat:${color}">
@@ -349,6 +351,7 @@ function filterPanel() {
   return `<div class="filter-panel compact">
     ${filterSelect('Key', 'key', distinctValues('key'))}
     ${filterSelect('Tuning', 'tuning', distinctValues('tuning'))}
+    ${filterSelect('Genre', 'genre', allGenres())}
     <label class="filter-field"><span>BPM</span>
       <span class="bpm-range">
         <input class="text-input filter-input" type="number" inputmode="numeric"
@@ -387,10 +390,10 @@ function selectToolbar(selected) {
 }
 
 const SORT_OPTIONS = [['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
-  ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning']];
+  ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning'], ['genre', 'Genre']];
 
 function activeFilterPills() {
-  const labels = { artist: 'Artist', key: 'Key', tuning: 'Tuning',
+  const labels = { artist: 'Artist', key: 'Key', tuning: 'Tuning', genre: 'Genre',
     bpmMin: 'BPM ≥', bpmMax: 'BPM ≤', state: 'State' };
   const pills = Object.entries(ui.filters)
     .filter(([, v]) => v !== '')
@@ -410,7 +413,7 @@ function mainView() {
   const q = ui.search.trim().toLowerCase();
   let songs = songsInCollection(selected.id);
   if (q) {
-    songs = songs.filter((x) => [x.title, x.artist, x.tuning, x.key]
+    songs = songs.filter((x) => [x.title, x.artist, x.tuning, x.key, x.genre]
       .some((f) => (f || '').toLowerCase().includes(q)));
   }
   songs = sortedSongs(applyFilters(songs));
@@ -418,7 +421,7 @@ function mainView() {
   const chip = (c) => `<button class="chip small lib-filter-chip${ui.filter === c.id ? ' on' : ''}"
       data-action="open-collection" data-id="${c.id}" style="--cat:${c.color}">${esc(c.name)}</button>`;
   const sortChips = [['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
-    ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning']]
+    ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning'], ['genre', 'Genre']]
     .map(([v, label]) => `<button class="chip small${ui.sort === v ? ' on' : ''}"
       data-action="sort" data-sort="${v}">${label}</button>`).join('');
   const addForm = ui.addCollectionOpen ? `<form class="inline-form add-collection-form">
@@ -650,6 +653,34 @@ function chipRow(label, action, options, current) {
   </div>`;
 }
 
+// Genre (v185, old mechanics): stored as a '; '-joined string on song.genre.
+function genreList(song) {
+  return String(song.genre || '').split(';').map((g) => g.trim()).filter(Boolean);
+}
+function allGenres() {
+  return [...new Set(state.songs.flatMap((x) => genreList(x)))].sort();
+}
+function setGenres(song, list) {
+  updateSong(song.id, { genre: [...new Set(list.map((g) => g.trim()).filter(Boolean))].join('; ') });
+}
+function genreChipBox(song) {
+  const mine = genreList(song);
+  const chips = mine.map((g) => `<span class="v185-genre-chip">${esc(g)}
+      <button class="v185-genre-x" data-action="genre-remove" data-value="${esc(g)}"
+        aria-label="Remove ${esc(g)}">✕</button></span>`).join('');
+  const suggestions = allGenres().filter((g) => !mine.includes(g))
+    .map((g) => `<button class="v185-genre-suggest" data-action="genre-add"
+      data-value="${esc(g)}">＋ ${esc(g)}</button>`).join('');
+  return `<div class="field-row v185-genre-row">
+    <span class="field-label">Genre <span class="v185-genre-hint">separate with ;</span></span>
+    <div class="v185-genre-box">${chips}
+      <input class="v185-genre-input" type="text" data-genre-input placeholder="Add genre…"
+        autocomplete="off" enterkeyhint="done">
+    </div>
+    ${suggestions ? `<div class="v185-genre-suggestions">${suggestions}</div>` : ''}
+  </div>`;
+}
+
 // --- Song card helpers (v184: old Guitar Journal structure) ---
 
 function parseClock(v) {
@@ -812,6 +843,7 @@ function songView(songId, from) {
   const chips = [
     keyBpm ? `<button class="v184-chip keybpm" data-action="meta-fields">${esc(keyBpm)}</button>` : '',
     song.tuning ? `<button class="v184-chip tuning" data-action="meta-fields">${esc(song.tuning)}</button>` : '',
+    ...genreList(song).map((g) => `<button class="v184-chip genre" data-action="meta-fields">${esc(g)}</button>`),
   ].join('') || '<button class="v184-chip add" data-action="meta-fields">＋ key · BPM · tuning</button>';
   const memberNames = state.collections
     .filter((c) => song.collectionIds.includes(c.id)).map((c) => c.name).join(' · ');
@@ -845,6 +877,7 @@ function songView(songId, from) {
           ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
           ${fieldRow('Duration', 'durationText', fmtClock(songDurationSec(song)), 'placeholder="3:30" inputmode="numeric"')}
         </div>
+        ${genreChipBox(song)}
         ${fieldRow('Source', 'sourceUrl', song.sourceUrl, 'placeholder="https://…" inputmode="url"')}`;
     } else {
       panel = `<div class="v184-label">Personal Notes</div>
@@ -956,7 +989,7 @@ export function handleLibraryAction(action, el, rerender) {
     ui.filters[el.dataset.filter] = '';
     rerender();
   } else if (action === 'clear-filters') {
-    ui.filters = { artist: '', key: '', tuning: '', bpmMin: '', bpmMax: '', state: '' };
+    ui.filters = { artist: '', key: '', tuning: '', genre: '', bpmMin: '', bpmMax: '', state: '' };
     rerender();
   } else if (action === 'toggle-select-mode') {
     ui.selectMode = !ui.selectMode;
@@ -1191,6 +1224,13 @@ export function handleLibraryAction(action, el, rerender) {
       toggleSongCollection(song.id, el.dataset.id);
       buzz(10);
       rerender();
+    } else if (action === 'genre-add') {
+      setGenres(song, [...genreList(song), el.dataset.value]);
+      buzz(10);
+      rerender();
+    } else if (action === 'genre-remove') {
+      setGenres(song, genreList(song).filter((g) => g !== el.dataset.value));
+      rerender();
     } else if (action === 'card-tab') {
       ui.cardTab = el.dataset.value;
       rerender();
@@ -1341,6 +1381,15 @@ export function handleLibraryInput(el, rerender) {
       if (sec) { sec[el.dataset.sectionField] = el.value; save(); }
       return;
     }
+    if (song && el.dataset && el.dataset.genreInput !== undefined) {
+      if (el.value.includes(';')) {
+        setGenres(song, [...genreList(song), ...el.value.split(';')]);
+        rerender();
+        const input = document.querySelector('[data-genre-input]');
+        if (input) input.focus();
+      }
+      return;
+    }
     if (song && el.dataset && el.dataset.field && el.dataset.field !== 'durationText') {
       updateSong(song.id, { [el.dataset.field]: el.value });
       return;
@@ -1398,6 +1447,10 @@ export function handleLibraryChange(el, rerender) {
   const song = songById(v.songId);
   if (!song) return;
 
+  if (el.dataset.genreInput !== undefined) {
+    if (el.value.trim()) { setGenres(song, [...genreList(song), ...el.value.split(';')]); if (rerender) rerender(); }
+    return;
+  }
   if (el.dataset.blockSection) return; // autosaved on input
   if (el.dataset.section) {
     const sec = song.sections.find((s) => s.id === el.dataset.section);
