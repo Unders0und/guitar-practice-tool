@@ -1987,3 +1987,60 @@ textarea { resize: none; }
 .song-row-wrap.dragging { position: relative; z-index: 5; transition: none; cursor: grabbing; }
 .song-row-wrap.dragging .lib-song-row { border-color: var(--accent);
   box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+
+/* v188: lick editor + chord diagrams (old-app port) */
+.v184-add-block.lick { color: var(--accent, #e0a83a); }
+.v184-add-block.chord { color: #c9a0ff; }
+.v188-lick-block { background: #0d0d0d; border: 1px solid #1e1e1e; border-radius: 8px;
+  padding: .5rem .6rem; margin-bottom: .6rem; cursor: pointer; }
+.v188-block-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .3rem; }
+.v188-lick-name { font-size: .78rem; font-weight: 600; color: #ccc; }
+.v188-dim { font-size: .68rem; color: #777; }
+.v188-tab { font-family: 'Courier New', monospace; font-size: .68rem; color: #7ec87e;
+  margin: 0; white-space: pre; overflow-x: auto; line-height: 1.4; }
+.v188-lick-notes { font-size: .68rem; color: #888; margin-top: .3rem; }
+.v188-chord-block { display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+  background: #141424; border: 1px solid #26263a; border-radius: 10px;
+  padding: 8px 10px; margin: 0 .5rem .6rem 0; cursor: pointer; vertical-align: top; }
+.v188-chord-name { font-size: .82rem; color: #c9a0ff; font-weight: 600; }
+.v188-editor { padding-bottom: 1rem; }
+.v188-editor-head { display: flex; gap: 8px; align-items: center; margin-bottom: .6rem; }
+.v188-editor-title { flex: 1; font-weight: 700; }
+.v188-name-input { flex: 1; min-width: 0; }
+.v188-tab-preview { background: #0d0d0d; border-radius: 8px; padding: .6rem .75rem;
+  font-size: .8rem; color: #b8ffb8; line-height: 1.5; margin-bottom: .6rem; }
+.v188-grid-wrap { display: flex; align-items: flex-start; overflow-x: auto; padding-bottom: .4rem; }
+.v188-string-labels { display: flex; flex-direction: column; gap: 2px; padding: 16px 6px 0 0; flex-shrink: 0; }
+.v188-string-labels span { font-family: monospace; font-size: .75rem; color: #888;
+  height: 32px; display: flex; align-items: center; justify-content: flex-end; }
+.v188-grid { display: flex; gap: 4px; }
+.v188-beat-col { display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.v188-beat-rm { background: none; border: none; color: #555; font-size: .7rem;
+  cursor: pointer; padding: 0; height: 14px; line-height: 1; }
+.v188-cell { width: 32px; height: 32px; text-align: center; background: #1a1a1a;
+  border: 1px solid #2a2a2a; border-radius: 5px; color: #fff;
+  font-family: monospace; font-size: .85rem; padding: 0; box-sizing: border-box; }
+.v188-cell.on { background: #2a1a4a; border-color: var(--accent, #e0a83a); }
+.v188-add-beat { flex-shrink: 0; align-self: center; margin-left: 6px; background: #1e1e1e;
+  border: 1px dashed #555; color: #888; border-radius: 6px; padding: 4px 10px;
+  font-size: 1rem; cursor: pointer; }
+.v188-editor-row { display: flex; align-items: center; gap: .5rem; margin: .6rem 0; flex-wrap: wrap; }
+.v188-select { background: #1e1e1e; border: 1px solid #333; color: #ccc;
+  border-radius: 5px; padding: 4px 6px; font-size: .8rem; }
+.v188-custom-tuning { width: 110px; }
+.v188-start-fret { width: 56px; }
+.v188-lick-notes-input { min-height: 52px; }
+.v188-editor-actions { display: flex; gap: .5rem; margin-top: .8rem; align-items: center; }
+.v188-delete { background: none; border: 1px solid #5a2a2a; color: #ff5a5a;
+  border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.v188-cancel { background: none; border: 1px solid #444; color: #ccc;
+  border-radius: 8px; padding: 8px 12px; cursor: pointer; margin-left: auto; }
+.v188-save { padding: 8px 18px; }
+.v188-chord-search { width: 100%; box-sizing: border-box; margin-bottom: .4rem; }
+.v188-picker-row { display: flex; align-items: center; gap: .6rem; padding: .45rem .2rem;
+  border-bottom: 1px solid #1a1a1a; cursor: pointer; }
+.v188-picker-hdr { font-size: .62rem; color: #777; text-transform: uppercase;
+  letter-spacing: .06em; padding: .6rem 0 .2rem; }
+.v188-chord-grid-wrap { display: flex; justify-content: center; overflow-x: auto; }
+.v188-chord-grid { display: block; touch-action: manipulation; max-width: 100%; }
+.v188-hit { cursor: pointer; }
