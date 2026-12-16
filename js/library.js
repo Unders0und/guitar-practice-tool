@@ -1003,7 +1003,7 @@ function chordPickerView(song) {
 }
 
 function chordEditorSvg(d) {
-  const CELL = 40; const HEAD = 34; const LABEL = 18; const NUM_F = 5;
+  const CELL = 40; const HEAD = 48; const LABEL = 18; const NUM_F = 5; // v189 taller head
   const ox = CELL * 2; const oy = HEAD;
   const w = ox + 5 * CELL + 4; const h = HEAD + NUM_F * CELL + LABEL;
   const names = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -1026,12 +1026,12 @@ function chordEditorSvg(d) {
   }
   for (let st = 0; st < 6; st++) {
     const val = d.strings[st]; const cx = ox + st * CELL; const cy = oy - HEAD / 2;
-    if (val === 'o') s += `<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="#ccc" stroke-width="2"/>`;
+    if (val === 'o') s += `<circle cx="${cx}" cy="${cy}" r="10" fill="none" stroke="#eee" stroke-width="2.5"/>`;
     else if (val === 'x') {
-      const r = 7;
-      s += `<line x1="${cx - r}" y1="${cy - r}" x2="${cx + r}" y2="${cy + r}" stroke="#888" stroke-width="2"/><line x1="${cx + r}" y1="${cy - r}" x2="${cx - r}" y2="${cy + r}" stroke="#888" stroke-width="2"/>`;
-    }
-    s += `<rect class="v188-hit" x="${cx - 18}" y="4" width="36" height="${HEAD - 6}" fill="transparent" data-action="chord-head" data-string="${st}"/>`;
+      const r = 8;
+      s += `<line x1="${cx - r}" y1="${cy - r}" x2="${cx + r}" y2="${cy + r}" stroke="#bbb" stroke-width="2.5"/><line x1="${cx + r}" y1="${cy - r}" x2="${cx - r}" y2="${cy + r}" stroke="#bbb" stroke-width="2.5"/>`;
+    } else s += `<circle cx="${cx}" cy="${cy}" r="10" fill="none" stroke="#3a3a4a" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    s += `<rect class="v188-hit v189-head-hit" x="${cx - CELL / 2}" y="2" width="${CELL}" height="${HEAD - 4}" fill="#fff" fill-opacity="0.01" data-action="chord-head" data-string="${st}"/>`;
     s += `<text x="${cx}" y="${oy + NUM_F * CELL + LABEL - 2}" text-anchor="middle" font-size="11" fill="#888">${names[st]}</text>`;
   }
   for (let f = 0; f < NUM_F; f++) {
@@ -1861,7 +1861,9 @@ export function handleLibraryAction(action, el, rerender) {
       if (ui.chordEdit) {
         const d = ui.chordEdit.draft;
         const st = Number(el.dataset.string);
-        d.strings[st] = d.strings[st] === null ? 'o' : d.strings[st] === 'o' ? 'x' : null;
+        const cur = d.strings[st] ?? null;
+        d.strings[st] = cur === null ? 'o' : cur === 'o' ? 'x' : null;
+        if (d.strings[st] !== null) d.frets[st] = null;
         rerender();
       }
     } else if (action === 'chord-barre') {

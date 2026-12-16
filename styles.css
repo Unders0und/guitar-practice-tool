@@ -2044,3 +2044,7 @@ textarea { resize: none; }
 .v188-chord-grid-wrap { display: flex; justify-content: center; overflow-x: auto; }
 .v188-chord-grid { display: block; touch-action: manipulation; max-width: 100%; }
 .v188-hit { cursor: pointer; }
+
+/* v189: chord open/mute tap zone */
+.v188-hit { pointer-events: all; }
+.v189-head-hit { cursor: pointer; }
