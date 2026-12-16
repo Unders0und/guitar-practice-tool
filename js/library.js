@@ -5,7 +5,7 @@
 import {
   state, save, uid, SMART_COLLECTIONS, collectionById, songsInCollection,
   songById, songByYoutubeId, addCollection, deleteCollection, addSong, updateSong, deleteSong,
-  toggleSongCollection,
+  toggleSongCollection, renameCollection, reorderCollection, isSmartCollection,
 } from './store.js';
 import { deleteAudio } from './audio-store.js';
 import { searchSongs, parseSongTitle, formatDuration, scoreSongMatch } from './search.js';
@@ -32,7 +32,7 @@ const ui = {
   view: { type: 'main' }, // | {type:'song', songId, from} | {type:'search', collectionId}
   filter: 'all',
   search: '',
-  sort: 'title',
+  sort: 'manual', // v187: manual playlist order is the default
   addSongOpen: false,
   addCollectionOpen: false,
   deleteConfirm: false,
@@ -50,6 +50,7 @@ const ui = {
   // Song card (v184, old Guitar Journal structure)
   cardTab: 'notes', playlistsOpen: false, sectionEdit: false,
   bookPage: null, // null closed; 0 personal notes; 1..N sections
+  renameOpen: null, renameError: '', // v187 playlist rename
   lastCheckTap: { id: null, at: 0 },
 };
 
@@ -277,6 +278,7 @@ function sortedSongs(songs) {
     || a.title.localeCompare(b.title);
   const byNum = (field) => (a, b) => (Number(a[field]) || 1e9) - (Number(b[field]) || 1e9)
     || a.title.localeCompare(b.title);
+  if (ui.sort === 'manual') return list; // v187: stored playlist order
   const sorters = {
     title: (a, b) => a.title.localeCompare(b.title),
     artist: byText('artist'), key: byText('key'), tuning: byText('tuning'),
@@ -309,14 +311,16 @@ function applyFilters(songs) {
   });
 }
 
-function songRow(song, color = '#05d9e8') {
+function songRow(song, color = '#05d9e8', draggable = false) {
   const chips = [
     song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
     song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
     ...genreList(song).map((g) => `<span class="mini-chip">${esc(g)}</span>`),
   ].join('');
-  return `<div class="song-row-wrap">
+  return `<div class="song-row-wrap" data-song-row="${song.id}">
     <div class="song-row lib-song-row slim" style="--cat:${color}">
+      ${draggable ? `<button class="v187-song-drag-handle" data-action="song-drag-handle" data-id="${song.id}"
+        aria-label="Drag to reorder" title="Drag to reorder">≡</button>` : ''}
       ${ui.selectMode ? `<button class="select-check${ui.selectedSongs.has(song.id) ? ' on' : ''}"
         data-action="toggle-select-song" data-id="${song.id}"
         aria-label="Select ${esc(song.title)}">${ui.selectedSongs.has(song.id) ? '✓' : ''}</button>` : ''}
@@ -389,7 +393,7 @@ function selectToolbar(selected) {
   </div>`;
 }
 
-const SORT_OPTIONS = [['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
+const SORT_OPTIONS = [['manual', 'Manual'], ['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
   ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning'], ['genre', 'Genre']];
 
 function activeFilterPills() {
@@ -420,7 +424,7 @@ function mainView() {
   ui.queueIds = songs.map((x) => x.id);
   const chip = (c) => `<button class="chip small lib-filter-chip${ui.filter === c.id ? ' on' : ''}"
       data-action="open-collection" data-id="${c.id}" style="--cat:${c.color}">${esc(c.name)}</button>`;
-  const sortChips = [['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
+  const sortChips = [['manual', 'Manual'], ['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
     ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning'], ['genre', 'Genre']]
     .map(([v, label]) => `<button class="chip small${ui.sort === v ? ' on' : ''}"
       data-action="sort" data-sort="${v}">${label}</button>`).join('');
@@ -438,18 +442,30 @@ function mainView() {
       <button class="accent-btn" type="submit">Add song</button>
       <button class="cancel-btn" type="button" data-action="add-song-cancel">Cancel</button>
     </form>` : '';
+  // v187: drag handles only when the visible order IS the stored order —
+  // manual sort, no search/filter/select, real (non-smart) playlist.
+  const canDragSongs = ui.folderOpen && !isSmartCollection(selected.id)
+    && ui.sort === 'manual' && !q && !ui.selectMode
+    && Object.values(ui.filters).every((v) => v === '');
   const body = songs.length
-    ? `<div class="song-list">${songs.map((song) => songRow(song, selected.color)).join('')}</div>`
+    ? `<div class="song-list">${songs.map((song) => songRow(song, selected.color, canDragSongs)).join('')}</div>`
     : `<div class="lib-empty"><p>${q ? 'No songs match that search.' : 'Nothing here yet.'}</p>
         <p class="lib-empty-sub">Search to add above — it lands in ${esc(selected.name)} with audio attached.</p></div>`;
   if (ui.folderOpen) {
     return `
     <section class="lib-section folder-view" id="lib-songs">
       <div class="folder-head">
-        <h2 class="lib-section-title">${esc(selected.name)}</h2>
+        ${ui.renameOpen === selected.id ? `<span class="v187-rename-wrap">
+          <input class="text-input v187-rename-input" type="text" value="${esc(selected.name)}"
+            data-rename-input="${selected.id}" autocomplete="off" enterkeyhint="done"
+            aria-label="Playlist name">
+          ${selected.kind !== 'custom' ? '<span class="v187-rename-warn">Spotify Push/Import matches by name — rename there too</span>' : ''}
+          ${ui.renameError ? `<span class="v187-rename-error">${esc(ui.renameError)}</span>` : ''}
+        </span>` : `<h2 class="lib-section-title">${esc(selected.name)}</h2>`}
         <span class="folder-head-actions">
           ${songs.length ? '<button class="play-all-link" data-action="play-all">▶ Play all</button>' : ''}
           ${selected.id !== 'all' && isConnected() ? `<button class="push-link" data-action="push-collection" data-id="${selected.id}">Push ↑</button>` : ''}
+          ${!isSmartCollection(selected.id) ? `<button class="push-link rename-playlist" data-action="rename-collection" data-id="${selected.id}">Rename</button>` : ''}
           ${selected.kind === 'custom' ? `<button class="push-link delete-playlist" data-action="delete-collection" data-id="${selected.id}">${ui.deleteConfirm === selected.id ? 'Tap again to delete' : 'Delete playlist'}</button>` : ''}
         </span>
       </div>
@@ -988,7 +1004,32 @@ export function openSongInLibrary(id) {
 
 // v186 pointer wiring on the persistent #view root (wired once):
 // key-suggestion focus/pick and touch drag-reorder of section rows.
-let secDrag = null;
+let rowDrag = null;
+
+// v187 rename commit (blur/Enter). Empty or unchanged cancels;
+// duplicate keeps the editor open with a notice.
+function commitRename(root, input) {
+  const id = input.dataset.renameInput;
+  if (ui.renameOpen !== id) return;
+  const col = collectionById(id);
+  const name = input.value.trim();
+  if (!col || !name || name === col.name) {
+    ui.renameOpen = null; ui.renameError = '';
+    renderLibrary(root);
+    return;
+  }
+  const res = renameCollection(id, name);
+  if (!res.ok) {
+    ui.renameError = `"${name}" already exists`;
+    renderLibrary(root);
+    const again = root.querySelector('[data-rename-input]');
+    if (again) { again.focus(); again.select(); }
+    return;
+  }
+  ui.renameOpen = null; ui.renameError = '';
+  buzz(10);
+  renderLibrary(root);
+}
 
 function wireCardPointer(root) {
   if (root.dataset.v186Wired) return;
@@ -1004,6 +1045,18 @@ function wireCardPointer(root) {
     if (e.target.dataset && e.target.dataset.keyInput !== undefined) {
       const input = e.target;
       setTimeout(() => hideKeySuggestionBox(input), 150);
+    }
+    if (e.target.dataset && e.target.dataset.renameInput !== undefined) {
+      commitRename(root, e.target);
+    }
+  });
+  root.addEventListener('keydown', (e) => {
+    if (!e.target.dataset || e.target.dataset.renameInput === undefined) return;
+    if (e.key === 'Enter') { e.preventDefault(); commitRename(root, e.target); }
+    else if (e.key === 'Escape') {
+      e.preventDefault();
+      ui.renameOpen = null; ui.renameError = '';
+      renderLibrary(root);
     }
   });
   // Pick on pointerdown (old app used mousedown) so blur doesn't eat the tap.
@@ -1022,10 +1075,31 @@ function wireCardPointer(root) {
       if (input) input.focus();
       return;
     }
-    const handle = e.target.closest && e.target.closest('.v186-drag-handle');
-    if (!handle || ui.view.type !== 'song') return;
-    const row = handle.closest('.v184-sec-row');
-    const rows = [...root.querySelectorAll('.v184-sec-row:not(.editing)')];
+    const secHandle = e.target.closest && e.target.closest('.v186-drag-handle');
+    const songHandle = e.target.closest && e.target.closest('.v187-song-drag-handle');
+    let row; let rows; let onDrop;
+    if (secHandle && ui.view.type === 'song') {
+      row = secHandle.closest('.v184-sec-row');
+      rows = [...root.querySelectorAll('.v184-sec-row:not(.editing)')];
+      onDrop = (from, to) => {
+        const song = songById(ui.view.songId);
+        if (!song) return;
+        const [moved] = song.sections.splice(from, 1);
+        song.sections.splice(to, 0, moved);
+        save();
+      };
+    } else if (songHandle && ui.view.type === 'main' && ui.folderOpen) {
+      row = songHandle.closest('[data-song-row]');
+      rows = [...root.querySelectorAll('[data-song-row]')];
+      const collectionId = ui.filter;
+      onDrop = (from, to) => {
+        const ids = rows.map((r) => r.dataset.songRow);
+        const [moved] = ids.splice(from, 1);
+        ids.splice(to, 0, moved);
+        reorderCollection(collectionId, ids);
+      };
+    } else return;
+    const handle = secHandle || songHandle;
     const startIdx = rows.indexOf(row);
     if (startIdx < 0 || rows.length < 2) return;
     e.preventDefault();
@@ -1036,18 +1110,18 @@ function wireCardPointer(root) {
       let acc = 0;
       tops = heights.map((h) => { const t = acc; acc += h + 6; return t; });
     }
-    secDrag = {
+    rowDrag = {
       rows, heights, tops, startIdx, targetIdx: startIdx,
-      startY: e.clientY, pointerId: e.pointerId,
+      startY: e.clientY, pointerId: e.pointerId, onDrop,
     };
     row.classList.add('dragging');
     try { handle.setPointerCapture(e.pointerId); } catch { /* jsdom */ }
   });
   root.addEventListener('pointermove', (e) => {
-    if (!secDrag || e.pointerId !== secDrag.pointerId) return;
+    if (!rowDrag || e.pointerId !== rowDrag.pointerId) return;
     e.preventDefault();
-    const { rows, heights, tops, startIdx } = secDrag;
-    const dy = e.clientY - secDrag.startY;
+    const { rows, heights, tops, startIdx } = rowDrag;
+    const dy = e.clientY - rowDrag.startY;
     rows[startIdx].style.transform = `translateY(${dy}px)`;
     const center = tops[startIdx] + dy + heights[startIdx] / 2;
     let target = startIdx;
@@ -1057,7 +1131,7 @@ function wireCardPointer(root) {
       if (i > startIdx && center > c) target = Math.max(target, i);
       if (i < startIdx && center < c) target = Math.min(target, i);
     });
-    secDrag.targetIdx = target;
+    rowDrag.targetIdx = target;
     const shift = heights[startIdx] + 6;
     rows.forEach((r, i) => {
       if (i === startIdx) return;
@@ -1068,17 +1142,13 @@ function wireCardPointer(root) {
     });
   });
   const endDrag = (e) => {
-    if (!secDrag || (e.pointerId !== undefined && e.pointerId !== secDrag.pointerId)) return;
-    const { rows, startIdx, targetIdx } = secDrag;
-    secDrag = null;
+    if (!rowDrag || (e.pointerId !== undefined && e.pointerId !== rowDrag.pointerId)) return;
+    const { rows, startIdx, targetIdx, onDrop } = rowDrag;
+    rowDrag = null;
     ui.suppressClickUntil = Date.now() + 400;
     rows.forEach((r) => { r.style.transform = ''; r.classList.remove('dragging'); });
     if (targetIdx === startIdx) return;
-    const song = songById(ui.view.songId);
-    if (!song) return;
-    const [moved] = song.sections.splice(startIdx, 1);
-    song.sections.splice(targetIdx, 0, moved);
-    save();
+    onDrop(startIdx, targetIdx);
     buzz(10);
     renderLibrary(root);
   };
@@ -1087,7 +1157,7 @@ function wireCardPointer(root) {
   // Swallow the click that follows a drag / key pick before app delegation.
   root.addEventListener('click', (e) => {
     if (Date.now() < (ui.suppressClickUntil || 0)
-      && e.target.closest && e.target.closest('.v184-sec-row, .v186-key-suggest')) {
+      && e.target.closest && e.target.closest('.v184-sec-row, .v186-key-suggest, [data-song-row]')) {
       e.stopPropagation();
       e.preventDefault();
     }
@@ -1127,13 +1197,23 @@ export function handleLibraryAction(action, el, rerender) {
   }
   if (action === 'folder-back') {
     ui.folderOpen = false;
+    ui.renameOpen = null; ui.renameError = '';
     rerender();
+  } else if (action === 'rename-collection') {
+    ui.renameOpen = el.dataset.id;
+    ui.renameError = '';
+    rerender();
+    const input = document.querySelector('[data-rename-input]');
+    if (input) { input.focus(); input.select(); }
+  } else if (action === 'song-drag-handle') {
+    // Drag is pointer-driven (see wireCardPointer); click alone does nothing.
   } else if (action === 'open-collection') {
     ui.folderOpen = true;
     ui.view = { type: 'main' };
     ui.filter = el.dataset.id;
     ui.search = '';
     ui.addSongOpen = false;
+    ui.renameOpen = null; ui.renameError = '';
     rerender();
     window.scrollTo({ top: 0 });
   } else if (action === 'toggle-filter') {

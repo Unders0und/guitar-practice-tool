@@ -85,7 +85,49 @@ export function collectionById(id) {
 export function songsInCollection(id) {
   const smart = SMART_COLLECTIONS.find((c) => c.id === id);
   if (smart) return state.songs.filter(smart.test);
-  return state.songs.filter((s) => s.collectionIds.includes(id));
+  const members = state.songs.filter((s) => s.collectionIds.includes(id));
+  // v187 manual order: collection.songOrder (lazy — absent until first
+  // drag, then display order at that moment becomes the stored order).
+  // Members not in songOrder (added later, any path) append in library
+  // order; stale ids in songOrder are ignored.
+  const col = state.collections.find((c) => c.id === id);
+  if (!col || !Array.isArray(col.songOrder) || !col.songOrder.length) return members;
+  const rank = new Map(col.songOrder.map((sid, i) => [sid, i]));
+  return members
+    .map((song, i) => [song, i])
+    .sort((a, b) => (rank.get(a[0].id) ?? 1e9 + a[1]) - (rank.get(b[0].id) ?? 1e9 + b[1]))
+    .map(([song]) => song);
+}
+
+// v187: persist a playlist's manual song order (prunes stale ids,
+// appends any members missing from the given order).
+export function reorderCollection(id, orderedIds) {
+  const col = state.collections.find((c) => c.id === id);
+  if (!col) return;
+  const memberIds = new Set(
+    state.songs.filter((s) => s.collectionIds.includes(id)).map((s) => s.id));
+  const seen = new Set();
+  col.songOrder = [];
+  for (const sid of orderedIds) {
+    if (memberIds.has(sid) && !seen.has(sid)) { seen.add(sid); col.songOrder.push(sid); }
+  }
+  for (const sid of memberIds) if (!seen.has(sid)) col.songOrder.push(sid);
+  save();
+}
+
+// v187: rename a playlist. Everything internal keys off id; only
+// Spotify Push/Import matches by name. Duplicate names (trimmed,
+// case-insensitive, incl. smart collections) are refused.
+export function renameCollection(id, name) {
+  const col = state.collections.find((c) => c.id === id);
+  const clean = String(name || '').trim();
+  if (!col || !clean) return { ok: false, reason: 'empty' };
+  const dupe = [...SMART_COLLECTIONS, ...state.collections]
+    .some((c) => c.id !== id && c.name.trim().toLowerCase() === clean.toLowerCase());
+  if (dupe) return { ok: false, reason: 'duplicate' };
+  col.name = clean;
+  save();
+  return { ok: true };
 }
 
 export function songById(id) {
@@ -147,7 +189,11 @@ export function addSong({
   };
   if (collectionId === 'ear-in-progress') song.earCopy = 'in-progress';
   if (collectionId === 'ear-completed') song.earCopy = 'completed';
-  if (collectionId && !isSmartCollection(collectionId)) song.collectionIds.push(collectionId);
+  if (collectionId && !isSmartCollection(collectionId)) {
+    song.collectionIds.push(collectionId);
+    const col = state.collections.find((c) => c.id === collectionId);
+    if (col && Array.isArray(col.songOrder)) col.songOrder.push(song.id);
+  }
   state.songs.push(song);
   save();
   return song;
@@ -163,16 +209,26 @@ export function updateSong(id, patch) {
 
 export function deleteSong(id) {
   state.songs = state.songs.filter((s) => s.id !== id);
+  for (const col of state.collections) {
+    if (Array.isArray(col.songOrder)) col.songOrder = col.songOrder.filter((x) => x !== id);
+  }
   save();
 }
 
 export function toggleSongCollection(songId, collectionId) {
   const song = songById(songId);
   if (!song) return;
+  const col = state.collections.find((c) => c.id === collectionId);
   if (song.collectionIds.includes(collectionId)) {
     song.collectionIds = song.collectionIds.filter((id) => id !== collectionId);
+    if (col && Array.isArray(col.songOrder)) {
+      col.songOrder = col.songOrder.filter((x) => x !== songId);
+    }
   } else {
     song.collectionIds.push(collectionId);
+    if (col && Array.isArray(col.songOrder) && !col.songOrder.includes(songId)) {
+      col.songOrder.push(songId);
+    }
   }
   save();
 }

@@ -1972,3 +1972,18 @@ textarea { resize: none; }
 .v184-sec-row { transition: transform .15s ease; }
 .v184-sec-row.dragging { position: relative; z-index: 5; transition: none;
   border-color: var(--accent); box-shadow: 0 8px 22px rgba(0,0,0,.45); cursor: grabbing; }
+
+/* ===== v187: playlist rename + drag-reorder songs ===== */
+.rename-playlist { color: var(--muted); }
+.v187-rename-wrap { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.v187-rename-input { font-size: 1.05rem; font-weight: 700; padding: 6px 10px; }
+.v187-rename-warn { font-size: .72rem; color: #e9c46a; }
+.v187-rename-error { font-size: .72rem; color: #ff5c7a; }
+.v187-song-drag-handle { background: none; border: 0; color: var(--muted);
+  font-size: 1rem; line-height: 1; padding: 8px 4px; margin: -8px -4px -8px -6px;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  flex-shrink: 0; align-self: center; }
+.song-row-wrap { transition: transform .15s ease; }
+.song-row-wrap.dragging { position: relative; z-index: 5; transition: none; cursor: grabbing; }
+.song-row-wrap.dragging .lib-song-row { border-color: var(--accent);
+  box-shadow: 0 8px 22px rgba(0,0,0,.45); }

@@ -1,6 +1,13 @@
 # Roadmap (Andrew, 2026-12-13)
 
 ## Done same night
+- Playlist rename + drag-reorder songs (v187, 2026-12-16): Rename in
+  playlist header (custom + core; core shows Spotify name-match warning;
+  inline input, blur/Enter saves, Esc/empty cancels, duplicates refused
+  with notice). Songs drag by ≡ handle (v186 mechanics) in Manual sort —
+  now the default; handles hide under other sorts/search/filter/select.
+  Order stored per playlist (collection.songOrder, lazy migration),
+  Play all follows it.
 - Key autocomplete + drag-reorder sections (v186, 2026-12-16): Fields Key
   suggests library keys first, then common major/minor, tap fills+saves,
   typing filters; section rows drag by ≡ handle (touch pointer events,
@@ -106,7 +113,7 @@
 - Cool inspiring pictures in the app
 
 ### Medium (a focused session each)
-- Improve playlist management (delete playlist button done v183, custom only)
+- Improve playlist management (delete v183 custom-only; rename + drag-reorder songs v187)
 - Continue improving Spotify integration
 - Library redesign / theme & layout rethink
 - Auto metadata on add — key/BPM/genre auto-fill, chords/tab links, bulk fill
@@ -116,8 +123,6 @@
 - Better calendar (from old app, 2026-12-16) — practice calendar: day navigation, month view, year grid, weekly counter
 - Lick editor (from old app) — tab-grid notation, beats, per-lick tuning/notes
 - Chord diagrams (from old app) — dot/barre/open-mute editor + library
-- Rename playlist
-- Drag-reorder songs in a playlist (sections done v186)
 - Saved tunings list (Manage Tunings) + tuning autocomplete (key autocomplete done v186)
 - Global notepads — Creation, Fretboard Mastery, Tone Notes
 
