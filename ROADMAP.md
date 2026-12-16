@@ -1,6 +1,10 @@
 # Roadmap (Andrew, 2026-12-13)
 
 ## Done same night
+- Key autocomplete + drag-reorder sections (v186, 2026-12-16): Fields Key
+  suggests library keys first, then common major/minor, tap fills+saves,
+  typing filters; section rows drag by ≡ handle (touch pointer events,
+  others shift, drop persists). Drag-reorder songs still pending.
 - Song card rebuilt in old Guitar Journal structure (v184, 2026-12-16):
   header + always-visible section progress bar (width = section/duration,
   learned green, double-tap ☐ toggles) + meta chips + quiet Playlists row
@@ -113,8 +117,8 @@
 - Lick editor (from old app) — tab-grid notation, beats, per-lick tuning/notes
 - Chord diagrams (from old app) — dot/barre/open-mute editor + library
 - Rename playlist
-- Drag-reorder songs in a playlist; drag-reorder sections
-- Saved tunings list (Manage Tunings) + tuning/key autocomplete
+- Drag-reorder songs in a playlist (sections done v186)
+- Saved tunings list (Manage Tunings) + tuning autocomplete (key autocomplete done v186)
 - Global notepads — Creation, Fretboard Mastery, Tone Notes
 
 ## Big (multi-session, needs care)

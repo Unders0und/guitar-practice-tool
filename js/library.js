@@ -681,6 +681,48 @@ function genreChipBox(song) {
   </div>`;
 }
 
+// Key autocomplete (v186, old mechanics + common keys): suggestions from
+// keys already used in the library first, then common major/minor keys.
+// Tap fills + saves; typing filters.
+const COMMON_KEYS = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
+  .flatMap((r) => [r, `${r}m`]);
+
+function keySuggestions(query) {
+  const q = String(query || '').trim().toLowerCase();
+  const library = [...new Set(state.songs.map((x) => (x.key || '').trim()).filter(Boolean))];
+  const seen = new Set(library);
+  const all = [...library, ...COMMON_KEYS.filter((k) => !seen.has(k))];
+  if (!q) return all.slice(0, 18);
+  const starts = all.filter((k) => k.toLowerCase().startsWith(q));
+  const includes = all.filter((k) => !k.toLowerCase().startsWith(q) && k.toLowerCase().includes(q));
+  return [...starts, ...includes].slice(0, 12);
+}
+
+function keyFieldRow(song) {
+  return `<label class="field-row v186-key-row">
+    <span class="field-label">Key</span>
+    <input class="text-input field-input" type="text" data-field="key" data-key-input
+      value="${esc(song.key)}" placeholder="Cm" autocomplete="off">
+    <div class="v186-key-suggestions" hidden></div>
+  </label>`;
+}
+
+function updateKeySuggestionBox(input) {
+  const box = input.closest('.v186-key-row')?.querySelector('.v186-key-suggestions');
+  if (!box) return;
+  const list = keySuggestions(input.value)
+    .filter((k) => k !== input.value.trim());
+  if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = list.map((k) => `<button type="button" class="v186-key-suggest"
+    data-action="key-pick" data-value="${esc(k)}">${esc(k)}</button>`).join('');
+  box.hidden = false;
+}
+
+function hideKeySuggestionBox(input) {
+  const box = input.closest('.v186-key-row')?.querySelector('.v186-key-suggestions');
+  if (box) box.hidden = true;
+}
+
 // --- Song card helpers (v184: old Guitar Journal structure) ---
 
 function parseClock(v) {
@@ -772,6 +814,8 @@ function sectionRow(sec, idx) {
     </div>`;
   }
   return `<div class="v184-sec-row" data-action="open-book" data-id="${sec.id}">
+    <button class="v186-drag-handle" data-action="section-drag-handle" data-id="${sec.id}"
+      aria-label="Drag to reorder" title="Drag to reorder">≡</button>
     <span class="v184-sec-name">${esc(sec.name || `Section ${idx + 1}`)}${sectionHasContent(sec) ? ' <span class="v184-page-mark">📄</span>' : ''}</span>
     <span class="v184-sec-time">${esc(sec.start || '--:--')}–${esc(sec.end || '--:--')}</span>
     ${check}${del}
@@ -873,7 +917,7 @@ function songView(songId, from) {
     } else if (tab === 'fields') {
       panel = `<div class="field-grid">
           ${fieldRow('Tuning', 'tuning', song.tuning, 'placeholder="EADGBE, Drop D…"')}
-          ${fieldRow('Key', 'key', song.key, 'placeholder="Cm"')}
+          ${keyFieldRow(song)}
           ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
           ${fieldRow('Duration', 'durationText', fmtClock(songDurationSec(song)), 'placeholder="3:30" inputmode="numeric"')}
         </div>
@@ -942,7 +986,116 @@ export function openSongInLibrary(id) {
   resetCardUi();
 }
 
+// v186 pointer wiring on the persistent #view root (wired once):
+// key-suggestion focus/pick and touch drag-reorder of section rows.
+let secDrag = null;
+
+function wireCardPointer(root) {
+  if (root.dataset.v186Wired) return;
+  root.dataset.v186Wired = '1';
+
+  root.addEventListener('focusin', (e) => {
+    if (e.target.dataset && e.target.dataset.keyInput !== undefined
+      && Date.now() >= (ui.keySuggestSuppressUntil || 0)) {
+      updateKeySuggestionBox(e.target);
+    }
+  });
+  root.addEventListener('focusout', (e) => {
+    if (e.target.dataset && e.target.dataset.keyInput !== undefined) {
+      const input = e.target;
+      setTimeout(() => hideKeySuggestionBox(input), 150);
+    }
+  });
+  // Pick on pointerdown (old app used mousedown) so blur doesn't eat the tap.
+  root.addEventListener('pointerdown', (e) => {
+    const pick = e.target.closest && e.target.closest('.v186-key-suggest');
+    if (pick) {
+      e.preventDefault();
+      const v = ui.view;
+      if (v.type !== 'song') return;
+      updateSong(v.songId, { key: pick.dataset.value });
+      buzz(10);
+      ui.keySuggestSuppressUntil = Date.now() + 400;
+      ui.suppressClickUntil = Date.now() + 400;
+      renderLibrary(root);
+      const input = root.querySelector('[data-key-input]');
+      if (input) input.focus();
+      return;
+    }
+    const handle = e.target.closest && e.target.closest('.v186-drag-handle');
+    if (!handle || ui.view.type !== 'song') return;
+    const row = handle.closest('.v184-sec-row');
+    const rows = [...root.querySelectorAll('.v184-sec-row:not(.editing)')];
+    const startIdx = rows.indexOf(row);
+    if (startIdx < 0 || rows.length < 2) return;
+    e.preventDefault();
+    const rects = rows.map((r) => r.getBoundingClientRect());
+    const heights = rows.map((r, i) => rects[i].height || r.offsetHeight || 44);
+    let tops = rects.map((r) => r.top);
+    if (tops.every((t) => t === tops[0])) {
+      let acc = 0;
+      tops = heights.map((h) => { const t = acc; acc += h + 6; return t; });
+    }
+    secDrag = {
+      rows, heights, tops, startIdx, targetIdx: startIdx,
+      startY: e.clientY, pointerId: e.pointerId,
+    };
+    row.classList.add('dragging');
+    try { handle.setPointerCapture(e.pointerId); } catch { /* jsdom */ }
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!secDrag || e.pointerId !== secDrag.pointerId) return;
+    e.preventDefault();
+    const { rows, heights, tops, startIdx } = secDrag;
+    const dy = e.clientY - secDrag.startY;
+    rows[startIdx].style.transform = `translateY(${dy}px)`;
+    const center = tops[startIdx] + dy + heights[startIdx] / 2;
+    let target = startIdx;
+    rows.forEach((r, i) => {
+      if (i === startIdx) return;
+      const c = tops[i] + heights[i] / 2;
+      if (i > startIdx && center > c) target = Math.max(target, i);
+      if (i < startIdx && center < c) target = Math.min(target, i);
+    });
+    secDrag.targetIdx = target;
+    const shift = heights[startIdx] + 6;
+    rows.forEach((r, i) => {
+      if (i === startIdx) return;
+      let t = '';
+      if (startIdx < target && i > startIdx && i <= target) t = `translateY(${-shift}px)`;
+      if (startIdx > target && i >= target && i < startIdx) t = `translateY(${shift}px)`;
+      r.style.transform = t;
+    });
+  });
+  const endDrag = (e) => {
+    if (!secDrag || (e.pointerId !== undefined && e.pointerId !== secDrag.pointerId)) return;
+    const { rows, startIdx, targetIdx } = secDrag;
+    secDrag = null;
+    ui.suppressClickUntil = Date.now() + 400;
+    rows.forEach((r) => { r.style.transform = ''; r.classList.remove('dragging'); });
+    if (targetIdx === startIdx) return;
+    const song = songById(ui.view.songId);
+    if (!song) return;
+    const [moved] = song.sections.splice(startIdx, 1);
+    song.sections.splice(targetIdx, 0, moved);
+    save();
+    buzz(10);
+    renderLibrary(root);
+  };
+  root.addEventListener('pointerup', endDrag);
+  root.addEventListener('pointercancel', endDrag);
+  // Swallow the click that follows a drag / key pick before app delegation.
+  root.addEventListener('click', (e) => {
+    if (Date.now() < (ui.suppressClickUntil || 0)
+      && e.target.closest && e.target.closest('.v184-sec-row, .v186-key-suggest')) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
+}
+
 export function renderLibrary(root) {
+  wireCardPointer(root);
   const v = ui.view;
   if (v.type === 'song') root.innerHTML = songView(v.songId, v.from);
   else if (v.type === 'search') root.innerHTML = searchView();
@@ -1254,7 +1407,14 @@ export function handleLibraryAction(action, el, rerender) {
       } else {
         ui.lastCheckTap = { id: el.dataset.id, at: now };
       }
+    } else if (action === 'key-pick') {
+      updateSong(song.id, { key: el.dataset.value });
+      buzz(10);
+      rerender();
+    } else if (action === 'section-drag-handle') {
+      // Drag is pointer-driven (see wireCardPointer); click alone does nothing.
     } else if (action === 'open-book') {
+      if (Date.now() < (ui.suppressClickUntil || 0)) return;
       const idx = song.sections.findIndex((x) => x.id === el.dataset.id);
       if (idx >= 0) {
         ensureBlocks(song.sections[idx]);
@@ -1392,6 +1552,7 @@ export function handleLibraryInput(el, rerender) {
     }
     if (song && el.dataset && el.dataset.field && el.dataset.field !== 'durationText') {
       updateSong(song.id, { [el.dataset.field]: el.value });
+      if (el.dataset.keyInput !== undefined) updateKeySuggestionBox(el);
       return;
     }
   }
