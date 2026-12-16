@@ -623,6 +623,28 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 .v188-hit { pointer-events: all; }
 .v189-head-hit { cursor: pointer; }
 
+/* ===== v195: saved tunings modal (old app, no chips) ===== */
+.v195-tuning-row { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.field-grid .v195-tuning-row { flex-direction: column; align-items: stretch; }
+.v195-tuning-value { color: #5a9fd4; font-size: .95rem; padding: 4px 0; }
+.v195-tuning-value.placeholder { color: var(--dim); }
+.v195-tuning-chev { position: absolute; right: 12px; bottom: 10px; color: var(--dim); }
+.v195-tuning-row { position: relative; }
+.v195-modal-backdrop { position: fixed; inset: 0; z-index: 300; background: rgba(4,4,10,.72); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.v195-modal { width: 100%; max-width: 380px; max-height: calc(100dvh - 80px); overflow-y: auto; background: #10101a; border: 1px solid #33334d; border-radius: 14px; padding: 16px; animation: fold-in .2s ease; }
+.v195-modal-title { font-weight: 700; font-size: 1rem; margin-bottom: 8px; }
+.v195-tuning-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 4px; border-bottom: 1px solid #1c1c28; cursor: pointer; font-size: .95rem; }
+.v195-tuning-item.current { color: #5a9fd4; }
+.v195-tuning-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v195-tuning-del { background: none; border: 0; color: var(--dim); font-size: .9rem; padding: 6px 10px; cursor: pointer; flex-shrink: 0; }
+.v195-tuning-error { color: #ff5c7a; font-size: .82rem; margin-top: 8px; }
+.v195-tuning-add { display: flex; gap: 8px; margin-top: 12px; }
+.v195-tuning-add .text-input { flex: 1; min-width: 0; }
+.v195-tuning-add-btn { flex-shrink: 0; }
+.v195-modal-foot { display: flex; justify-content: space-between; margin-top: 14px; }
+.v195-modal-quiet { background: none; border: 0; color: var(--dim); font-size: .9rem; padding: 8px 6px; cursor: pointer; }
+.v195-modal-quiet.done { color: var(--text); font-weight: 700; }
+
 /* ===== Practice / player ===== */
 .mini-chip { font-weight: 700; letter-spacing: .03em; border: 1px solid var(--border); }
 .mini-chip.key-chip { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent-2) 45%, transparent); }

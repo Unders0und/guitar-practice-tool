@@ -36,4 +36,5 @@ export const ui = {
   chordPicker: false, chordQuery: '', // v188 chord picker
   chordEdit: null, // v188 {blockIndex|null, draft}
   lastCheckTap: { id: null, at: 0 },
+  tuningsOpen: false, tuningsError: '', // v195 Manage Tunings modal
 };

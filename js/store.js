@@ -269,10 +269,28 @@ export function jamSong() {
   return songsInCollection('jam').find((s) => s.id === id) || null;
 }
 
+// v195 saved tunings (old app): seeded once when absent — tunings
+// already used in the library first (case-insensitive dedupe, library
+// spelling wins), then the old defaults. An intentionally emptied
+// list ([]) stays empty.
+export const DEFAULT_TUNINGS = ['EADGBE', 'Drop D', 'DADGBE', 'Open G', 'Half Step Down'];
+export function seedTunings(songs) {
+  const out = []; const seen = new Set();
+  const push = (t) => {
+    const clean = String(t || '').trim();
+    if (!clean || seen.has(clean.toLowerCase())) return;
+    seen.add(clean.toLowerCase()); out.push(clean);
+  };
+  for (const song of songs || []) push(song.tuning);
+  for (const t of DEFAULT_TUNINGS) push(t);
+  return out;
+}
+
 function load() {
   const fresh = {
     focus: null, focusPickedDate: null, crossed: [], touches: {}, notes: [],
     songs: [], collections: seedCollections(), lastPracticeSongId: null, weekSetup: {},
+    tunings: null,
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -289,6 +307,7 @@ function load() {
         if (!song.practice) song.practice = { a: null, b: null, speed: 1, loop: false };
       }
       if (!('lastPracticeSongId' in s)) s.lastPracticeSongId = null;
+      if (!Array.isArray(s.tunings)) s.tunings = seedTunings(s.songs);
       if (!s.weekSetup || typeof s.weekSetup !== 'object') s.weekSetup = {};
       // Migrate pre-TAPPING shelves: playable mirrors the rotation
       // repertoire (REI/JW/RHYTHM/SPEED/TAPPING) plus Jam, and Working
@@ -304,6 +323,7 @@ function load() {
       return s;
     }
   } catch { /* corrupted state -> start clean */ }
+  fresh.tunings = seedTunings(fresh.songs);
   return fresh;
 }
 

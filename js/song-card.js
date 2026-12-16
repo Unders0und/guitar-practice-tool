@@ -73,6 +73,69 @@ function keyFieldRow(song) {
   </label>`;
 }
 
+// Saved tunings (v195, old app modal — no chips): Fields row is a
+// tappable display; modal lists state.tunings, tap applies, ✕ removes
+// from the saved list only (songs keep their tuning).
+function tuningFieldRow(song) {
+  return `<button type="button" class="field-row v195-tuning-row" data-action="tunings-open">
+    <span class="field-label">Tuning</span>
+    <span class="v195-tuning-value${song.tuning ? '' : ' placeholder'}">${esc(song.tuning || 'Choose tuning')}</span>
+    <span class="v195-tuning-chev">›</span>
+  </button>`;
+}
+
+function tuningsModal(song) {
+  if (!ui.tuningsOpen) return '';
+  const list = Array.isArray(state.tunings) ? state.tunings : [];
+  const rows = list.map((t) => {
+    const current = t === song.tuning;
+    return `<div class="v195-tuning-item${current ? ' current' : ''}"
+        data-action="tuning-pick" data-value="${esc(t)}">
+      <span class="v195-tuning-name">${esc(t)}${current ? ' ✓' : ''}</span>
+      <button type="button" class="v195-tuning-del" data-action="tuning-delete"
+        data-value="${esc(t)}" aria-label="Remove ${esc(t)} from saved tunings">✕</button>
+    </div>`;
+  }).join('') || '<p class="empty-line small">No saved tunings yet.</p>';
+  return `<div class="v195-modal-backdrop" data-action="tunings-close">
+    <div class="v195-modal" data-action="tunings-modal" role="dialog" aria-label="Manage Tunings">
+      <div class="v195-modal-title">Manage Tunings</div>
+      <div class="v195-tuning-list">${rows}</div>
+      ${ui.tuningsError ? `<p class="v195-tuning-error">${esc(ui.tuningsError)}</p>` : ''}
+      <div class="v195-tuning-add">
+        <input class="text-input" type="text" data-tuning-add placeholder="New tuning…"
+          autocomplete="off" enterkeyhint="done">
+        <button type="button" class="accent-btn v195-tuning-add-btn" data-action="tuning-add">Add</button>
+      </div>
+      <div class="v195-modal-foot">
+        <button type="button" class="v195-modal-quiet" data-action="tuning-clear">Clear</button>
+        <button type="button" class="v195-modal-quiet done" data-action="tunings-close">Done</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function commitTuningAdd(root, rerender) {
+  const input = root.querySelector('[data-tuning-add]');
+  const song = songById(ui.view.songId);
+  if (!input || !song) return;
+  const name = input.value.trim();
+  if (!name) return;
+  if (!Array.isArray(state.tunings)) state.tunings = [];
+  if (state.tunings.some((t) => t.toLowerCase() === name.toLowerCase())) {
+    ui.tuningsError = `"${name}" is already saved`;
+    rerender();
+    const again = root.querySelector('[data-tuning-add]');
+    if (again) { again.focus(); again.select(); }
+    return;
+  }
+  state.tunings.push(name);
+  ui.tuningsError = '';
+  ui.tuningsOpen = false;
+  updateSong(song.id, { tuning: name }); // saves state incl. tunings
+  buzz(10);
+  rerender();
+}
+
 function updateKeySuggestionBox(input) {
   const box = input.closest('.v186-key-row')?.querySelector('.v186-key-suggestions');
   if (!box) return;
@@ -468,6 +531,7 @@ export function resetCardUi() {
   ui.bookPage = null;
   ui.deleteConfirm = false;
   ui.lickEdit = null; ui.chordEdit = null; ui.chordPicker = false; ui.chordQuery = '';
+  ui.tuningsOpen = false; ui.tuningsError = '';
 }
 
 export function songView(songId, from) {
@@ -515,7 +579,7 @@ export function songView(songId, from) {
           placeholder="Pocket-amp patch…">${esc(song.tone)}</textarea>`;
     } else if (tab === 'fields') {
       panel = `<div class="field-grid">
-          ${fieldRow('Tuning', 'tuning', song.tuning, 'placeholder="EADGBE, Drop D…"')}
+          ${tuningFieldRow(song)}
           ${keyFieldRow(song)}
           ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
           ${fieldRow('Duration', 'durationText', fmtClock(songDurationSec(song)), 'placeholder="3:30" inputmode="numeric"')}
@@ -557,7 +621,8 @@ export function songView(songId, from) {
       <button class="bar-back-pill" data-action="back-list">‹ ${esc(fromName)}</button>
       <button class="accent-btn practice-song-btn" data-action="practice-song" data-id="${song.id}">▶ Practice</button>
       ${deleteBlock}
-    </div>`;
+    </div>
+    ${tuningsModal(song)}`;
 }
 
 // Cross-tab entry (Notes -> song card). Back lands on All Songs.
@@ -609,6 +674,10 @@ export function wireLibraryPointer(root, rerender) {
     }
   });
   root.addEventListener('keydown', (e) => {
+    if (e.target.dataset && e.target.dataset.tuningAdd !== undefined) {
+      if (e.key === 'Enter') { e.preventDefault(); commitTuningAdd(root, rerender); }
+      return;
+    }
     if (!e.target.dataset || e.target.dataset.renameInput === undefined) return;
     if (e.key === 'Enter') { e.preventDefault(); commitRename(root, e.target, rerender); }
     else if (e.key === 'Escape') {
@@ -765,6 +834,37 @@ export function handleCardAction(action, el, rerender) {
     } else {
       ui.lastCheckTap = { id: el.dataset.id, at: now };
     }
+  } else if (action === 'tunings-open') {
+    ui.tuningsOpen = true;
+    ui.tuningsError = '';
+    rerender();
+  } else if (action === 'tunings-close') {
+    ui.tuningsOpen = false;
+    ui.tuningsError = '';
+    rerender();
+  } else if (action === 'tunings-modal') {
+    // Clicks inside the modal that hit no control: don't fall through
+    // to the backdrop's close action.
+  } else if (action === 'tuning-pick') {
+    updateSong(song.id, { tuning: el.dataset.value });
+    ui.tuningsOpen = false;
+    ui.tuningsError = '';
+    buzz(10);
+    rerender();
+  } else if (action === 'tuning-delete') {
+    // Saved list only — songs using it keep their tuning.
+    if (Array.isArray(state.tunings)) {
+      state.tunings = state.tunings.filter((t) => t !== el.dataset.value);
+      save();
+    }
+    rerender();
+  } else if (action === 'tuning-add') {
+    commitTuningAdd(document, rerender);
+  } else if (action === 'tuning-clear') {
+    updateSong(song.id, { tuning: '' });
+    ui.tuningsOpen = false;
+    ui.tuningsError = '';
+    rerender();
   } else if (action === 'key-pick') {
     updateSong(song.id, { key: el.dataset.value });
     buzz(10);
