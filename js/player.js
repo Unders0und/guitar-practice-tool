@@ -17,6 +17,10 @@ let wantPlay = false;
 let pendingSeek = null;
 let onExpand = null;
 let bar = null;
+let watchdog = null;
+let advancedForVid = null;
+let lastTime = -1;
+let stallTicks = 0;
 
 function current() {
   return queue.index >= 0 ? songById(queue.ids[queue.index]) : null;
@@ -89,10 +93,38 @@ function loadApi() {
   return apiPromise;
 }
 
+function advanceFromEnd() {
+  if (advancedForVid === loadedVid) return;
+  advancedForVid = loadedVid;
+  step(1, true);
+}
+
+// YouTube sometimes never fires ENDED (video sits frozen ~1s before the
+// end, state PAUSED/BUFFERING), which dead-ends Play all. Watchdog:
+// while a queue song should be playing, advance when time reaches the
+// end OR stalls near the end.
+function startWatchdog() {
+  if (watchdog) return;
+  watchdog = setInterval(() => {
+    if (!yt || !ytReady || !current() || !wantPlay) return;
+    if (!yt.getDuration || !yt.getCurrentTime) return;
+    const dur = yt.getDuration() || 0;
+    const t = yt.getCurrentTime() || 0;
+    if (!dur || t <= 0) return;
+    if (t >= dur - 0.35) { advanceFromEnd(); return; }
+    if (t > dur - 2.5 && Math.abs(t - lastTime) < 0.05) {
+      stallTicks += 1;
+      if (stallTicks >= 4) { stallTicks = 0; advanceFromEnd(); return; }
+    } else stallTicks = 0;
+    lastTime = t;
+  }, 500);
+}
+
 async function ensurePlayer(videoId) {
   await loadApi();
   if (yt && ytReady) {
     loadedVid = videoId;
+    advancedForVid = null;
     if (wantPlay) yt.loadVideoById(videoId);
     else yt.cueVideoById(videoId);
     return;
@@ -128,7 +160,8 @@ async function ensurePlayer(videoId) {
           pendingSeek = null;
           if (Math.abs((yt.getCurrentTime() || 0) - target) > 2) yt.seekTo(target, true);
         }
-        if (e.data === window.YT.PlayerState.ENDED) step(1, true);
+        if (e.data === window.YT.PlayerState.ENDED) advanceFromEnd();
+        if (e.data === window.YT.PlayerState.PLAYING) startWatchdog();
         renderBar();
       },
     },
@@ -136,6 +169,7 @@ async function ensurePlayer(videoId) {
 }
 
 async function loadCurrent(autoplay) {
+  lastTime = -1; stallTicks = 0;
   const song = current();
   renderBar();
   if (!song) return;
