@@ -273,6 +273,12 @@ export function jamSong() {
 // already used in the library first (case-insensitive dedupe, library
 // spelling wins), then the old defaults. An intentionally emptied
 // list ([]) stays empty.
+export const DEFAULT_TUNING = 'EADGBE';
+// v196: empty tuning means standard — effective tuning defaults to
+// EADGBE everywhere it is shown/matched; stored '' is never rewritten.
+export function effectiveTuning(song) {
+  return String((song && song.tuning) || '').trim() || DEFAULT_TUNING;
+}
 export const DEFAULT_TUNINGS = ['EADGBE', 'Drop D', 'DADGBE', 'Open G', 'Half Step Down'];
 export function seedTunings(songs) {
   const out = []; const seen = new Set();

@@ -2,7 +2,7 @@
 // sections overlay + current section, source panel, player sheet, notes page.
 // Registers view callbacks into practice-state hooks for the engine.
 
-import { state, songById, updateSong } from './store.js';
+import { state, songById, updateSong, effectiveTuning } from './store.js';
 import { formatDuration } from './search.js';
 import {
   ui, player, hooks, esc, currentSong, practiceOf, defaultAudio,
@@ -240,7 +240,7 @@ function playerHtml(song) {
   const p = practiceOf(song);
   const audio = { ...defaultAudio(), ...(song.audio || {}) };
   const chips = [
-    song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
+    `<span class="mini-chip">${esc(effectiveTuning(song))}</span>`,
     song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
     song.bpm ? `<span class="mini-chip">${esc(song.bpm)} BPM</span>` : '',
   ].join('');

@@ -4,7 +4,7 @@
 
 import {
   state, save, uid, collectionById, songById, updateSong, deleteSong,
-  toggleSongCollection, renameCollection, reorderCollection,
+  toggleSongCollection, renameCollection, reorderCollection, effectiveTuning,
 } from './store.js';
 import { deleteAudio } from './audio-store.js';
 import { ui, esc, buzz } from './library-ui.js';
@@ -79,7 +79,7 @@ function keyFieldRow(song) {
 function tuningFieldRow(song) {
   return `<button type="button" class="field-row v195-tuning-row" data-action="tunings-open">
     <span class="field-label">Tuning</span>
-    <span class="v195-tuning-value${song.tuning ? '' : ' placeholder'}">${esc(song.tuning || 'Choose tuning')}</span>
+    <span class="v195-tuning-value">${esc(effectiveTuning(song))}</span>
     <span class="v195-tuning-chev">›</span>
   </button>`;
 }
@@ -88,7 +88,7 @@ function tuningsModal(song) {
   if (!ui.tuningsOpen) return '';
   const list = Array.isArray(state.tunings) ? state.tunings : [];
   const rows = list.map((t) => {
-    const current = t === song.tuning;
+    const current = t === effectiveTuning(song);
     return `<div class="v195-tuning-item${current ? ' current' : ''}"
         data-action="tuning-pick" data-value="${esc(t)}">
       <span class="v195-tuning-name">${esc(t)}${current ? ' ✓' : ''}</span>
@@ -543,7 +543,7 @@ export function songView(songId, from) {
   const keyBpm = [song.key, song.bpm ? `${song.bpm} BPM` : ''].filter(Boolean).join(' · ');
   const chips = [
     keyBpm ? `<button class="v184-chip keybpm" data-action="meta-fields">${esc(keyBpm)}</button>` : '',
-    song.tuning ? `<button class="v184-chip tuning" data-action="meta-fields">${esc(song.tuning)}</button>` : '',
+    `<button class="v184-chip tuning" data-action="meta-fields">${esc(effectiveTuning(song))}</button>`,
     ...genreList(song).map((g) => `<button class="v184-chip genre" data-action="meta-fields">${esc(g)}</button>`),
   ].join('') || '<button class="v184-chip add" data-action="meta-fields">＋ key · BPM · tuning</button>';
   const memberNames = state.collections

@@ -4,7 +4,7 @@
 
 import {
   TRACK_COLORS, state, titleCase, categoryColor,
-  addNote, deleteNote, updateNote,
+  addNote, deleteNote, updateNote, effectiveTuning,
 } from './store.js';
 
 const buzz = (ms = 15) => { if (navigator.vibrate) navigator.vibrate(ms); };
@@ -104,7 +104,7 @@ function songNoteSongs() {
     .filter((s) => [s.notes, s.chords, s.key, s.bpm, s.tuning, s.tone]
       .some((v) => String(v || '').trim()))
     .filter((s) => matchesSearch(
-      `${s.title} ${s.artist} ${s.notes} ${s.chords} ${s.key} ${s.bpm} ${s.tuning} ${s.tone}`,
+      `${s.title} ${s.artist} ${s.notes} ${s.chords} ${s.key} ${s.bpm} ${effectiveTuning(s)} ${s.tone}`,
     ))
     .sort((a, b) => a.title.localeCompare(b.title));
 }
@@ -139,7 +139,7 @@ function songNoteCard(song) {
   const chips = [
     song.key && `Key ${song.key}`,
     song.bpm && `${song.bpm} BPM`,
-    song.tuning,
+    effectiveTuning(song),
     song.chords,
     song.tone && `Tone: ${song.tone}`,
   ].filter(Boolean);

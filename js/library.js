@@ -5,6 +5,7 @@
 import {
   state, save, SMART_COLLECTIONS, collectionById, songsInCollection,
   songByYoutubeId, addCollection, deleteCollection, addSong, isSmartCollection,
+  effectiveTuning,
 } from './store.js';
 import { searchSongs, parseSongTitle, formatDuration, scoreSongMatch } from './search.js';
 import {
@@ -243,7 +244,9 @@ function sortedSongs(songs) {
   if (ui.sort === 'manual') return list; // v187: stored playlist order
   const sorters = {
     title: (a, b) => a.title.localeCompare(b.title),
-    artist: byText('artist'), key: byText('key'), tuning: byText('tuning'),
+    artist: byText('artist'), key: byText('key'),
+    tuning: (a, b) => effectiveTuning(a).localeCompare(effectiveTuning(b))
+      || a.title.localeCompare(b.title),
     genre: byText('genre'), bpm: byNum('bpm'), duration: byNum('durationMs'),
     recent: (a, b) => b.createdAt - a.createdAt,
   };
@@ -264,7 +267,7 @@ function applyFilters(songs) {
   return songs.filter((song) => {
     if (f.artist && song.artist !== f.artist) return false;
     if (f.key && song.key !== f.key) return false;
-    if (f.tuning && song.tuning !== f.tuning) return false;
+    if (f.tuning && effectiveTuning(song) !== f.tuning) return false;
     if (f.genre && !genreList(song).includes(f.genre)) return false;
     if (f.bpmMin && !(Number(song.bpm) >= Number(f.bpmMin))) return false;
     if (f.bpmMax && !(Number(song.bpm) <= Number(f.bpmMax))) return false;
@@ -275,7 +278,7 @@ function applyFilters(songs) {
 
 function songRow(song, color = '#05d9e8', draggable = false) {
   const chips = [
-    song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
+    `<span class="mini-chip">${esc(effectiveTuning(song))}</span>`,
     song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
     ...genreList(song).map((g) => `<span class="mini-chip">${esc(g)}</span>`),
   ].join('');
@@ -303,6 +306,10 @@ function distinctValues(field) {
   return [...new Set(state.songs.map((s) => s[field]).filter(Boolean))].sort();
 }
 
+function distinctTunings() {
+  return [...new Set(state.songs.map((s) => effectiveTuning(s)))].sort();
+}
+
 function filterSelect(label, name, values) {
   const current = ui.filters[name];
   return `<label class="filter-field"><span>${label}</span>
@@ -316,7 +323,7 @@ function filterPanel() {
   const f = ui.filters;
   return `<div class="filter-panel compact">
     ${filterSelect('Key', 'key', distinctValues('key'))}
-    ${filterSelect('Tuning', 'tuning', distinctValues('tuning'))}
+    ${filterSelect('Tuning', 'tuning', distinctTunings())}
     ${filterSelect('Genre', 'genre', allGenres())}
     <label class="filter-field"><span>BPM</span>
       <span class="bpm-range">
@@ -379,7 +386,7 @@ function mainView() {
   const q = ui.search.trim().toLowerCase();
   let songs = songsInCollection(selected.id);
   if (q) {
-    songs = songs.filter((x) => [x.title, x.artist, x.tuning, x.key, x.genre]
+    songs = songs.filter((x) => [x.title, x.artist, effectiveTuning(x), x.key, x.genre]
       .some((f) => (f || '').toLowerCase().includes(q)));
   }
   songs = sortedSongs(applyFilters(songs));
