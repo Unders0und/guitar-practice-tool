@@ -1,0 +1,410 @@
+// Practice rendering (split from practice.js v194): picker, attach/finder,
+// sections overlay + current section, source panel, player sheet, notes page.
+// Registers view callbacks into practice-state hooks for the engine.
+
+import { state, songById, updateSong } from './store.js';
+import { formatDuration } from './search.js';
+import {
+  ui, player, hooks, esc, currentSong, practiceOf, defaultAudio,
+  parseTime, formatTime, youtubeIdFromUrl,
+} from './practice-state.js';
+import {
+  getTime, effectiveSpeed, setupPlayer, drawWave, syncUI, bindSeekSurface, el,
+} from './practice-engine.js';
+
+// --- Rendering ---
+
+export function pickerListHtml() {
+  const q = ui.search.trim().toLowerCase();
+  let songs = [...state.songs].sort((a, b) => a.title.localeCompare(b.title));
+  if (q) {
+    songs = songs.filter((s) => [s.title, s.artist]
+      .some((f) => (f || '').toLowerCase().includes(q)));
+  }
+  if (!songs.length) {
+    return `<p class="empty-line">${q ? 'No songs match that search.' : 'No songs yet.'}</p>`;
+  }
+  return `<div class="song-list">${songs.map((s) => `
+    <button class="song-row${s.id === player.songId ? ' current-song' : ''}"
+        data-action="practice-pick" data-id="${s.id}">
+      <span class="song-row-main">
+        <span class="song-row-title">${esc(s.title)}</span>
+        ${s.artist ? `<span class="song-row-artist">${esc(s.artist)}</span>` : ''}
+        ${s.audio && s.audio.kind ? '<span class="song-row-chips"><span class="mini-chip key-chip">▶ audio</span></span>' : ''}
+      </span>
+    </button>`).join('')}</div>`;
+}
+
+function pickerHtml() {
+  return `<div class="picker-panel">
+    <input class="text-input search-input practice-search" type="search"
+      placeholder="Search songs…" value="${esc(ui.search)}" autocomplete="off">
+    <div class="practice-picker-list">${pickerListHtml()}</div>
+  </div>`;
+}
+
+
+function finderHtml(song) {
+  const f = ui.finder;
+  if (f.songId !== song.id || f.status === 'idle') {
+    return `<button class="accent-btn attach-wide" data-action="practice-find-audio">
+      ▶ Find audio on YouTube</button>
+      <p class="attach-hint">Searches “${esc([song.artist, song.title].filter(Boolean).join(' '))}” and ranks by artist, title and duration.</p>`;
+  }
+  if (f.status === 'loading') return '<p class="empty-line">Finding best match on YouTube…</p>';
+  if (f.status === 'error') {
+    return `<p class="attach-error">Search is down right now — the public instances aren't answering.</p>
+      <button class="accent-btn attach-wide" data-action="practice-find-audio">Try again</button>`;
+  }
+  if (!f.results.length) return '<p class="empty-line">No matches found.</p>';
+  const rows = f.results.slice(0, 6).map((r, i) => `
+    <button class="finder-row${i === 0 ? ' best' : ''}" data-action="practice-attach-yt" data-id="${r.videoId}">
+      ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
+      <span class="song-row-main">
+        <span class="song-row-title">${esc(r.title)}</span>
+        <span class="song-row-artist">${esc([r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · '))}</span>
+        ${i === 0 ? '<span class="song-row-chips"><span class="mini-chip official-chip">best match — tap to attach</span></span>' : ''}
+      </span>
+    </button>`).join('');
+  return `<div class="finder-list">${rows}</div>`;
+}
+
+function attachHtml(song) {
+  const audio = { ...defaultAudio(), ...(song.audio || {}) };
+  const sourceYt = !audio.kind ? youtubeIdFromUrl(song.sourceUrl) : null;
+  const current = audio.kind
+    ? `<p class="attach-current">${audio.kind === 'file'
+      ? `♪ ${esc(audio.fileName || 'Audio file')}`
+      : audio.kind === 'youtube' ? '▶ YouTube video' : `♪ ${esc(audio.url || '')}`}
+      <button class="attach-remove" data-action="practice-remove-audio">Remove</button></p>`
+    : '';
+  if (audio.kind && !ui.attachOpen) return '';
+  return `<div class="attach-block">
+    ${player.missingFile ? '<p class="attach-error">That audio file is missing on this device — attach it again.</p>' : ''}
+    ${current}
+    <h2 class="block-heading">${audio.kind ? 'Change audio' : 'Add audio'}</h2>
+    ${sourceYt ? '<button class="accent-btn attach-wide" data-action="practice-use-source">Use source link (YouTube)</button>' : finderHtml(song)}
+    <details class="attach-more">
+      <summary>More ways</summary>
+      <label class="quiet-btn attach-wide file-btn">Pick audio file
+        <input type="file" accept="audio/*" class="practice-file" hidden>
+      </label>
+      <form class="attach-form practice-yt-form">
+        <input class="text-input" type="url" name="url" placeholder="Paste YouTube link"
+          autocomplete="off" inputmode="url">
+        <button class="cancel-btn" type="submit">Attach</button>
+      </form>
+      <form class="attach-form practice-url-form">
+        <input class="text-input" type="url" name="url" placeholder="Paste audio URL (mp3…)"
+          autocomplete="off" inputmode="url">
+        <button class="cancel-btn" type="submit">Attach</button>
+      </form>
+    </details>
+    ${ui.error ? `<p class="attach-error">${esc(ui.error)}</p>` : ''}
+    ${audio.kind ? '<button class="cancel-btn" data-action="practice-attach-toggle">Cancel</button>' : ''}
+  </div>`;
+}
+
+export function currentSection(song) {
+  const t = getTime();
+  return song.sections.find((sec) => {
+    const start = parseTime(sec.start);
+    const end = parseTime(sec.end);
+    return start != null && t >= start && (end == null || t < end);
+  }) || null;
+}
+
+function sectionsOverlayHtml(song) {
+  const p = practiceOf(song);
+  const cur = currentSection(song);
+  return ui.sectionsOpen ? `<div class="sections-overlay${ui.sectionsFull ? ' full' : ''}"><div class="sections-overlay-head"><span>sections</span><span class="sections-head-actions"><button class="sections-toggle" data-action="practice-sections-full">${ui.sectionsFull ? '⤡' : '⤢'}</button><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></span></div><div class="sections-list">
+      ${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
+          data-action="practice-section" data-id="${sec.id}">
+        <span class="section-play-name">${sec.parentId ? '↳ ' : ''}${esc(sec.name || 'Section')}</span>
+        <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
+        <span class="section-play-icon">↻</span></button>`).join('')
+        || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
+      ${ui.addSectionOpen
+        ? `<form class="attach-form practice-add-section-form">
+            <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
+              autocomplete="off" autofocus>
+            <button class="accent-btn" type="submit">Save</button>
+            <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
+          </form>`
+        : ''}
+    </div></div>` : '';
+}
+
+function sectionsHtml(song) {
+  const p = practiceOf(song);
+  // Migrate legacy global chords into the first section once.
+  if (song.chords && song.sections.length && !song.sections[0].chords) {
+    song.sections[0].chords = song.chords;
+    updateSong(song.id, { sections: song.sections, chords: '' });
+  }
+  const cur = currentSection(song);
+  const curHtml = cur ? `<div class="current-section">
+      <div class="current-section-head">
+        <span class="current-section-name">${esc(cur.name || 'Section')} ♪</span>
+        <span class="current-section-time">${esc(cur.start || '--:--')} – ${esc(cur.end || '--:--')} ↻</span>
+      </div>
+      <input class="section-chords" type="text" data-section-field="chords" data-id="${cur.id}"
+        value="${esc(cur.chords || '')}" placeholder="Chords: Am – F – C – G" autocomplete="off">
+      <textarea class="section-note" data-section-field="note" data-id="${cur.id}"
+        placeholder="Section notes…">${esc(cur.note || '')}</textarea>
+    </div>`
+    : '<p class="empty-line small">No section at this point in the song.</p>';
+  return `<div class="practice-sections">
+    <div class="sections-head">
+      <span class="field-label">Now playing</span>
+      <button class="sections-toggle source-label" data-action="practice-source-toggle">${({original:'Original',backing:'🎸 Backing',cover:'Cover + tabs'})[(song.audio||{}).active||'original']} ${ui.sourceOpen ? '▴' : '›'}</button>
+    </div>
+    ${ui.sourceOpen ? `<div class="source-panel">${sourceRowHtml(song)}</div>` : ''}
+    ${curHtml}
+  </div>`;
+}
+
+
+function sourceRowHtml(song) {
+  const audio = { ...defaultAudio(), ...(song.audio || {}) };
+  if (audio.kind !== 'youtube') return '';
+  const backing = audio.active === 'backing';
+  const cover = ui.cover.songId === song.id ? ui.cover : { status: 'idle', results: [] };
+  const coverHtml = cover.status === 'loading'
+    ? '<p class="empty-line small">Searching cover + tab videos…</p>'
+    : cover.status === 'error'
+      ? '<p class="attach-error">Search is down right now.</p>'
+      : cover.status === 'done'
+        ? (cover.results.length
+          ? `<div class="finder-list">${cover.results.slice(0, 6).map((r) => `
+              <button class="finder-row${audio.coverId === r.videoId ? ' best' : ''}"
+                data-action="practice-attach-cover" data-id="${r.videoId}">
+                ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
+                <span class="song-row-main">
+                  <span class="song-row-title">${esc(r.title)}</span>
+                  <span class="song-row-artist">${esc([r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · '))}</span>
+                </span>
+                <span class="shelf-chev">▶</span>
+              </button>`).join('')}</div>`
+          : '<p class="empty-line small">No cover + tab videos found.</p>')
+        : '';
+  const originalList = ui.original.songId === song.id ? ui.original : { status: 'idle', results: [] };
+  const originalHtml = originalList.status === 'loading'
+    ? '<p class="empty-line small">Searching original versions…</p>'
+    : originalList.status === 'error'
+      ? '<p class="attach-error">Search is down right now.</p>'
+      : originalList.status === 'done'
+        ? (originalList.results.length
+          ? `<div class="finder-list">${originalList.results.slice(0, 6).map((r) => `
+              <button class="finder-row${audio.youtubeId === r.videoId ? ' best' : ''}"
+                data-action="practice-attach-original" data-id="${r.videoId}">
+                ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
+                <span class="song-row-main">
+                  <span class="song-row-title">${esc(r.title)}</span>
+                  <span class="song-row-artist">${esc([r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · '))}</span>
+                </span>
+                <span class="shelf-chev">▶</span>
+              </button>`).join('')}</div>`
+          : '<p class="empty-line small">No matches found.</p>')
+        : '';
+  const backingList = ui.backing.songId === song.id ? ui.backing : { status: 'idle', results: [] };
+  const backingHtml = backingList.status === 'loading'
+    ? '<p class="empty-line small">Searching guitar backing tracks…</p>'
+    : backingList.status === 'error'
+      ? '<p class="attach-error">Backing track search is down right now.</p>'
+      : backingList.status === 'done'
+        ? (backingList.results.length
+          ? `<div class="finder-list">${backingList.results.slice(0, 6).map((r) => `
+              <button class="finder-row${audio.backingId === r.videoId ? ' best' : ''}"
+                data-action="practice-attach-backing" data-id="${r.videoId}">
+                ${r.thumbnail ? `<img class="yt-thumb" src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="yt-thumb yt-thumb-empty">♪</span>'}
+                <span class="song-row-main">
+                  <span class="song-row-title">${esc(r.title)}</span>
+                  <span class="song-row-artist">${esc([r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · '))}</span>
+                </span>
+                <span class="shelf-chev">▶</span>
+              </button>`).join('')}</div>`
+          : '<p class="empty-line small">No backing tracks found.</p>')
+        : '';
+  return `<div class="source-row">
+      <div class="source-toggle source-toggle-3" role="group" aria-label="Audio source">
+        <button class="source-btn${(ui.sourceTab || audio.active) === 'original' ? ' on' : ''}" data-action="practice-source-original">Original</button>
+        <button class="source-btn${(ui.sourceTab || audio.active) === 'backing' ? ' on' : ''}" data-action="practice-source-backing">🎸 Backing</button>
+        <button class="source-btn${(ui.sourceTab || audio.active) === 'cover' ? ' on' : ''}" data-action="practice-cover-search">Cover + tabs</button>
+      </div>
+    </div>
+    ${(ui.sourceTab || audio.active) === 'original' ? originalHtml : ''}${(ui.sourceTab || audio.active) === 'backing' ? backingHtml : ''}${(ui.sourceTab || audio.active) === 'cover' ? coverHtml : ''}`;
+}
+
+function playerHtml(song) {
+  const p = practiceOf(song);
+  const audio = { ...defaultAudio(), ...(song.audio || {}) };
+  const chips = [
+    song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
+    song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
+    song.bpm ? `<span class="mini-chip">${esc(song.bpm)} BPM</span>` : '',
+  ].join('');
+  const speed = effectiveSpeed(song);
+  return `
+    <div class="practice-head">
+      <div class="practice-head-title">${esc(song.title)}</div>
+      <div class="practice-head-sub">${esc(song.artist || '')}${chips ? ` <span class="practice-head-chips">${chips}</span>` : ''}</div>
+    </div>
+    ${audio.kind === 'youtube' ? `<div class="yt-wrap${ui.videoSmall ? ' small' : ''}"><div id="yt-mount"></div>
+      <button class="video-size-btn" data-action="practice-video-size">${ui.videoSmall ? '⤢ Big' : '⤡ Small'}</button></div>` : ''}
+    ${audio.kind ? sectionsOverlayHtml(song) : ''}
+    <div class="practice-pager">
+      <div class="practice-pages" style="transform: translateX(-${(ui.practicePage || 0) * 100}%)">
+        <div class="practice-page">${audio.kind ? sectionsHtml(song) : ''}</div>
+        <div class="practice-page">
+    <div class="practice-notes">
+      <div class="practice-notes-head"><span class="field-label">Notes</span></div>
+      <textarea class="song-notes practice-notes-area" data-practice-field="notes"
+        placeholder="Licks, reminders, what to work on…">${esc(song.notes || '')}</textarea>
+      <div class="practice-notes-actions">
+        ${(song.notes || '').match(/\b\d+:\d{2}\b/g)?.slice(0, 8).map((t) =>
+          `<button class="chip small" data-action="practice-note-seek" data-time="${t}">${t}</button>`).join('') || ''}
+      </div>
+    </div>
+        </div>
+      </div>
+      <div class="pager-dots">
+        <button class="pager-dot${!ui.practicePage ? ' on' : ''}" data-action="practice-page" data-page="0" aria-label="Section page"></button>
+        <button class="pager-dot${ui.practicePage ? ' on' : ''}" data-action="practice-page" data-page="1" aria-label="Notes page"></button>
+      </div>
+    </div>
+    ${audio.kind ? `
+    <div class="player-sheet">
+    <div class="sheet-time-row"><span class="time-current">0:00</span> / <span class="time-duration">--:--</span></div>
+    <div class="wave-wrap seek-wrap thin" aria-label="Seek">
+      <div class="progress-track">
+        <div class="progress-region"></div>
+        <div class="progress-fill"></div><div class="playhead"></div>
+        <div class="progress-marker marker-a" hidden>A</div>
+        <div class="progress-marker marker-b" hidden>B</div>
+      </div>
+    </div>
+    <div class="time-ab-line"><span class="time-ab">${p.a != null ? `A ${formatTime(p.a)}` : ''}${p.b != null ? ` · B ${formatTime(p.b)}` : ''}</span></div>
+    <div class="loop-row">
+      <button class="loop-btn loop-toggle${p.loop ? ' on' : ''}" data-action="practice-loop"
+        aria-pressed="${p.loop}">↻ Loop</button>
+      <button class="loop-btn chip-a${p.a != null ? ' set' : ''}" data-action="practice-set-a">${p.a != null ? `A: ${formatTime(p.a)}` : 'Set A'}</button>
+      <button class="loop-btn chip-b${p.b != null ? ' set' : ''}" data-action="practice-set-b">${p.b != null ? `B: ${formatTime(p.b)}` : 'Set B'}</button>
+      <button class="loop-btn" data-action="practice-clear-ab">Clear</button>
+      <button class="loop-btn" data-action="practice-add-section-open">+ section</button>
+      <button class="loop-btn sections-far" data-action="practice-sections-toggle">sections (${song.sections.length})</button>
+    </div>
+    <div class="transport compact">
+      <button class="skip-btn queue-btn" data-action="practice-restart" aria-label="Restart song">⏮</button>
+      <button class="skip-btn" data-action="practice-back" aria-label="Back 5 seconds">−5s</button>
+      <button class="play-btn" data-action="practice-play" aria-label="Play or pause">▶</button>
+      <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
+      ${p.loop && p.b != null ? '<button class="skip-btn queue-btn" data-action="practice-loop-end" aria-label="End of loop, start next section">⏭</button>' : '<span class="skip-btn queue-btn ghost" aria-hidden="true"></span>'}
+    </div>
+    <div class="speed-row">
+      <span class="field-label">Speed</span>
+      <button class="speed-step" data-action="practice-speed-step" data-dir="-1">−</button>
+      <input class="speed-slider" type="range" min="0.5" max="1.5" step="0.05"
+        value="${p.speed}" aria-label="Playback speed">
+      <button class="speed-step" data-action="practice-speed-step" data-dir="1">＋</button>
+      <span class="speed-value">${speed.toFixed(2)}×</span>
+    </div>
+    </div>` : ''}
+    ${attachHtml(song)}`;
+}
+
+export function renderPractice(root) {
+  player.root = root;
+  if (!state.songs.length) {
+    root.innerHTML = `<div class="placeholder">
+      <h1>Practice</h1>
+      <p>No songs yet — add some in the Library, then come drill them here.</p>
+    </div>`;
+    return;
+  }
+  // Restore last practiced song.
+  if (!player.songId || !songById(player.songId)) {
+    const last = state.lastPracticeSongId && songById(state.lastPracticeSongId);
+    if (last) {
+      player.songId = last.id;
+      player.needsSetup = true;
+    } else {
+      player.songId = null;
+    }
+  }
+  const song = currentSong();
+  if (!song) {
+    root.innerHTML = `<h1 class="lib-title">Practice</h1>
+      <p class="lib-sub">Pick a song to drill</p>${pickerHtml()}`;
+    return;
+  }
+  root.innerHTML = playerHtml(song);
+  const sp0 = root.querySelector('.source-panel');
+  if (sp0) {
+    const tg0 = root.querySelector('.current-section') || root.querySelector('.source-label');
+    root.appendChild(sp0);
+    if (tg0) sp0.style.top = `${tg0.getBoundingClientRect().top}px`;
+  }
+  requestAnimationFrame(() => {
+    const sheet = root.querySelector('.player-sheet');
+    if (sheet) root.style.setProperty('padding-bottom', `${sheet.offsetHeight + 66}px`, 'important');
+  });
+  bindSeekSurface(root);
+  const pager = root.querySelector('.practice-pager');
+  if (pager) {
+    let startX = null;
+    pager.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+    pager.addEventListener('touchend', (e) => {
+      if (startX == null) return;
+      const dx = e.changedTouches[0].clientX - startX;
+      startX = null;
+      if (Math.abs(dx) < 48) return;
+      const target = dx < 0 ? 1 : 0;
+      if (target === ui.practicePage) return;
+      ui.practicePage = target;
+      const pages = root.querySelector('.practice-pages');
+      if (pages) pages.style.transform = `translateX(-${target * 100}%)`;
+      root.querySelectorAll('.pager-dot').forEach((d, i) =>
+        d.classList.toggle('on', i === target));
+    }, { passive: true });
+  }
+  if (player.needsSetup) {
+    setupPlayer(song);
+  } else {
+    // Re-render of the same song: YT iframe was recreated, rebuild it.
+    if (player.kind === 'youtube') { player.needsSetup = true; setupPlayer(song); }
+    else { drawWave(); syncUI(); }
+  }
+}
+
+// Sections block re-render only (keeps player/YT iframe untouched).
+export function refreshSections(song) {
+  const block = el('.practice-sections');
+  if (!block) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = sectionsHtml(song);
+  block.replaceWith(tmp.firstElementChild);
+  document.querySelector('.sections-overlay')?.remove();
+  requestAnimationFrame(() => {
+    const ov = document.querySelector('.sections-overlay');
+    const dots = document.querySelector('.pager-dots');
+    if (ov && dots) ov.style.setProperty('height',
+      `${dots.getBoundingClientRect().top - 2}px`, 'important');
+  });
+  const sp = document.querySelector('.source-panel');
+  if (sp && !ui.sourceOpen) sp.remove();
+  else if (sp) {
+    const tg = document.querySelector('.current-section') || document.querySelector('.source-label');
+    document.getElementById('view').appendChild(sp);
+    if (tg) sp.style.top = `${tg.getBoundingClientRect().top}px`;
+  }
+  if (ui.sectionsOpen) {
+    const holder = document.createElement('div');
+    holder.innerHTML = sectionsOverlayHtml(song);
+    if (holder.firstElementChild) document.getElementById('view').appendChild(holder.firstElementChild);
+  }
+}
+
+hooks.renderPractice = renderPractice;
+hooks.refreshSections = refreshSections;
+hooks.currentSection = currentSection;
