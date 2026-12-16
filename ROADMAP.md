@@ -1,6 +1,12 @@
 # Roadmap (Andrew, 2026-12-13)
 
 ## Done same night
+- Song card rebuilt in old Guitar Journal structure (v184, 2026-12-16):
+  header + always-visible section progress bar (width = section/duration,
+  learned green, double-tap ☐ toggles) + meta chips + quiet Playlists row
+  + Notes/Tone/Fields tabs; tap a section opens its book page (personal
+  notes = page 0, ◀ ▶ flips, notes/chords blocks inside; lick/chord-diagram
+  blocks pending those editors). Genre removed everywhere (values kept).
 - Rotation bounce on tap + delete playlist (v183, 2026-12-15): This week
   focus bounce/unfold now triggers on a single tap, not only on hold;
   custom playlists get a Delete playlist button (two-tap confirm, songs
@@ -95,11 +101,10 @@
 - Cool inspiring pictures in the app
 
 ### Medium (a focused session each)
-- Song card/form rethink
 - Improve playlist management (delete playlist button done v183, custom only)
 - Continue improving Spotify integration
 - Library redesign / theme & layout rethink
-- Auto metadata on add — key/BPM/genre auto-fill, chords/tab links, bulk fill
+- Auto metadata on add — key/BPM auto-fill, chords/tab links, bulk fill
 - Code cleanup — collapse CSS override layers, split practice.js,
   layout check before every push (no rewrite, same look)
 

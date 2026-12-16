@@ -1873,3 +1873,67 @@ textarea { resize: none; }
 .source-label { position: relative; z-index: 90; }
 .week-hero.bouncing .week-hero-title { animation: focus-tap .45s ease; }
 .delete-playlist { color: #ff5c7a; }
+
+/* ===== v184: song card, old Guitar Journal structure ===== */
+.v184-progress { display: flex; gap: 2px; height: 8px; margin: 10px 0 4px; }
+.v184-seg { background: #33334a; border-radius: 2px; min-width: 3px; }
+.v184-seg.learned { background: #2ecc71; }
+.v184-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 6px; }
+.v184-chip { font-size: .72rem; border: 1px solid transparent; border-radius: 5px;
+  padding: 3px 9px; cursor: pointer; }
+.v184-chip.keybpm { background: #2a200a; color: #c8922a; }
+.v184-chip.tuning { background: #0e1e2a; color: #5a9fd4; }
+.v184-chip.add { background: transparent; color: var(--muted); border: 1px dashed #33334d; }
+.v184-playlists-row { display: block; width: 100%; text-align: left; background: none;
+  border: 0; color: var(--muted); font-size: .8rem; padding: 4px 0 8px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v184-playlists { margin-bottom: 10px; }
+.v184-tabs { display: flex; gap: 2px; border-bottom: 1px solid #26263a; }
+.v184-tab { font-size: .82rem; padding: 6px 14px; background: none; border: 0;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted); cursor: pointer; }
+.v184-tab.on { color: var(--text); border-bottom-color: #ff2a6d; }
+.v184-panel { padding: 12px 0 4px; }
+.v184-label { font-size: .75rem; color: var(--muted); margin-bottom: 5px; }
+.v184-panel .song-notes { width: 100%; box-sizing: border-box; min-height: 64px; }
+.v184-tone { min-height: 110px !important; }
+.v184-panel .v184-progress { margin: 12px 0 4px; }
+.v184-sections-head { display: flex; justify-content: space-between; align-items: center;
+  font-size: .8rem; color: var(--muted); margin: 12px 0 6px; }
+.v184-edit-toggle { background: none; border: 1px solid #33334d; border-radius: 7px;
+  color: var(--muted); font-size: .75rem; padding: 3px 12px; cursor: pointer; }
+.v184-sec-row { display: flex; align-items: center; gap: 8px; background: #15151f;
+  border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px; margin-bottom: 6px;
+  cursor: pointer; }
+.v184-sec-row.editing { cursor: default; }
+.v184-sec-name { flex: 1; min-width: 0; font-size: .9rem; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.v184-page-mark { font-size: .68rem; opacity: .75; }
+.v184-sec-time { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.v184-check { background: none; border: 0; font-size: 1.05rem; color: #666;
+  cursor: pointer; padding: 2px 4px; flex-shrink: 0; user-select: none; }
+.v184-check.learned { color: #2ecc71; }
+.v184-sec-del { background: none; border: 0; color: var(--muted); font-size: .85rem;
+  cursor: pointer; padding: 2px 4px; flex-shrink: 0; }
+.v184-sec-row .section-name { flex: 1; min-width: 0; }
+.v184-sec-row .section-time { width: 58px; flex-shrink: 0; }
+.v184-add-section { display: block; width: 100%; background: none; border: 1px dashed #33334d;
+  border-radius: 9px; color: var(--muted); font-size: .82rem; padding: 8px; cursor: pointer; }
+.v184-delete { background: none; border: 1px solid #5a2a3a; border-radius: 999px;
+  color: #ff5c7a; font-size: .82rem; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
+.v184-book-head { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
+.v184-book-title { font-size: .95rem; font-weight: 700; }
+.v184-book-close { background: none; border: 0; color: var(--muted); font-size: 1rem;
+  cursor: pointer; padding: 4px 8px; }
+.v184-book-notes { width: 100%; box-sizing: border-box; min-height: 180px; }
+.v184-block { margin-bottom: 10px; }
+.v184-block-label { font-size: .72rem; color: var(--muted); text-transform: uppercase;
+  letter-spacing: .05em; margin-bottom: 4px; }
+.v184-block-text { width: 100%; box-sizing: border-box; min-height: 72px; }
+.v184-add-blocks { display: flex; gap: 8px; margin-top: 4px; }
+.v184-add-block { flex: 1; background: #15151f; border: 1px dashed #33334d; border-radius: 9px;
+  color: #bbb; font-size: .82rem; padding: 9px; cursor: pointer; }
+.v184-add-block.chords { color: #c9a0ff; }
+.v184-book-nav { display: flex; justify-content: center; gap: 28px; margin: 14px 0 4px; }
+.v184-book-arrow { background: none; border: 0; color: var(--text); font-size: 1.15rem;
+  cursor: pointer; padding: 6px 16px; }
+.v184-book-arrow:disabled { opacity: .2; cursor: default; }

@@ -46,7 +46,11 @@ const ui = {
   moveOpen: false,
   deleteSelectedConfirm: false,
   filterOpen: false,
-  filters: { artist: '', key: '', tuning: '', genre: '', bpmMin: '', bpmMax: '', state: '' },
+  filters: { artist: '', key: '', tuning: '', bpmMin: '', bpmMax: '', state: '' },
+  // Song card (v184, old Guitar Journal structure)
+  cardTab: 'notes', playlistsOpen: false, sectionEdit: false,
+  bookPage: null, // null closed; 0 personal notes; 1..N sections
+  lastCheckTap: { id: null, at: 0 },
 };
 
 const EAR_COPY = [
@@ -276,7 +280,7 @@ function sortedSongs(songs) {
   const sorters = {
     title: (a, b) => a.title.localeCompare(b.title),
     artist: byText('artist'), key: byText('key'), tuning: byText('tuning'),
-    genre: byText('genre'), bpm: byNum('bpm'), duration: byNum('durationMs'),
+    bpm: byNum('bpm'), duration: byNum('durationMs'),
     recent: (a, b) => b.createdAt - a.createdAt,
   };
   list.sort(sorters[ui.sort] || sorters.title);
@@ -297,7 +301,6 @@ function applyFilters(songs) {
     if (f.artist && song.artist !== f.artist) return false;
     if (f.key && song.key !== f.key) return false;
     if (f.tuning && song.tuning !== f.tuning) return false;
-    if (f.genre && song.genre !== f.genre) return false;
     if (f.bpmMin && !(Number(song.bpm) >= Number(f.bpmMin))) return false;
     if (f.bpmMax && !(Number(song.bpm) <= Number(f.bpmMax))) return false;
     if (f.state && songState(song) !== f.state) return false;
@@ -309,7 +312,6 @@ function songRow(song, color = '#05d9e8') {
   const chips = [
     song.tuning ? `<span class="mini-chip">${esc(song.tuning)}</span>` : '',
     song.key ? `<span class="mini-chip key-chip">${esc(song.key)}</span>` : '',
-    song.genre ? `<span class="mini-chip">${esc(song.genre)}</span>` : '',
   ].join('');
   return `<div class="song-row-wrap">
     <div class="song-row lib-song-row slim" style="--cat:${color}">
@@ -347,7 +349,6 @@ function filterPanel() {
   return `<div class="filter-panel compact">
     ${filterSelect('Key', 'key', distinctValues('key'))}
     ${filterSelect('Tuning', 'tuning', distinctValues('tuning'))}
-    ${filterSelect('Genre', 'genre', distinctValues('genre'))}
     <label class="filter-field"><span>BPM</span>
       <span class="bpm-range">
         <input class="text-input filter-input" type="number" inputmode="numeric"
@@ -386,10 +387,10 @@ function selectToolbar(selected) {
 }
 
 const SORT_OPTIONS = [['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
-  ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning'], ['genre', 'Genre']];
+  ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning']];
 
 function activeFilterPills() {
-  const labels = { artist: 'Artist', key: 'Key', tuning: 'Tuning', genre: 'Genre',
+  const labels = { artist: 'Artist', key: 'Key', tuning: 'Tuning',
     bpmMin: 'BPM ≥', bpmMax: 'BPM ≤', state: 'State' };
   const pills = Object.entries(ui.filters)
     .filter(([, v]) => v !== '')
@@ -409,7 +410,7 @@ function mainView() {
   const q = ui.search.trim().toLowerCase();
   let songs = songsInCollection(selected.id);
   if (q) {
-    songs = songs.filter((x) => [x.title, x.artist, x.tuning, x.key, x.genre]
+    songs = songs.filter((x) => [x.title, x.artist, x.tuning, x.key]
       .some((f) => (f || '').toLowerCase().includes(q)));
   }
   songs = sortedSongs(applyFilters(songs));
@@ -417,7 +418,7 @@ function mainView() {
   const chip = (c) => `<button class="chip small lib-filter-chip${ui.filter === c.id ? ' on' : ''}"
       data-action="open-collection" data-id="${c.id}" style="--cat:${c.color}">${esc(c.name)}</button>`;
   const sortChips = [['title', 'Title'], ['artist', 'Artist'], ['key', 'Key'],
-    ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning'], ['genre', 'Genre']]
+    ['bpm', 'BPM'], ['duration', 'Duration'], ['tuning', 'Tuning']]
     .map(([v, label]) => `<button class="chip small${ui.sort === v ? ' on' : ''}"
       data-action="sort" data-sort="${v}">${label}</button>`).join('');
   const addForm = ui.addCollectionOpen ? `<form class="inline-form add-collection-form">
@@ -649,8 +650,86 @@ function chipRow(label, action, options, current) {
   </div>`;
 }
 
-function sectionsBlock(song) {
-  const rows = song.sections.map((sec) => `<div class="section-row">
+// --- Song card helpers (v184: old Guitar Journal structure) ---
+
+function parseClock(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  const parts = String(v).trim().split(':').map(Number);
+  if (parts.some((n) => !Number.isFinite(n))) return null;
+  if (parts.length === 1) return parts[0];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return null;
+}
+
+function fmtClock(sec) {
+  if (sec == null || !Number.isFinite(sec)) return '';
+  const t = Math.round(sec);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+
+function songDurationSec(song) {
+  if (song.durationMs) return song.durationMs / 1000;
+  return parseClock(song.duration);
+}
+
+// Old progress mechanics: segment width = section length / song duration
+// (equal widths without a duration), learned green, rest gray.
+function progressBar(song) {
+  const secs = song.sections || [];
+  if (!secs.length) return '<div class="v184-progress"><div class="v184-seg" style="flex:1"></div></div>';
+  const total = songDurationSec(song);
+  let segs = '';
+  if (total) {
+    segs = secs.map((sec) => {
+      const from = parseClock(sec.start) || 0;
+      const to = parseClock(sec.end);
+      if (to == null) return '';
+      const width = ((to - from) / total) * 100;
+      if (width <= 0) return '';
+      return `<div class="v184-seg${sec.learned ? ' learned' : ''}" style="width:${width}%"></div>`;
+    }).join('');
+  }
+  if (!segs) {
+    segs = secs.map((sec) => `<div class="v184-seg${sec.learned ? ' learned' : ''}" style="flex:1"></div>`).join('');
+  }
+  return `<div class="v184-progress">${segs}</div>`;
+}
+
+// Book blocks: notes/chords live inside section pages (lick + chord-diagram
+// blocks come with those editors). Migrate legacy sec.note/sec.chords once.
+function ensureBlocks(sec) {
+  if (Array.isArray(sec.blocks)) return sec.blocks;
+  sec.blocks = [];
+  const note = sec.note || sec.notes || '';
+  if (note.trim()) sec.blocks.push({ type: 'notes', text: note });
+  if ((sec.chords || '').trim()) sec.blocks.push({ type: 'chords', text: sec.chords });
+  return sec.blocks;
+}
+
+function syncSecFromBlocks(sec) {
+  const blocks = sec.blocks || [];
+  const notes = blocks.find((b) => b.type === 'notes');
+  const chords = blocks.find((b) => b.type === 'chords');
+  sec.notes = notes ? notes.text : '';
+  sec.note = sec.notes; // Practice reads sec.note / sec.chords
+  sec.chords = chords ? chords.text : '';
+}
+
+function sectionHasContent(sec) {
+  if (Array.isArray(sec.blocks)) return sec.blocks.some((b) => (b.text || '').trim());
+  return Boolean((sec.note || sec.notes || '').trim() || (sec.chords || '').trim());
+}
+
+function sectionRow(sec, idx) {
+  const check = `<button class="v184-check${sec.learned ? ' learned' : ''}" data-action="section-check"
+      data-id="${sec.id}" title="Double-tap to toggle learned"
+      aria-label="Learned">${sec.learned ? '☑' : '☐'}</button>`;
+  const del = `<button class="v184-sec-del" data-action="delete-section" data-id="${sec.id}"
+      aria-label="Delete section">✕</button>`;
+  if (ui.sectionEdit) {
+    return `<div class="v184-sec-row editing">
       <input class="text-input section-name" type="text" placeholder="Section"
         data-section="${sec.id}" data-section-field="name" value="${esc(sec.name)}" autocomplete="off">
       <input class="text-input section-time" type="text" placeholder="00:00" inputmode="numeric"
@@ -658,13 +737,13 @@ function sectionsBlock(song) {
       <span class="section-dash">–</span>
       <input class="text-input section-time" type="text" placeholder="--:--" inputmode="numeric"
         data-section="${sec.id}" data-section-field="end" value="${esc(sec.end)}" autocomplete="off">
-      <button class="trash-btn" data-action="delete-section" data-id="${sec.id}"
-        aria-label="Delete section">🗑</button>
-    </div>`).join('');
-  return `<div class="song-block">
-    <h2 class="block-heading">Sections</h2>
-    ${rows || '<p class="empty-line small">No sections yet — mark the riff, the solo…</p>'}
-    <button class="note-pill-btn" data-action="add-section">+ Section</button>
+      ${check}${del}
+    </div>`;
+  }
+  return `<div class="v184-sec-row" data-action="open-book" data-id="${sec.id}">
+    <span class="v184-sec-name">${esc(sec.name || `Section ${idx + 1}`)}${sectionHasContent(sec) ? ' <span class="v184-page-mark">📄</span>' : ''}</span>
+    <span class="v184-sec-time">${esc(sec.start || '--:--')}–${esc(sec.end || '--:--')}</span>
+    ${check}${del}
   </div>`;
 }
 
@@ -675,23 +754,67 @@ function collectionsBlock(song) {
       data-action="toggle-collection" data-id="${c.id}" style="--cat:${c.color}"
       aria-pressed="${member}">${esc(c.name)}</button>`;
   }).join('');
-  return `<div class="song-block">
-    <h2 class="block-heading">Playlists</h2>
-    <div class="chip-wrap">${chips}</div>
+  return `<div class="chip-wrap v184-playlists">${chips}</div>`;
+}
+
+function bookView(song) {
+  const secs = song.sections || [];
+  const total = secs.length;
+  const page = Math.min(ui.bookPage, total);
+  let title; let body;
+  if (page === 0) {
+    title = 'Personal Notes';
+    body = `<textarea class="song-notes v184-book-notes" data-field="notes"
+      placeholder="Personal notes…">${esc(song.notes)}</textarea>`;
+  } else {
+    const sec = secs[page - 1];
+    title = `${sec.name || `Section ${page}`}  ${page}/${total}`;
+    const blocks = ensureBlocks(sec);
+    body = blocks.map((b, i) => `<div class="v184-block">
+        <div class="v184-block-label">${b.type === 'chords' ? 'Chords' : 'Notes'}</div>
+        <textarea class="song-notes v184-block-text" data-block-section="${sec.id}"
+          data-block-index="${i}" placeholder="${b.type === 'chords' ? 'Am – F – C – G' : 'Notes…'}">${esc(b.text)}</textarea>
+      </div>`).join('')
+      || '<p class="empty-line small">Nothing on this page yet.</p>';
+    body += `<div class="v184-add-blocks">
+      <button class="v184-add-block" data-action="book-add-notes">＋ Notes</button>
+      <button class="v184-add-block chords" data-action="book-add-chords">＋ Chords</button>
+    </div>`;
+  }
+  return `<div class="v184-book">
+    <div class="v184-book-head">
+      <span class="v184-book-title">${esc(title)}</span>
+      <button class="v184-book-close" data-action="book-close" aria-label="Close book">✕</button>
+    </div>
+    <div class="v184-book-feed">${body}</div>
+    <div class="v184-book-nav">
+      <button class="v184-book-arrow" data-action="book-prev" ${page === 0 ? 'disabled' : ''} aria-label="Previous page">◀</button>
+      <button class="v184-book-arrow" data-action="book-next" ${page >= total ? 'disabled' : ''} aria-label="Next page">▶</button>
+    </div>
   </div>`;
+}
+
+function resetCardUi() {
+  ui.cardTab = 'notes';
+  ui.playlistsOpen = false;
+  ui.sectionEdit = false;
+  ui.bookPage = null;
+  ui.deleteConfirm = false;
 }
 
 function songView(songId, from) {
   const song = songById(songId);
   if (!song) { ui.view = { type: 'main' }; return mainView(); }
+  song.sections = song.sections || [];
   const fromName = from === 'search' ? 'Search results'
     : from && collectionById(from) ? collectionById(from).name : 'Library';
-  const pills = [
-    song.tuning, song.key, song.bpm ? `${song.bpm} BPM` : '', song.genre,
-  ].filter(Boolean).map((x) => `<span class="mini-chip">${esc(x)}</span>`).join('');
+  const keyBpm = [song.key, song.bpm ? `${song.bpm} BPM` : ''].filter(Boolean).join(' · ');
+  const chips = [
+    keyBpm ? `<button class="v184-chip keybpm" data-action="meta-fields">${esc(keyBpm)}</button>` : '',
+    song.tuning ? `<button class="v184-chip tuning" data-action="meta-fields">${esc(song.tuning)}</button>` : '',
+  ].join('') || '<button class="v184-chip add" data-action="meta-fields">＋ key · BPM · tuning</button>';
   const memberNames = state.collections
-    .filter((c) => song.collectionIds.includes(c.id)).map((c) => c.name).join(', ');
-  const sectionCount = (song.sections || []).length;
+    .filter((c) => song.collectionIds.includes(c.id)).map((c) => c.name).join(' · ');
   const spotifyLink = song.spotifyUrl
     ? `<a class="spotify-open-link" href="${esc(song.spotifyUrl)}" target="_blank" rel="noopener noreferrer">Open in Spotify ↗</a>`
     : (song.sourceUrl
@@ -700,7 +823,49 @@ function songView(songId, from) {
     ? `<span class="delete-confirm-inline">Delete?
         <button class="danger-btn" data-action="delete-song-confirm">Delete</button>
         <button class="cancel-btn" data-action="delete-song-cancel">Cancel</button></span>`
-    : '<button class="delete-btn" data-action="delete-song">Delete song</button>';
+    : '<button class="v184-delete" data-action="delete-song">Delete</button>';
+
+  let body;
+  if (ui.bookPage != null) {
+    body = bookView(song);
+  } else {
+    const tab = ui.cardTab;
+    const tabs = [['notes', 'Notes'], ['tone', 'Tone'], ['fields', 'Fields']]
+      .map(([v, label]) => `<button class="v184-tab${tab === v ? ' on' : ''}"
+        data-action="card-tab" data-value="${v}">${label}</button>`).join('');
+    let panel = '';
+    if (tab === 'tone') {
+      panel = `<div class="v184-label">Tone Notes</div>
+        <textarea class="song-notes v184-tone" data-field="tone"
+          placeholder="Pocket-amp patch…">${esc(song.tone)}</textarea>`;
+    } else if (tab === 'fields') {
+      panel = `<div class="field-grid">
+          ${fieldRow('Tuning', 'tuning', song.tuning, 'placeholder="EADGBE, Drop D…"')}
+          ${fieldRow('Key', 'key', song.key, 'placeholder="Cm"')}
+          ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
+          ${fieldRow('Duration', 'durationText', fmtClock(songDurationSec(song)), 'placeholder="3:30" inputmode="numeric"')}
+        </div>
+        ${fieldRow('Source', 'sourceUrl', song.sourceUrl, 'placeholder="https://…" inputmode="url"')}`;
+    } else {
+      panel = `<div class="v184-label">Personal Notes</div>
+        <textarea class="song-notes" data-field="notes"
+          placeholder="Chords, licks, reminders…">${esc(song.notes)}</textarea>
+        ${progressBar(song)}
+        <div class="v184-sections-head">
+          <span>Sections</span>
+          <button class="v184-edit-toggle" data-action="sections-edit-toggle">${ui.sectionEdit ? 'Done' : 'Edit'}</button>
+        </div>
+        ${song.sections.map((sec, i) => sectionRow(sec, i)).join('')
+          || '<p class="empty-line small">No sections yet — mark the riff, the solo…</p>'}
+        <button class="v184-add-section" data-action="add-section">＋ Add Section</button>`;
+    }
+    body = `
+    <div class="v184-chips">${chips}</div>
+    <button class="v184-playlists-row" data-action="playlists-toggle">Playlists: ${esc(memberNames || 'none')} ${ui.playlistsOpen ? '▾' : '›'}</button>
+    ${ui.playlistsOpen ? collectionsBlock(song) : ''}
+    <div class="v184-tabs">${tabs}</div>
+    <div class="v184-panel">${panel}</div>`;
+  }
 
   return `
     <div class="song-head">
@@ -708,42 +873,14 @@ function songView(songId, from) {
         autocomplete="off" aria-label="Song title">
       <input class="song-artist-input" type="text" data-field="artist" value="${esc(song.artist)}"
         placeholder="Artist" autocomplete="off" aria-label="Artist">
-      ${pills ? `<div class="song-pills">${pills}</div>` : ''}
     </div>
-    <div class="song-rows">
-      <details class="song-row-fold">
-        <summary><span>Notes</span><span class="row-hint">${song.notes ? '›' : 'add ›'}</span></summary>
-        <textarea class="song-notes" data-field="notes"
-          placeholder="Chords, licks, reminders…">${esc(song.notes)}</textarea>
-      </details>
-      <details class="song-row-fold">
-        <summary><span>Sections</span><span class="row-hint">${sectionCount || ''} ›</span></summary>
-        ${sectionsBlock(song)}
-      </details>
-      <details class="song-row-fold">
-        <summary><span>Chords</span><span class="row-hint">${esc(song.chords || 'add')} ›</span></summary>
-        ${fieldRow('Chords', 'chords', song.chords, 'placeholder="Am – F – C – G"')}
-      </details>
-      <details class="song-row-fold">
-        <summary><span>Details</span><span class="row-hint">tuning · key · BPM · tone · genre ›</span></summary>
-        <div class="field-grid">
-          ${fieldRow('Tuning', 'tuning', song.tuning, 'placeholder="EADGBE, Drop D…"')}
-          ${fieldRow('Key', 'key', song.key, 'placeholder="B Harmonic Minor"')}
-          ${fieldRow('BPM', 'bpm', song.bpm, 'placeholder="120" inputmode="numeric"')}
-          ${fieldRow('Tone', 'tone', song.tone, 'placeholder="Pocket-amp patch"')}
-          ${fieldRow('Genre', 'genre', song.genre || '', 'placeholder="Rock, OST…"')}
-        </div>
-        ${fieldRow('Source', 'sourceUrl', song.sourceUrl, 'placeholder="https://…" inputmode="url"')}
-      </details>
-      <details class="song-row-fold">
-        <summary><span>Playlists</span><span class="row-hint">${esc(memberNames || 'none')} ›</span></summary>
-        ${collectionsBlock(song)}
-      </details>
-    </div>
-    <div class="song-foot-links">${spotifyLink}${deleteBlock}</div>
+    ${progressBar(song)}
+    ${body}
+    <div class="song-foot-links">${spotifyLink}</div>
     <div class="song-bottom-bar">
       <button class="bar-back-pill" data-action="back-list">‹ ${esc(fromName)}</button>
       <button class="accent-btn practice-song-btn" data-action="practice-song" data-id="${song.id}">▶ Practice</button>
+      ${deleteBlock}
     </div>`;
 }
 
@@ -769,7 +906,7 @@ export function resetLibraryHome() {
 
 export function openSongInLibrary(id) {
   ui.view = { type: 'song', songId: id, from: 'all' };
-  ui.deleteConfirm = false;
+  resetCardUi();
 }
 
 export function renderLibrary(root) {
@@ -819,7 +956,7 @@ export function handleLibraryAction(action, el, rerender) {
     ui.filters[el.dataset.filter] = '';
     rerender();
   } else if (action === 'clear-filters') {
-    ui.filters = { artist: '', key: '', tuning: '', genre: '', bpmMin: '', bpmMax: '', state: '' };
+    ui.filters = { artist: '', key: '', tuning: '', bpmMin: '', bpmMax: '', state: '' };
     rerender();
   } else if (action === 'toggle-select-mode') {
     ui.selectMode = !ui.selectMode;
@@ -861,7 +998,7 @@ export function handleLibraryAction(action, el, rerender) {
     if (ui.queueIds && ui.queueIds.length) loadQueue(ui.queueIds, ui.queueIds[0], true);
   } else if (action === 'open-song') {
     ui.view = { type: 'song', songId: el.dataset.id, from: ui.filter || 'all' };
-    ui.deleteConfirm = false;
+    resetCardUi();
     rerender();
   } else if (action === 'back-list') {
     if (v.from === 'search') {
@@ -909,7 +1046,7 @@ export function handleLibraryAction(action, el, rerender) {
     if (song) {
       buzz(10);
       ui.view = { type: 'song', songId: song.id, from: 'search' };
-      ui.deleteConfirm = false;
+      resetCardUi();
       rerender();
       window.scrollTo(0, 0);
     }
@@ -1054,14 +1191,72 @@ export function handleLibraryAction(action, el, rerender) {
       toggleSongCollection(song.id, el.dataset.id);
       buzz(10);
       rerender();
+    } else if (action === 'card-tab') {
+      ui.cardTab = el.dataset.value;
+      rerender();
+    } else if (action === 'meta-fields') {
+      ui.cardTab = 'fields';
+      ui.bookPage = null;
+      rerender();
+    } else if (action === 'playlists-toggle') {
+      ui.playlistsOpen = !ui.playlistsOpen;
+      rerender();
+    } else if (action === 'sections-edit-toggle') {
+      ui.sectionEdit = !ui.sectionEdit;
+      rerender();
+    } else if (action === 'section-check') {
+      const now = Date.now();
+      if (ui.lastCheckTap.id === el.dataset.id && now - ui.lastCheckTap.at < 400) {
+        const sec = song.sections.find((x) => x.id === el.dataset.id);
+        if (sec) { sec.learned = !sec.learned; save(); buzz(10); }
+        ui.lastCheckTap = { id: null, at: 0 };
+        rerender();
+      } else {
+        ui.lastCheckTap = { id: el.dataset.id, at: now };
+      }
+    } else if (action === 'open-book') {
+      const idx = song.sections.findIndex((x) => x.id === el.dataset.id);
+      if (idx >= 0) {
+        ensureBlocks(song.sections[idx]);
+        save();
+        ui.bookPage = idx + 1;
+        rerender();
+        window.scrollTo(0, 0);
+      }
+    } else if (action === 'book-close') {
+      ui.bookPage = null;
+      rerender();
+    } else if (action === 'book-prev') {
+      if (ui.bookPage > 0) { ui.bookPage -= 1; rerender(); }
+    } else if (action === 'book-next') {
+      if (ui.bookPage < song.sections.length) {
+        ensureBlocks(song.sections[ui.bookPage]);
+        save();
+        ui.bookPage += 1;
+        rerender();
+      }
+    } else if (action === 'book-add-notes' || action === 'book-add-chords') {
+      const sec = song.sections[ui.bookPage - 1];
+      if (sec) {
+        ensureBlocks(sec).push({ type: action === 'book-add-chords' ? 'chords' : 'notes', text: '' });
+        syncSecFromBlocks(sec);
+        save();
+        rerender();
+        const areas = document.querySelectorAll('.v184-block-text');
+        if (areas.length) areas[areas.length - 1].focus();
+      }
     } else if (action === 'add-section') {
       song.sections.push({ id: uid(), name: '', start: '', end: '' });
+      ui.sectionEdit = true;
       save();
       rerender();
       const inputs = document.querySelectorAll('.section-name');
       if (inputs.length) inputs[inputs.length - 1].focus();
     } else if (action === 'delete-section') {
-      song.sections = song.sections.filter((s) => s.id !== el.dataset.id);
+      const sec = song.sections.find((x) => x.id === el.dataset.id);
+      if (!confirm(`Delete "${(sec && sec.name) || 'this section'}"?`)) return;
+      song.sections = song.sections.filter((x) => x.id !== el.dataset.id);
+      if (ui.bookPage != null && ui.bookPage > song.sections.length) ui.bookPage = song.sections.length;
       save();
       rerender();
     } else if (action === 'delete-song') {
@@ -1112,6 +1307,7 @@ export function handleLibrarySubmit(form, rerender) {
     buzz(15);
     ui.addSongOpen = false;
     ui.view = { type: 'song', songId: song.id, from: form.dataset.collection };
+    resetCardUi();
     rerender();
   } else if (form.classList.contains('add-collection-form')) {
     const name = form.elements.name.value.trim();
@@ -1128,6 +1324,28 @@ export function handleLibrarySubmit(form, rerender) {
 
 // Search typing: re-render list, keep focus + caret.
 export function handleLibraryInput(el, rerender) {
+  const v = ui.view;
+  if (v.type === 'song') {
+    const song = songById(v.songId);
+    if (song && el.dataset && el.dataset.blockSection) {
+      const sec = song.sections.find((x) => x.id === el.dataset.blockSection);
+      if (sec) {
+        ensureBlocks(sec);
+        const block = sec.blocks[Number(el.dataset.blockIndex)];
+        if (block) { block.text = el.value; syncSecFromBlocks(sec); save(); }
+      }
+      return;
+    }
+    if (song && el.dataset && el.dataset.section) {
+      const sec = song.sections.find((x) => x.id === el.dataset.section);
+      if (sec) { sec[el.dataset.sectionField] = el.value; save(); }
+      return;
+    }
+    if (song && el.dataset && el.dataset.field && el.dataset.field !== 'durationText') {
+      updateSong(song.id, { [el.dataset.field]: el.value });
+      return;
+    }
+  }
   if (el.dataset && el.dataset.filter) {
     ui.filters[el.dataset.filter] = el.value;
     rerender();
@@ -1180,12 +1398,21 @@ export function handleLibraryChange(el, rerender) {
   const song = songById(v.songId);
   if (!song) return;
 
+  if (el.dataset.blockSection) return; // autosaved on input
   if (el.dataset.section) {
     const sec = song.sections.find((s) => s.id === el.dataset.section);
     if (sec) {
       sec[el.dataset.sectionField] = el.value.trim();
       save();
     }
+    return;
+  }
+  if (el.dataset.field === 'durationText') {
+    const sec = parseClock(el.value.trim());
+    song.durationMs = sec != null && sec > 0 ? Math.round(sec * 1000) : null;
+    song.duration = el.value.trim();
+    save();
+    if (rerender) rerender();
     return;
   }
 
