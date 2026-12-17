@@ -444,8 +444,8 @@ export function handleBlockInput(song, el, save) {
 // --- v206: ONE sections list layout, two places ---
 // Song card sections and Practice section picker render the same
 // rows/progress bar; only the row action differs (open-book vs
-// practice-section jump/loop). Editing affordances (drag/delete/
-// inline inputs) are card-only via opts.controls/editing.
+// practice-section jump/loop). Drag/delete controls render in both
+// places via opts.controls (v207); inline edit inputs stay card-only.
 export function parseClock(v) {
   if (v == null || v === '') return null;
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;

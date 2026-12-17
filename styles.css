@@ -1021,3 +1021,11 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .v203-diagram-btn { background: none; border: 0; padding: 0; cursor: pointer; }
 .v203-edit-hint { font-size: .78rem; }
 .v203-chord-editor { position: fixed; inset: 0; z-index: 320; background: #10101a; overflow-y: auto; padding: 14px 14px 90px; box-sizing: border-box; }
+
+/* v207: picker fills area above player card to small-box bottom
+   (height set live in sizeSectionsOverlay), scrolls inside;
+   drag handle must not scroll the panel while dragging. */
+.sections-overlay { top: 0 !important; overflow-y: auto; }
+.sections-overlay-head { position: sticky; top: -14px; background: #10101a; padding: 14px 0 8px; margin-top: -14px; z-index: 1; }
+.sections-overlay .v186-drag-handle { touch-action: none; cursor: grab; }
+.sections-overlay .v184-sec-row.dragging { position: relative; z-index: 2; opacity: .92; }

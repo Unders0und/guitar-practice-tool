@@ -229,6 +229,16 @@ export function handlePracticeAction(action, elBtn) {
     } else {
       ui.lastCheckTap = { id: elBtn.dataset.id, at: now };
     }
+  } else if (action === 'delete-section') {
+    // v207: delete from the Practice picker, same as the card.
+    const sec = song.sections.find((x) => x.id === elBtn.dataset.id);
+    if (!confirm(`Delete "${(sec && sec.name) || 'this section'}"?`)) return;
+    song.sections = song.sections.filter((x) => x.id !== elBtn.dataset.id);
+    save();
+    buzz(10);
+    refreshSections(song);
+  } else if (action === 'section-drag-handle') {
+    // Drag is pointer-driven (wirePracticeSectionDrag); click does nothing.
   } else if (action === 'practice-section') {
     const sec = song.sections.find((s) => s.id === elBtn.dataset.id);
     if (!sec) return;

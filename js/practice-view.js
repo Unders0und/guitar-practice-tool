@@ -2,10 +2,10 @@
 // sections overlay + current section, source panel, player sheet, notes page.
 // Registers view callbacks into practice-state hooks for the engine.
 
-import { state, songById, updateSong, effectiveTuning } from './store.js';
+import { state, songById, updateSong, effectiveTuning, save } from './store.js';
 import { formatDuration } from './search.js';
 import {
-  ui, player, hooks, esc, currentSong, practiceOf, defaultAudio,
+  ui, player, hooks, esc, buzz, currentSong, practiceOf, defaultAudio,
   parseTime, formatTime, youtubeIdFromUrl,
 } from './practice-state.js';
 import {
@@ -124,9 +124,10 @@ function sectionsOverlayHtml(song) {
   const cur = currentSection(song);
   // v206: same sections layout as the song card (shared component);
   // row tap jumps/loops instead of opening the book page.
-  return ui.sectionsOpen ? `<div class="sections-overlay${ui.sectionsFull ? ' full' : ''}"><div class="sections-overlay-head"><span>Sections</span><span class="sections-head-actions"><button class="sections-toggle" data-action="practice-sections-full">${ui.sectionsFull ? '⤡' : '⤢'}</button><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></span></div>
+  // v207: full controls here too — drag reorder + delete, same as card.
+  return ui.sectionsOpen ? `<div class="sections-overlay"><div class="sections-overlay-head"><span>Sections</span><span class="sections-head-actions"><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></span></div>
       ${sectionsProgressHtml(song)}
-      ${sectionsListHtml(song, { rowAction: 'practice-section', activeId: cur && cur.id,
+      ${sectionsListHtml(song, { rowAction: 'practice-section', activeId: cur && cur.id, controls: true,
         empty: 'No sections yet — set A/B, then save it as a section.' })}
       ${ui.addSectionOpen
         ? `<form class="attach-form practice-add-section-form">
@@ -349,6 +350,97 @@ function playerHtml(song) {
     ${attachHtml(song)}`;
 }
 
+// v207: picker fills all the area above the player card, ending
+// right at the bottom edge of the NOW PLAYING small box. Measured
+// live (video size / layer change the box), scrolls inside.
+export function sizeSectionsOverlay() {
+  const ov = document.querySelector('.sections-overlay');
+  if (!ov) return;
+  const box = document.querySelector('.current-section');
+  const sheet = document.querySelector('.player-sheet');
+  const bottom = box ? box.getBoundingClientRect().bottom
+    : sheet ? sheet.getBoundingClientRect().top : window.innerHeight;
+  ov.style.setProperty('top', '0px', 'important');
+  ov.style.setProperty('height', `${Math.max(0, Math.round(bottom))}px`, 'important');
+}
+
+let secDrag = null;
+let secDragSuppressUntil = 0;
+// v207: drag reorder in the Practice picker, same pointer mechanics
+// as the song card rows.
+function wirePracticeSectionDrag(root) {
+  if (root.dataset.v207Wired) return;
+  root.dataset.v207Wired = '1';
+  window.addEventListener('resize', sizeSectionsOverlay);
+  root.addEventListener('pointerdown', (e) => {
+    const handle = e.target.closest && e.target.closest('.sections-overlay .v186-drag-handle');
+    if (!handle) return;
+    const row = handle.closest('.v184-sec-row');
+    const rows = [...root.querySelectorAll('.sections-overlay .v184-sec-row:not(.editing)')];
+    const startIdx = rows.indexOf(row);
+    if (startIdx < 0 || rows.length < 2) return;
+    e.preventDefault();
+    const rects = rows.map((r) => r.getBoundingClientRect());
+    secDrag = {
+      rows, startIdx, targetIdx: startIdx, startY: e.clientY,
+      pointerId: e.pointerId,
+      heights: rects.map((r) => r.height || 44),
+      tops: rects.map((r) => r.top),
+    };
+    row.classList.add('dragging');
+    try { handle.setPointerCapture(e.pointerId); } catch { /* noop */ }
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!secDrag || e.pointerId !== secDrag.pointerId) return;
+    e.preventDefault();
+    const { rows, heights, tops, startIdx } = secDrag;
+    const dy = e.clientY - secDrag.startY;
+    rows[startIdx].style.transform = `translateY(${dy}px)`;
+    const center = tops[startIdx] + dy + heights[startIdx] / 2;
+    let target = startIdx;
+    rows.forEach((r, i) => {
+      if (i === startIdx) return;
+      const c = tops[i] + heights[i] / 2;
+      if (i > startIdx && center > c) target = Math.max(target, i);
+      if (i < startIdx && center < c) target = Math.min(target, i);
+    });
+    secDrag.targetIdx = target;
+    const shift = heights[startIdx] + 6;
+    rows.forEach((r, i) => {
+      if (i === startIdx) return;
+      let t = '';
+      if (startIdx < target && i > startIdx && i <= target) t = `translateY(${-shift}px)`;
+      if (startIdx > target && i >= target && i < startIdx) t = `translateY(${shift}px)`;
+      r.style.transform = t;
+    });
+  });
+  const endDrag = (e) => {
+    if (!secDrag || (e.pointerId !== undefined && e.pointerId !== secDrag.pointerId)) return;
+    const { rows, startIdx, targetIdx } = secDrag;
+    secDrag = null;
+    secDragSuppressUntil = Date.now() + 400;
+    rows.forEach((r) => { r.style.transform = ''; r.classList.remove('dragging'); });
+    if (targetIdx === startIdx) return;
+    const song = currentSong();
+    if (!song) return;
+    const [moved] = song.sections.splice(startIdx, 1);
+    song.sections.splice(targetIdx, 0, moved);
+    save();
+    buzz(10);
+    refreshSections(song);
+  };
+  root.addEventListener('pointerup', endDrag);
+  root.addEventListener('pointercancel', endDrag);
+  // Swallow the click after a drag so the row doesn't jump/close.
+  root.addEventListener('click', (e) => {
+    if (Date.now() < secDragSuppressUntil
+      && e.target.closest && e.target.closest('.sections-overlay .v184-sec-row')) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
+}
+
 export function renderPractice(root) {
   player.root = root;
   if (!state.songs.length) {
@@ -375,6 +467,10 @@ export function renderPractice(root) {
     return;
   }
   root.innerHTML = playerHtml(song);
+  wirePracticeSectionDrag(root);
+  sizeSectionsOverlay();
+  requestAnimationFrame(sizeSectionsOverlay);
+  setTimeout(sizeSectionsOverlay, 400); // video/layout settle
   const sp0 = root.querySelector('.source-panel');
   if (sp0) {
     const tg0 = root.querySelector('.current-section') || root.querySelector('.source-label');
@@ -415,18 +511,14 @@ export function renderPractice(root) {
 
 // Sections block re-render only (keeps player/YT iframe untouched).
 export function refreshSections(song) {
+  const far = document.querySelector('.sections-far');
+  if (far) far.textContent = `sections (${song.sections.length})`;
   const block = el('.practice-sections');
   if (!block) return;
   const tmp = document.createElement('div');
   tmp.innerHTML = sectionsHtml(song);
   block.replaceWith(tmp.firstElementChild);
   document.querySelector('.sections-overlay')?.remove();
-  requestAnimationFrame(() => {
-    const ov = document.querySelector('.sections-overlay');
-    const dots = document.querySelector('.pager-dots');
-    if (ov && dots) ov.style.setProperty('height',
-      `${dots.getBoundingClientRect().top - 2}px`, 'important');
-  });
   const sp = document.querySelector('.source-panel');
   if (sp && !ui.sourceOpen) sp.remove();
   else if (sp) {
@@ -438,6 +530,9 @@ export function refreshSections(song) {
     const holder = document.createElement('div');
     holder.innerHTML = sectionsOverlayHtml(song);
     if (holder.firstElementChild) document.getElementById('view').appendChild(holder.firstElementChild);
+    sizeSectionsOverlay();
+    requestAnimationFrame(sizeSectionsOverlay);
+    setTimeout(sizeSectionsOverlay, 400);
   }
 }
 

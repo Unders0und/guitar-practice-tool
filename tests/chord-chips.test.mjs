@@ -134,3 +134,25 @@ console.log('v204 tap-to-section-note OK');
   assert(pr.includes("action === 'section-check'"), 'v206: learned check works in Practice');
   console.log('v206 shared sections layout OK');
 }
+
+// v207: Practice picker has drag + delete (full controls) and is
+// sized live to the small box bottom edge.
+{
+  const fs = await import('node:fs');
+  const pv = fs.readFileSync(new URL('../js/practice-view.js', import.meta.url), 'utf8');
+  const pr = fs.readFileSync(new URL('../js/practice.js', import.meta.url), 'utf8');
+  assert(pv.includes("rowAction: 'practice-section', activeId: cur && cur.id, controls: true"),
+    'v207: picker renders drag/delete controls');
+  assert(pr.includes("action === 'delete-section'"), 'v207: delete works in Practice');
+  assert(pv.includes('wirePracticeSectionDrag'), 'v207: drag wired in Practice');
+  assert(pv.includes('sizeSectionsOverlay') && pv.includes("'.current-section'"),
+    'v207: picker sized to small box bottom');
+  const { sectionsListHtml } = await import('../js/section-blocks.js');
+  const rows = sectionsListHtml({ sections: [
+    { id: 'a', name: 'Intro', start: '0:00', end: '0:20' },
+    { id: 'b', name: 'Verse', start: '0:20', end: '0:50' },
+  ] }, { rowAction: 'practice-section', controls: true });
+  assert.equal((rows.match(/v186-drag-handle/g) || []).length, 2, 'v207: drag handle per row');
+  assert.equal((rows.match(/delete-section/g) || []).length, 2, 'v207: delete per row');
+  console.log('v207 picker drag/delete/size OK');
+}
