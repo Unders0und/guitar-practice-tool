@@ -362,3 +362,20 @@ console.log('v204 tap-to-section-note OK');
     'v217: one button when no chords block yet');
   console.log('v217 button beside Notes + voicing survives rename OK');
 }
+
+// v218: saving first chord from empty section. ensureBlocks must
+// not reassign sec.blocks — openSectionCreator holds the array,
+// checks chordsBlock() (which re-runs ensureBlocks), then pushes;
+// a reassigned array made the push land in a stale copy and the
+// editor got blockIndex -1, so Save silently did nothing.
+{
+  const { ensureBlocks, chordsBlock } = await import('../js/section-blocks.js');
+  const sec = { id: 'empty', blocks: [] };
+  const blocks = ensureBlocks(sec);
+  if (!chordsBlock(sec)) blocks.push({ type: 'chords', chips: [], leftover: [] });
+  assert(sec.blocks.length === 1 && sec.blocks[0].type === 'chords',
+    'v218: creator push lands in sec.blocks');
+  assert(blocks.indexOf(chordsBlock(sec)) === 0,
+    'v218: editor blockIndex is 0, not -1');
+  console.log('v218 empty-section first chord save OK');
+}

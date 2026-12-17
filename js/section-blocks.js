@@ -55,7 +55,10 @@ export function ensureBlocks(sec) {
     return sec.blocks;
   }
   // v198 migration, idempotent: text chords + diagram blocks -> chips.
-  sec.blocks = sec.blocks.map((b) => {
+  // v218: mutate in place — never reassign sec.blocks, or callers
+  // holding the array (openSectionCreator) push into a stale copy
+  // and the new block (and its first saved chord) silently vanishes.
+  const migrated = sec.blocks.map((b) => {
     if (b.type === 'chords' && !Array.isArray(b.chips)) {
       const { chips, leftover } = parseChordText(b.text || '');
       return { type: 'chords', chips, leftover };
@@ -66,15 +69,17 @@ export function ensureBlocks(sec) {
     if (b.type === 'chords' && !Array.isArray(b.leftover)) b.leftover = [];
     return b;
   });
+  sec.blocks.splice(0, sec.blocks.length, ...migrated);
   // v199: merge duplicate chords blocks into the first (one row only).
   const first = sec.blocks.find((b) => b.type === 'chords');
   if (first) {
-    sec.blocks = sec.blocks.filter((b) => {
+    const kept = sec.blocks.filter((b) => {
       if (b.type !== 'chords' || b === first) return true;
       first.chips = [...(first.chips || []), ...(b.chips || [])];
       first.leftover = [...(first.leftover || []), ...(b.leftover || [])];
       return false;
     });
+    sec.blocks.splice(0, sec.blocks.length, ...kept);
   }
   return sec.blocks;
 }
