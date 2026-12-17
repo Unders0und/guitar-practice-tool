@@ -20,7 +20,7 @@ import { loadQueue } from './player.js';
 import { ui, esc, buzz, plural } from './library-ui.js';
 import {
   songView, resetCardUi, genreList, allGenres, wireLibraryPointer,
-  handleCardAction, handleCardInput, handleCardChange, handleCardSubmit,
+  handleCardAction, handleCardInput, handleCardChange, handleCardSubmit, openSectionCreator,
 } from './song-card.js';
 
 // --- Collections grid ---
@@ -647,11 +647,17 @@ export function openSongInLibrary(id) {
 // v204: Practice small-box tap lands on the corresponding section
 // note itself — the song card book page for that section (richOpen:
 // edit fingering, lick editor, add buttons), not a Practice variant.
-export function openSongSectionInLibrary(id, secId) {
+export function openSongSectionInLibrary(id, secId, layer, create) {
   openSongInLibrary(id);
   const song = songById(id);
   const idx = song ? (song.sections || []).findIndex((x) => x.id === secId) : -1;
-  if (idx >= 0) ui.bookPage = idx + 1;
+  if (idx >= 0) {
+    ui.bookPage = idx + 1;
+    // v214: fullscreen opens with the same pill active; tapping an
+    // empty layer goes straight to that layer's creator.
+    if (['play', 'licks', 'notes', 'song'].includes(layer)) ui.bookLayer = layer;
+    if (create) openSectionCreator(song, song.sections[idx], create);
+  }
 }
 
 // v186 pointer wiring on the persistent #view root (wired once):

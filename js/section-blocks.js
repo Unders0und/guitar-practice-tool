@@ -312,14 +312,8 @@ function chordsBlockHtml(sec, b, i, opts) {
     </div>
     ${popup}${all}
     ${(b.leftover || []).length ? `<p class="v198-leftover">${esc(b.leftover.join(' '))}</p>` : ''}
-    ${opts.displayOnly ? '' : `<div class="v211-suggest" hidden></div><form class="v198-add-form" data-sec="${sec.id}" data-block="${i}">
-      <input class="text-input v198-add-input" type="text" name="chords"
-        data-chord-add-input="${sec.id}-${i}" placeholder="Am F C G"
-        autocomplete="off" enterkeyhint="done" aria-label="Add chords by name">
-      <button class="v198-add-btn" type="submit">Add</button>
-      ${opts.richOpen ? `<button class="v198-add-btn create" type="button"
-        data-action="chord-create-chip" data-sec="${sec.id}" data-block="${i}">＋ create chord</button>` : ''}
-    </form>`}
+    ${opts.displayOnly ? '' : `<button class="v198-add-btn create v214-add-chord" type="button"
+        data-action="chord-create-chip" data-sec="${sec.id}" data-block="${i}">＋ add chord</button>`}
   </div>`;
 }
 
@@ -435,33 +429,6 @@ export function chordSuggestions(memory, query) {
   if (!q) return [];
   return (memory || []).filter((m) => m.name.toLowerCase().startsWith(q)
     && m.name.toLowerCase() !== q).slice(0, 8);
-}
-
-// Add-by-name form submit, shared by card + Practice. memorySongs
-// (all songs) lets a typed name reuse its remembered voicing,
-// current song's voicing first.
-export function handleChordAddForm(song, form, save, rerender, memorySongs) {
-  if (!form.classList.contains('v198-add-form')) return false;
-  const sec = (song.sections || []).find((x) => x.id === form.dataset.sec);
-  const block = sec && ensureBlocks(sec)[Number(form.dataset.block)];
-  if (!block) return true;
-  const { chips, leftover } = parseChordText(form.elements.chords.value);
-  if (memorySongs) {
-    const memory = chordMemory(memorySongs, song);
-    for (const chip of chips) {
-      const remembered = memory.find((m) => m.name === chip.name);
-      if (remembered) chip.voicing = JSON.parse(JSON.stringify(remembered.voicing));
-    }
-  }
-  block.chips = [...(block.chips || []), ...chips];
-  block.leftover = [...(block.leftover || []), ...leftover];
-  syncSecFromBlocks(sec);
-  save();
-  rerender();
-  const input = document.querySelector(
-    `[data-chord-add-input="${sec.id}-${form.dataset.block}"]`);
-  if (input) input.focus();
-  return true;
 }
 
 // The editor itself. opts.add: which add buttons to show

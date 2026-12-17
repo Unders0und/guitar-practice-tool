@@ -56,7 +56,7 @@ assert(html.includes('v198-chip'), 'chips render');
 assert(!html.includes('▦'), 'v211: no preview toggle, all diagrams by default');
 assert(html.includes('v198-all'), 'v211: all diagrams grid by default');
 assert(!html.includes('chord-chip-remove'), 'popup has no delete');
-assert(html.includes('＋ create chord'), 'create chord button');
+assert(html.includes('＋ add chord'), 'add chord button');
 assert(!html.includes('>Chords</div>\n        <textarea'), 'no plain-text chords');
 assert(html.includes('weird'), 'leftover kept');
 
@@ -242,7 +242,7 @@ console.log('v204 tap-to-section-note OK');
 // v211: Chords rename, default all diagrams, tap-empty unselect,
 // suggestions from memory (current song voicing first), diagram reorder.
 {
-  const { chordMemory, chordSuggestions, handleChordAddForm } =
+  const { chordMemory, chordSuggestions } =
     await import('../js/section-blocks.js');
   const { readFileSync } = await import('node:fs');
   const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
@@ -272,13 +272,7 @@ console.log('v204 tap-to-section-note OK');
   assert.deepEqual(mem[0].voicing.frets, [5,7,5,5,5,5], 'v211: current voicing wins');
   assert.deepEqual(chordSuggestions(mem, 'Am').map((m) => m.name), ['Am7', 'Am9']);
   assert.deepEqual(chordSuggestions(mem, 'Am7'), [], 'exact match not suggested');
-  // typing a remembered name adds it with current-song voicing
-  const form = { classList: { contains: () => true }, dataset: { sec: 'a', block: '0' },
-    elements: { chords: { value: 'Am7' } } };
-  globalThis.document = { querySelector: () => null };
-  assert.equal(handleChordAddForm(cur, form, () => {}, () => {}, [other, cur]), true);
-  assert.deepEqual(cur.sections[0].blocks[0].chips[1].voicing.frets, [5,7,5,5,5,5],
-    'v211: added chip reuses current song voicing');
+  // v214: remembered voicing reuse now lives in the editor name search
   // reorder diagrams persists chip order
   const namesBefore = sec.blocks[0].chips.map((c) => c.name);
   let reorderSaved = 0;
@@ -302,4 +296,26 @@ console.log('v204 tap-to-section-note OK');
   assert(app.includes("'.v198-chip.sel:not(.v188-editor .v198-chip)'"),
     'v212: candidate chip in editor is not the selected pill');
   console.log('v212 barre toggle intercept OK');
+}
+
+// v214: one add-chord button, two-way name<->diagram, pill context,
+// empty layer -> creator.
+{
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const blocks = read('../js/section-blocks.js');
+  assert(!blocks.includes('v198-add-form'), 'v214: no separate add search bar');
+  assert(blocks.includes('＋ add chord'), 'v214: one add chord button');
+  const card = read('../js/song-card.js');
+  assert(card.includes('chord-search-pick') && card.includes('applyChordNameToDraft'),
+    'v214: name search changes diagram');
+  assert(card.includes('renameDraftFromFingering'), 'v214: fingering changes name');
+  assert(read('../js/practice-view.js').includes('data-layer="${layer}" data-create="${layerEmpty}"'),
+    'v214: box carries pill + empty context');
+  assert(read('../js/library.js').includes('ui.bookLayer = layer'),
+    'v214: fullscreen same pill active');
+  assert(card.includes('openSectionCreator'), 'v214: empty -> creator');
+  const { curatedChordNames } = await import('../js/chord-chips.js');
+  assert(curatedChordNames('Am').includes('Am7'), 'v214: curated suggestions');
+  console.log('v214 add-chord/context/creator OK');
 }

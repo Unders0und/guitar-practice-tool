@@ -13,7 +13,7 @@ import {
 } from './practice-state.js';
 import {
   ensureBlocks, syncSecFromBlocks, handleBlockInput,
-  handleChordAction, handleChordAddForm, chordsBlock, emptyLick, chipUi,
+  handleChordAction, chordsBlock, emptyLick, chipUi,
   normalizeSmartSections, effectiveEndSec, parseClock, fmtClock,
 } from './section-blocks.js';
 import {
@@ -448,7 +448,6 @@ export function handlePracticeAction(action, elBtn) {
 export function handlePracticeSubmit(form) {
   const song = currentSong();
   if (!song) return;
-  if (handleChordAddForm(song, form, save, () => refreshSections(song))) return;
   if (form.classList.contains('practice-url-form')) {
     const url = form.elements.url.value.trim();
     if (!url) return;

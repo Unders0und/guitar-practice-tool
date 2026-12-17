@@ -248,9 +248,13 @@ view.addEventListener('click', (e) => {
   // itself (card book page for that section), nothing more/less.
   if (el.dataset.action === 'open-section-note') {
     sectionNoteFromPractice = true;
-    openSongSectionInLibrary(el.dataset.id, el.dataset.sec);
+    openSongSectionInLibrary(el.dataset.id, el.dataset.sec, el.dataset.layer, el.dataset.create || '');
     switchTab('library');
     window.scrollTo(0, 0);
+    if (el.dataset.create === 'notes') {
+      const areas = view.querySelectorAll('.v184-block-text');
+      if (areas.length) areas[areas.length - 1].focus();
+    }
     return;
   }
   // Cross-module hooks: This week / Library <-> shelves and week setup.
@@ -335,7 +339,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=213')
+  navigator.serviceWorker.register('sw.js?v=214')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

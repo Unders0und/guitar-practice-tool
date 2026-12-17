@@ -259,3 +259,22 @@ export function chipVoicingIndex(chip) {
   const idx = list.findIndex((v) => v.frets.join(',') === cur.join(','));
   return idx >= 0 ? idx : 0;
 }
+
+// v214: curated chord names for editor quick-search suggestions.
+const CURATED_ROOTS = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const CURATED_SUFFIXES = ['', 'm', '5', '6', 'm6', '7', 'maj7', 'm7', 'mMaj7',
+  '9', 'maj9', 'm9', '11', 'm11', '13', 'add9', 'madd9', 'sus4', 'sus2',
+  '7sus4', 'dim', 'dim7', 'aug', 'm7b5', '7b9', '7#9', '7b5', '7#5'];
+export function curatedChordNames(query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const out = [];
+  for (const root of CURATED_ROOTS) {
+    for (const suffix of CURATED_SUFFIXES) {
+      const name = root + suffix;
+      if (name.toLowerCase().startsWith(q) && name.toLowerCase() !== q) out.push(name);
+      if (out.length >= 12) return out;
+    }
+  }
+  return out;
+}

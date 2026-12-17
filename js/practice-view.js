@@ -170,10 +170,10 @@ function sectionsHtml(song) {
   let layerHtml = '';
   if (layer === 'licks') {
     layerHtml = cur ? sectionBlocksHtml(cur, { ...disp, only: ['lick'],
-      empty: 'No licks in this section — add them via ✎ Edit song.' }) : noSec;
+      empty: 'No licks yet — tap to add the first lick.' }) : noSec;
   } else if (layer === 'notes') {
     layerHtml = `${cur ? sectionBlocksHtml(cur, { ...disp, only: ['notes'],
-      empty: 'No section notes — add them via ✎ Edit song.' }) : noSec}
+      empty: 'No section notes yet — tap to write.' }) : noSec}
       <div class="practice-notes">
         <div class="practice-notes-head"><span class="field-label">Song notes</span></div>
         ${(song.notes || '').trim()
@@ -193,14 +193,22 @@ function sectionsHtml(song) {
       <button class="v184-add-block" data-action="open-song-library" data-id="${song.id}">✎ Edit song</button>`;
   } else {
     layerHtml = cur ? sectionBlocksHtml(cur, { ...disp, only: ['chords', 'notes'],
-      empty: 'Nothing here yet — add chords and notes via ✎ Edit song.' }) : noSec;
+      empty: 'No chords yet — tap to add the first chord.' }) : noSec;
   }
   // v201: whole small box taps through to fullscreen section notes;
   // inner chips/buttons keep their own actions (closest data-action).
   // v202 top half: type beside the section name, e.g. "Test (chords)".
   const hasChips = cur && ensureBlocks(cur).some((b) => b.type === 'chords' && (b.chips || []).length);
   const typeLabel = { play: hasChips ? 'chords' : 'notes', licks: 'licks', notes: 'notes', song: 'song' }[layer];
-  const curHtml = `<div class="current-section" ${cur ? `data-action="open-section-note" data-id="${song.id}" data-sec="${cur.id}"` : ''}
+  const blocks = cur ? ensureBlocks(cur) : [];
+  const layerEmpty = !cur ? '' : layer === 'play'
+    ? (!blocks.some((b) => b.type === 'chords' && (b.chips || []).length) ? 'chords' : '')
+    : layer === 'licks'
+      ? (!blocks.some((b) => b.type === 'lick') ? 'licks' : '')
+      : layer === 'notes'
+        ? (!blocks.some((b) => b.type === 'notes' && (b.text || '').trim()) ? 'notes' : '')
+        : '';
+  const curHtml = `<div class="current-section" ${cur ? `data-action="open-section-note" data-id="${song.id}" data-sec="${cur.id}" data-layer="${layer}" data-create="${layerEmpty}"` : ''}
       title="Tap to open section notes">
       <div class="current-section-head">
         <span class="current-section-name">${cur ? `${info.loop ? '↳ ' : ''}${esc((info.loop && info.loop.name) || cur.name || 'Section')} <span class="v202-type">(${info.upcoming ? 'upcoming' : typeLabel})</span>` : 'Now playing'}</span>
