@@ -357,11 +357,11 @@ function playerHtml(song) {
       <button class="loop-btn sections-far" data-action="practice-sections-toggle">sections (${song.sections.length})</button>
     </div>
     <div class="transport compact">
-      <button class="skip-btn queue-btn" data-action="practice-restart" aria-label="Restart song">⏮</button>
+      <button class="skip-btn queue-btn" data-action="practice-prev-point" aria-label="Previous point">⏮</button>
       <button class="skip-btn" data-action="practice-back" aria-label="Back 5 seconds">−5s</button>
       <button class="play-btn" data-action="practice-play" aria-label="Play or pause">▶</button>
       <button class="skip-btn" data-action="practice-forward" aria-label="Forward 5 seconds">+5s</button>
-      ${p.loop && p.b != null ? '<button class="skip-btn queue-btn" data-action="practice-loop-end" aria-label="End of loop, start next section">⏭</button>' : '<span class="skip-btn queue-btn ghost" aria-hidden="true"></span>'}
+      <button class="skip-btn queue-btn" data-action="practice-next-point" aria-label="Next point">⏭</button>
     </div>
     <div class="speed-row">
       <span class="field-label">Speed</span>

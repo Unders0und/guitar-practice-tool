@@ -15,7 +15,7 @@ import {
   ensureBlocks, syncSecFromBlocks, handleBlockInput,
   handleChordAction, chordsBlock, emptyLick, chipUi,
   normalizeSmartSections, effectiveEndSec, parseClock, fmtClock,
-  unmappedGaps, materializeGap,
+  unmappedGaps, materializeGap, transportTarget,
 } from './section-blocks.js';
 import {
   openChordEditor, closeChordEditor, handleChordEditorAction, handleChordEditorInput, handleChordEditorChange,
@@ -131,15 +131,28 @@ export function handlePracticeAction(action, elBtn) {
     refreshSections(song);
   } else if (action === 'practice-note-seek') {
     seek(parseTime(elBtn.dataset.time) || 0);
-  } else if (action === 'practice-restart') {
-    seek(p.loop && p.a != null ? p.a : 0);
-    if (player.playing) play();
-    syncTimeUI();
-  } else if (action === 'practice-loop-end') {
-    if (p.b != null) {
-      seek(p.b);
-      syncTimeUI();
+  } else if (action === 'practice-restart' || action === 'practice-prev-point'
+      || action === 'practice-loop-end' || action === 'practice-next-point') {
+    // v221: ⏮/⏭ walk timeline points (beginning, A, B, next A…).
+    // Crossing into another section/gap/loop sets A/B to that
+    // entry; loop on/off is preserved (v220 rule). Within the
+    // same entry it is a plain seek.
+    const dir = (action === 'practice-loop-end' || action === 'practice-next-point') ? 1 : -1;
+    const target = transportTarget(song, getTime(), dir, getDuration() || undefined, p);
+    if (!target) return; // at beginning/end: stay
+    if (target.crossed && target.entry) {
+      persistPractice(song, { ...p, a: target.entry.startSec,
+        b: target.entry.endSec != null && target.entry.endSec > target.entry.startSec
+          ? target.entry.endSec : null,
+        loop: !!p.loop });
     }
+    buzz(12);
+    const wasPlaying = player.playing;
+    seek(target.time);
+    if (wasPlaying) play();
+    else setTimeout(() => { if (!player.playing) pause(); }, 350);
+    syncUI();
+    refreshSections(song);
   } else if (action === 'practice-video-size') {
     ui.videoSmall = !ui.videoSmall;
     const wrap = el('.yt-wrap');

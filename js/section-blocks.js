@@ -626,6 +626,71 @@ export function materializeGap(song, gap, id) {
   normalizeSmartSections(song);
   return sec;
 }
+// --- v221 transport point navigation ---
+// ⏮/⏭ walk timeline points: beginning -> A -> B -> next A -> ...
+// Points are every timeline entry start/end (sections, unmapped
+// gaps, nested loop points) plus any custom A/B, deduped/sorted
+// and bounded by duration when known. A boundary shared by two
+// entries (B == next A) is ONE point owned by the entry starting
+// there, so landing on it shows that next entry in NOW PLAYING.
+export function transportEntries(song, durationSec) {
+  const entries = timelineEntries(song, durationSec).map((e) => ({
+    ...e, id: e.kind === 'gap' ? e.gap.id : e.sec.id,
+  }));
+  for (const sec of song.sections || []) {
+    for (const loop of sec.loops || []) {
+      entries.push({ kind: 'loop', sec, loop, id: `loop:${loop.id}`,
+        startSec: parseClock(loop.start), endSec: parseClock(loop.end) });
+    }
+  }
+  return entries.filter((e) => e.startSec != null)
+    .sort((a, b) => a.startSec - b.startSec
+      || ((a.endSec ?? Infinity) - (b.endSec ?? Infinity)));
+}
+export function transportPoints(song, durationSec, practice) {
+  const total = durationSec != null && durationSec > 0
+    ? durationSec : songDurationSec(song);
+  const raw = [0];
+  for (const e of transportEntries(song, durationSec)) {
+    raw.push(e.startSec, e.endSec);
+  }
+  if (practice) raw.push(practice.a, practice.b);
+  if (total) raw.push(total);
+  const points = [];
+  for (const t of raw.filter((x) => x != null && Number.isFinite(x) && x >= 0)
+    .sort((a, b) => a - b)) {
+    if (total && t > total) continue;
+    if (!points.length || t - points[points.length - 1] > 0.01) points.push(t);
+  }
+  return points;
+}
+function transportEntryAt(song, t, durationSec) {
+  const entries = transportEntries(song, durationSec);
+  // Deepest containing entry (nested loop beats its parent; at a
+  // shared boundary the entry starting there wins).
+  const containing = entries.filter((e) =>
+    t >= e.startSec && (e.endSec == null || t < e.endSec));
+  if (containing.length) {
+    return containing.sort((a, b) => b.startSec - a.startSec
+      || ((a.endSec ?? Infinity) - (b.endSec ?? Infinity)))[0];
+  }
+  // At/past the final end: the entry that ends there (or last).
+  const ending = entries.filter((e) => e.endSec != null && Math.abs(e.endSec - t) <= 0.01);
+  if (ending.length) return ending.sort((a, b) => b.startSec - a.startSec)[0];
+  return entries.filter((e) => e.startSec <= t).pop() || entries[0] || null;
+}
+const POINT_EPS = 0.05;
+export function transportTarget(song, t, dir, durationSec, practice) {
+  const points = transportPoints(song, durationSec, practice);
+  const time = dir > 0
+    ? points.find((x) => x > t + POINT_EPS)
+    : [...points].reverse().find((x) => x < t - POINT_EPS);
+  if (time == null) return null;
+  const entry = transportEntryAt(song, time, durationSec);
+  const current = transportEntryAt(song, t, durationSec);
+  return { time, entry, current,
+    crossed: !entry || !current || entry.id !== current.id };
+}
 export function duplicateStartIds(song) {
   const seen = new Map(); const dup = new Set();
   for (const sec of song.sections || []) {

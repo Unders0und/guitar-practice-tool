@@ -316,13 +316,7 @@ export function syncUI() {
     setB.classList.toggle('set', p.b != null);
     setB.textContent = p.b != null ? `B: ${formatTime(p.b)}` : 'Set B';
   }
-  const nextBtn = el('[data-action="practice-loop-end"], .queue-btn.ghost');
-  if (nextBtn) {
-    const show = p.loop && p.b != null;
-    nextBtn.outerHTML = show
-      ? '<button class="skip-btn queue-btn" data-action="practice-loop-end" aria-label="End of loop, start next section">⏭</button>'
-      : '<span class="skip-btn queue-btn ghost" aria-hidden="true"></span>';
-  }
+  // v221: ⏭ always visible — timeline points exist loop or not.
   const loopBtn = el('[data-action="practice-loop"]');
   if (loopBtn) {
     loopBtn.classList.toggle('on', p.loop);
