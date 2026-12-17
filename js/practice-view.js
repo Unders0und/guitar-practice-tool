@@ -157,7 +157,7 @@ function sectionsHtml(song) {
     updateSong(song.id, { sections: song.sections });
   }
   const layer = ['play','licks','notes','song'].includes(ui.nowLayer) ? ui.nowLayer : 'play';
-  const tabs = [['play', 'Play'], ['licks', 'Licks'],
+  const tabs = [['play', 'Chords'], ['licks', 'Licks'],
     ['notes', 'Notes'], ['song', 'Song']].map(([k, label]) =>
     `<button class="v199-layer-tab${layer === k ? ' sel' : ''}"
       data-action="practice-layer" data-layer="${k}">${label}</button>`).join('');

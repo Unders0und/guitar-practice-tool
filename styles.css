@@ -1038,3 +1038,14 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .v209-book-tabs { display: flex; gap: 5px; margin: 0 0 10px; }
 .v209-book-tabs .v199-layer-tab { flex: 1; }
 .v188-chord-grid-wrap { justify-content: center; }
+
+/* v211: chord suggestions from memory + diagram drag reorder */
+.v211-suggest { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.v211-suggest[hidden] { display: none; }
+.v211-suggest-chip { background: #15151f; border: 1px solid #33334d; border-radius: 999px; color: var(--muted); font-size: .82rem; font-weight: 600; padding: 5px 12px; cursor: pointer; }
+.v211-suggest-chip.current { color: #c9a0ff; border-color: #9060cc; }
+.v203-strip { touch-action: none; }
+.v203-cell, .v198-all-cell { -webkit-touch-callout: none; user-select: none; }
+.v198-all-cell { touch-action: pan-y; }
+.v203-cell.v211-dragging, .v198-all-cell.v211-dragging { position: relative; z-index: 3; opacity: .92; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+.v203-cell.v211-drop, .v198-all-cell.v211-drop { outline: 2px dashed #9060cc; outline-offset: -2px; border-radius: 10px; }

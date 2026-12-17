@@ -100,6 +100,98 @@ view.addEventListener('pointerdown', (e) => {
   chip.addEventListener('pointercancel', cancel, { once: true });
 });
 
+// v211: reorder the little diagrams — long-press a diagram cell
+// (strip or grid), drag sideways, drop. A quick sideways swipe on
+// the strip still scrolls it (manual scroll, touch-action none).
+let diagDrag = null;
+let diagSuppressUntil = 0;
+view.addEventListener('pointerdown', (e) => {
+  const cell = e.target.closest && e.target.closest('.v203-cell, .v198-all-cell');
+  if (!cell || e.target.closest('.v198-voicing-nav')) return;
+  const strip = cell.closest('.v203-strip');
+  const container = strip || cell.closest('.v198-all');
+  if (!container) return;
+  const cells = [...container.querySelectorAll('.v203-cell, .v198-all-cell')];
+  diagDrag = {
+    cell, cells, strip, container, pointerId: e.pointerId,
+    startX: e.clientX, startY: e.clientY,
+    startScroll: strip ? strip.scrollLeft : 0,
+    from: cells.indexOf(cell), to: cells.indexOf(cell),
+    rects: cells.map((c) => { const r = c.getBoundingClientRect();
+      return { left: r.left, width: r.width }; }),
+    mode: 'pending', // pending -> scroll | drag
+    timer: setTimeout(() => {
+      if (!diagDrag || diagDrag.mode !== 'pending') return;
+      diagDrag.mode = 'drag';
+      cell.classList.add('v211-dragging');
+      if (navigator.vibrate) navigator.vibrate(10);
+      try { cell.setPointerCapture(e.pointerId); } catch { /* noop */ }
+    }, 350),
+  };
+});
+view.addEventListener('pointermove', (e) => {
+  if (!diagDrag || e.pointerId !== diagDrag.pointerId) return;
+  const dx = e.clientX - diagDrag.startX;
+  const dy = e.clientY - diagDrag.startY;
+  if (diagDrag.mode === 'pending') {
+    if (Math.abs(dx) > 8 && Math.abs(dx) >= Math.abs(dy)) {
+      // Quick swipe = scroll the strip, not a reorder.
+      clearTimeout(diagDrag.timer);
+      diagDrag.mode = diagDrag.strip ? 'scroll' : 'dead';
+    } else if (Math.abs(dy) > 12) {
+      clearTimeout(diagDrag.timer);
+      diagDrag.mode = 'dead'; // vertical page scroll
+    }
+  }
+  if (diagDrag.mode === 'scroll') {
+    e.preventDefault();
+    diagDrag.strip.scrollLeft = diagDrag.startScroll - dx;
+    diagSuppressUntil = Date.now() + 400;
+  } else if (diagDrag.mode === 'drag') {
+    e.preventDefault();
+    diagDrag.cell.style.transform = `translateX(${dx}px) scale(1.06)`;
+    // Rects from drag start: live rect of the dragged cell already
+    // includes its transform, which would double-count dx.
+    const rects = diagDrag.rects;
+    const center = rects[diagDrag.from].left + rects[diagDrag.from].width / 2 + dx;
+    let to = diagDrag.from;
+    rects.forEach((r, i) => {
+      const c = r.left + r.width / 2;
+      if (i > diagDrag.from && center > c) to = Math.max(to, i);
+      if (i < diagDrag.from && center < c) to = Math.min(to, i);
+    });
+    diagDrag.to = to;
+    diagDrag.cells.forEach((c, i) => c.classList.toggle('v211-drop', i === to && i !== diagDrag.from));
+    diagSuppressUntil = Date.now() + 600;
+  }
+});
+const endDiagDrag = (e) => {
+  if (!diagDrag || (e.pointerId !== undefined && e.pointerId !== diagDrag.pointerId)) return;
+  const d = diagDrag;
+  diagDrag = null;
+  clearTimeout(d.timer);
+  d.cell.classList.remove('v211-dragging');
+  d.cell.style.transform = '';
+  d.cells.forEach((c) => c.classList.remove('v211-drop'));
+  if (d.mode === 'drag') {
+    diagSuppressUntil = Date.now() + 600;
+    if (d.to !== d.from) {
+      const btn = document.createElement('button');
+      btn.dataset.action = 'chord-reorder';
+      btn.dataset.sec = d.cell.dataset.sec;
+      btn.dataset.block = d.cell.dataset.block;
+      btn.dataset.from = d.from;
+      btn.dataset.to = d.to;
+      btn.hidden = true;
+      view.appendChild(btn);
+      btn.click();
+      btn.remove();
+    }
+  }
+};
+view.addEventListener('pointerup', endDiagDrag);
+view.addEventListener('pointercancel', endDiagDrag);
+
 // v209: tapping Start fret selects all, ready to type replacement.
 view.addEventListener('focusin', (e) => {
   if (e.target.classList && e.target.classList.contains('v188-start-fret')) {
@@ -114,10 +206,16 @@ view.addEventListener('click', (e) => {
   // v209: reordering must never open section notes / jump sections —
   // clicks landing on a drag handle are drags, not taps.
   if (e.target.closest && e.target.closest('.v186-drag-handle')) return;
-  // v199: tap outside an open preview-all grid closes it.
-  const openPreview = view.querySelector('.v198-preview-open');
-  if (openPreview && !e.target.closest('.v198-chords')) {
-    openPreview.click();
+  // v211: click after a diagram drag/scroll is not a tap.
+  if (Date.now() < diagSuppressUntil
+    && e.target.closest && e.target.closest('.v203-cell, .v198-all-cell')) return;
+  // v211: a chord pill is selected (single detailed diagram) —
+  // tapping outside it, or on empty space in the small box, unselects
+  // back to the default all-diagrams view instead of opening notes.
+  const selChip = view.querySelector('.v198-chip.sel');
+  if (selChip && !e.target.closest('.v198-chip, .v203-cell, .v198-all-cell, .v202-bottom, .v198-popup, .v199-layer-tab, form, input, textarea, select, a')
+    && !e.target.closest('button')) {
+    selChip.click();
     return;
   }
   if (e.target.closest('.v198-chip') && Date.now() - chipLongPressedAt < 700) return;
@@ -234,7 +332,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=210')
+  navigator.serviceWorker.register('sw.js?v=211')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

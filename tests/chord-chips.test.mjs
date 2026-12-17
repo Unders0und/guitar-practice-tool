@@ -53,7 +53,8 @@ assert.equal(sec.blocks[0].chips.length, 3);
 
 const html = sectionBlocksHtml(sec, { richOpen: true });
 assert(html.includes('v198-chip'), 'chips render');
-assert(html.includes('▦') && !html.includes('preview all chords</button>'), 'tiny preview affordance');
+assert(!html.includes('▦'), 'v211: no preview toggle, all diagrams by default');
+assert(html.includes('v198-all'), 'v211: all diagrams grid by default');
 assert(!html.includes('chord-chip-remove'), 'popup has no delete');
 assert(html.includes('＋ create chord'), 'create chord button');
 assert(!html.includes('>Chords</div>\n        <textarea'), 'no plain-text chords');
@@ -68,11 +69,8 @@ assert.equal(handleChordAction(song, 'chord-voicing',
   el({ sec: 's1', block: '0', chip: '0', dir: '1' }), () => saved++, () => {}), true);
 assert.notDeepEqual(sec.blocks[0].chips[0].voicing.frets, before);
 assert.equal(saved, 1);
-assert.equal(handleChordAction(song, 'chord-preview-all',
-  el({ sec: 's1', block: '0' }), () => {}, () => {}), true);
-assert(chipUi.previewKeys.has('s1|0'));
 const allHtml = sectionBlocksHtml(sec, {});
-assert(allHtml.includes('v198-all'), 'preview-all grid renders');
+assert(allHtml.includes('v198-all'), 'v211: all-diagrams grid is the default');
 assert.equal(handleChordAction(song, 'chord-create-chip',
   el({ sec: 's1', block: '0' }), () => {}, () => {}), 'create');
 
@@ -86,7 +84,7 @@ assert(dispHtml.includes('v203-strip'), 'strip renders by default');
 assert.equal((dispHtml.match(/v203-cell"/g) || []).length, 3, 'strip cell per chip in order');
 assert(!dispHtml.includes('▦'), 'no preview-all button in NOW PLAYING');
 assert(!dispHtml.includes('voicing '), 'no voicing info in NOW PLAYING');
-assert(!dispHtml.includes('chord-chip-close'), 'no close x in NOW PLAYING');
+assert(!dispHtml.includes('✕'), 'no close x in NOW PLAYING');
 assert.equal(handleChordAction(song, 'chord-chip',
   el({ sec: 's1', block: '0', chip: '1' }), () => {}, () => {}), true);
 const singleHtml = sectionBlocksHtml(sec, { displayOnly: true, only: ['chords'] });
@@ -94,8 +92,8 @@ assert(singleHtml.includes('v202-bottom') && !singleHtml.includes('v203-strip'),
   'single chord state replaces strip');
 assert(singleHtml.includes('data-action="chord-chip-edit"'),
   'single diagram opens chord editor');
-assert(!singleHtml.includes('voicing ') && !singleHtml.includes('chord-chip-close'),
-  'single state: no voicing info, no x');
+assert(!singleHtml.includes('voicing ') && !singleHtml.includes('✕'),
+  'single state: no voicing info, no x (tap empty closes, v211)');
 assert.equal(handleChordAction(song, 'chord-chip-edit',
   el({ sec: 's1', block: '0', chip: '1' }), () => {}, () => {}), 'edit');
 assert.equal(chipUi.createTarget.chipIndex, 1);
@@ -239,4 +237,57 @@ console.log('v204 tap-to-section-note OK');
   assert(svg.includes('width="42" height="26" rx="13"'), 'v210: barre pill rendered');
   assert(svg.includes('data-action="chord-barre"'), 'v210: barre tap target');
   console.log('v209/v210 batch OK');
+}
+
+// v211: Chords rename, default all diagrams, tap-empty unselect,
+// suggestions from memory (current song voicing first), diagram reorder.
+{
+  const { chordMemory, chordSuggestions, handleChordAddForm } =
+    await import('../js/section-blocks.js');
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert(read('../js/practice-view.js').includes("['play', 'Chords']"), 'v211: Chords tab small box');
+  assert(read('../js/song-card.js').includes("['play', 'Chords']"), 'v211: Chords tab fullscreen');
+  assert(!read('../js/practice-view.js').includes("'Play'"), 'v211: no Play label');
+  // selected single: empty detailed area carries close action
+  chipUi.openKey = 's1|0|1';
+  const single = sectionBlocksHtml(sec, { displayOnly: true, only: ['chords'] });
+  assert(single.includes('v202-bottom" data-action="chord-chip-close"'),
+    'v211: tap empty detailed diagram unselects');
+  const richSingle = sectionBlocksHtml(sec, { richOpen: true });
+  assert(richSingle.includes('v198-popup" data-action="chord-chip-close"'),
+    'v211: tap empty popup unselects');
+  chipUi.openKey = null;
+  assert(sectionBlocksHtml(sec, { displayOnly: true, only: ['chords'] }).includes('v203-strip'),
+    'v211: default strip all diagrams');
+  // memory: current song voicing prioritized over other song
+  const cur = { id: 'cur', sections: [{ id: 'a', blocks: [{ type: 'chords', leftover: [],
+    chips: [{ name: 'Am7', voicing: { frets: [5,7,5,5,5,5], custom: true } }] }] }] };
+  const other = { id: 'oth', sections: [{ id: 'b', blocks: [{ type: 'chords', leftover: [],
+    chips: [{ name: 'Am7', voicing: { frets: [null,0,2,0,1,0] } },
+            { name: 'Am9', voicing: { frets: [null,0,2,4,1,0] } },
+            { name: 'G7', voicing: { frets: [3,2,0,0,0,1] } }] }] }] };
+  const mem = chordMemory([other, cur], cur);
+  assert.equal(mem[0].name, 'Am7'); assert.equal(mem[0].current, true);
+  assert.deepEqual(mem[0].voicing.frets, [5,7,5,5,5,5], 'v211: current voicing wins');
+  assert.deepEqual(chordSuggestions(mem, 'Am').map((m) => m.name), ['Am7', 'Am9']);
+  assert.deepEqual(chordSuggestions(mem, 'Am7'), [], 'exact match not suggested');
+  // typing a remembered name adds it with current-song voicing
+  const form = { classList: { contains: () => true }, dataset: { sec: 'a', block: '0' },
+    elements: { chords: { value: 'Am7' } } };
+  globalThis.document = { querySelector: () => null };
+  assert.equal(handleChordAddForm(cur, form, () => {}, () => {}, [other, cur]), true);
+  assert.deepEqual(cur.sections[0].blocks[0].chips[1].voicing.frets, [5,7,5,5,5,5],
+    'v211: added chip reuses current song voicing');
+  // reorder diagrams persists chip order
+  const namesBefore = sec.blocks[0].chips.map((c) => c.name);
+  let reorderSaved = 0;
+  assert.equal(handleChordAction(song, 'chord-reorder',
+    el({ sec: 's1', block: '0', from: '0', to: '2' }), () => reorderSaved++, () => {}), true);
+  assert.deepEqual(sec.blocks[0].chips.map((c) => c.name),
+    [namesBefore[1], namesBefore[2], namesBefore[0]], 'v211: reorder applied');
+  assert.equal(reorderSaved, 1, 'v211: reorder saved');
+  assert(read('../js/app.js').includes("closest('.v203-cell, .v198-all-cell')"),
+    'v211: diagram drag wired');
+  console.log('v211 chords/default/suggest/reorder OK');
 }

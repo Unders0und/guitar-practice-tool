@@ -12,6 +12,7 @@ import {
   ensureBlocks, syncSecFromBlocks, emptyLick, emptyChord, lickTabText,
   chordDiagramSvg, sectionBlocksHtml, handleBlockInput,
   handleChordAction, handleChordAddForm, chipUi, fretsToDiagram, chordsBlock,
+  chordMemory, chordSuggestions,
   parseClock, sectionsProgressHtml, sectionsListHtml, normalizeStartFret,
 } from './section-blocks.js';
 import { analyzeChord } from './chord-analyzer.js';
@@ -158,6 +159,20 @@ function updateKeySuggestionBox(input) {
 function hideKeySuggestionBox(input) {
   const box = input.closest('.v186-key-row')?.querySelector('.v186-key-suggestions');
   if (box) box.hidden = true;
+}
+
+// v211: suggest chords from memory while typing the last token;
+// current song's chords (and voicings) come first.
+function updateChordSuggestionBox(input, song) {
+  const box = input.closest('.v198-chords')?.querySelector('.v211-suggest');
+  if (!box) return;
+  const token = input.value.split(/[\s,|]+/).pop() || '';
+  const list = chordSuggestions(chordMemory(state.songs, song), token);
+  if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = list.map((m) => `<button type="button"
+    class="v211-suggest-chip${m.current ? ' current' : ''}"
+    data-value="${esc(m.name)}" title="${m.current ? 'from this song' : 'from memory'}">${esc(m.name)}</button>`).join('');
+  box.hidden = false;
 }
 
 // --- Song card helpers (v184: old Guitar Journal structure) ---
@@ -399,9 +414,9 @@ function bookView(song) {
     const sec = secs[page - 1];
     title = `${sec.name || `Section ${page}`}  ${page}/${total}`;
     // v209: same filters/layers as the NOW PLAYING small box
-    // (Play/Licks/Notes/Song), editing stays rich here.
+    // (Chords/Licks/Notes/Song), editing stays rich here.
     const layer = ['play', 'licks', 'notes', 'song'].includes(ui.bookLayer) ? ui.bookLayer : 'play';
-    const tabs = [['play', 'Play'], ['licks', 'Licks'],
+    const tabs = [['play', 'Chords'], ['licks', 'Licks'],
       ['notes', 'Notes'], ['song', 'Song']].map(([k, label]) =>
       `<button class="v199-layer-tab${layer === k ? ' sel' : ''}"
         data-action="book-layer" data-layer="${k}">${label}</button>`).join('');
@@ -601,6 +616,24 @@ export function wireLibraryPointer(root, rerender) {
   });
   // Pick on pointerdown (old app used mousedown) so blur doesn't eat the tap.
   root.addEventListener('pointerdown', (e) => {
+    const chordPick = e.target.closest && e.target.closest('.v211-suggest-chip');
+    if (chordPick) {
+      e.preventDefault();
+      const input = chordPick.closest('.v198-chords')?.querySelector('.v198-add-input');
+      if (input) {
+        const parts = input.value.split(/([\s,|]+)/);
+        // Replace the last typed token with the picked chord name.
+        for (let i = parts.length - 1; i >= 0; i--) {
+          if (parts[i] && !/^[\s,|]+$/.test(parts[i])) { parts[i] = chordPick.dataset.value; break; }
+        }
+        input.value = `${parts.join('')} `;
+        input.focus();
+        const song = ui.view.type === 'song' ? songById(ui.view.songId) : null;
+        if (song) updateChordSuggestionBox(input, song);
+      }
+      ui.suppressClickUntil = Date.now() + 400;
+      return;
+    }
     const pick = e.target.closest && e.target.closest('.v186-key-suggest');
     if (pick) {
       e.preventDefault();
@@ -1086,6 +1119,10 @@ export function handleCardInput(el, rerender) {
       ui.lickEdit.draft[el.dataset.lickField] = el.value;
       return true;
     }
+    if (song && el.classList && el.classList.contains('v198-add-input')) {
+      updateChordSuggestionBox(el, song);
+      return true;
+    }
     if (song && handleChordEditorInput(el, song)) return true;
     if (handleBlockInput(song, el, save)) return true;
     if (song && el.dataset && el.dataset.section) {
@@ -1170,5 +1207,5 @@ export function handleCardSubmit(form, rerender) {
   if (v.type !== 'song') return false;
   const song = songById(v.songId);
   if (!song) return false;
-  return handleChordAddForm(song, form, save, rerender);
+  return handleChordAddForm(song, form, save, rerender, state.songs);
 }
