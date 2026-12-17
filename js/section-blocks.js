@@ -10,7 +10,7 @@
 
 import { esc } from './library-ui.js';
 import {
-  parseChordText, chipVoicings, chipVoicingIndex,
+  parseChordText, parseChordName, voicingsFor, chipVoicings, chipVoicingIndex,
 } from './chord-chips.js';
 import { analyzeChord } from './chord-analyzer.js';
 
@@ -37,7 +37,10 @@ function chipFromDiagram(chord) {
       if (frets[i] === null) frets[i] = start + Number(b.fret) - 1;
     }
   });
-  return { name: chord.name || '?', voicing: { frets, custom: true } };
+  const barres = (chord.barres || []).map((b) => ({
+    fret: start + Number(b.fret) - 1, fromStr: b.fromStr, toStr: b.toStr }));
+  return { name: chord.name || '?',
+    voicing: { frets, custom: true, ...(barres.length ? { barres } : {}) } };
 }
 
 export function ensureBlocks(sec) {
@@ -175,30 +178,32 @@ export const chipUi = { openKey: null, previewKeys: new Set(), createTarget: nul
 const blockKey = (sec, i) => `${sec.id}|${i}`;
 
 // Chip frets -> diagram object for chordDiagramSvg.
-// v209 barre fix: explicit barres (saved from the editor, absolute
-// frets) always render; otherwise infer a barre when >=2 strings
-// sit at the lowest fret with no open strings (Bm x24432, Bb
-// x13331 — the old >=3 rule dropped those outside edit mode).
-export function fretsToDiagram(name, frets, savedBarres) {
+// v210: barre is NEVER inferred from a fingering (v209 inference
+// reverted — it forced barres Andrew never activated). A barre
+// renders only when explicitly saved on the chip (editor), or when
+// the fingering is a preset/curated voicing that carries one.
+// Custom fingerings (custom=true) use saved barres only.
+export function fretsToDiagram(name, frets, savedBarres, custom = false) {
   const pos = (frets || []).filter((x) => x !== null && x > 0);
   const hasOpen = (frets || []).some((x) => x === 0);
   const startFret = !pos.length || hasOpen || Math.min(...pos) <= 1
     ? 1 : Math.min(...pos);
   const strings = (frets || []).map((x) => (x === null ? 'x' : x === 0 ? 'o' : null));
   const rel = (frets || []).map((x) => (x !== null && x > 0 ? x - startFret + 1 : null));
-  let barres = [];
+  let abs = [];
   if (Array.isArray(savedBarres) && savedBarres.length) {
-    barres = savedBarres.map((b) => ({
-      fret: Number(b.fret) - startFret + 1,
-      fromStr: b.fromStr, toStr: b.toStr,
-    })).filter((b) => b.fret >= 1);
-  } else if (pos.length && !hasOpen) {
-    const min = Math.min(...pos);
-    const atMin = (frets || []).map((x, i) => (x === min ? i : null)).filter((i) => i !== null);
-    if (atMin.length >= 2) {
-      barres.push({ fret: min - startFret + 1, fromStr: atMin[0], toStr: atMin[atMin.length - 1] });
-    }
+    abs = savedBarres;
+  } else if (!custom) {
+    const parsed = parseChordName(name);
+    const key = (frets || []).join(',');
+    const preset = parsed && voicingsFor(parsed)
+      .find((v) => v.frets.join(',') === key);
+    if (preset && preset.barres) abs = preset.barres;
   }
+  const barres = abs.map((b) => ({
+    fret: Number(b.fret) - startFret + 1,
+    fromStr: b.fromStr, toStr: b.toStr,
+  })).filter((b) => b.fret >= 1);
   return { name, startFret, strings, frets: rel, barres };
 }
 
@@ -213,7 +218,7 @@ function chipNotes(chip) {
 function chipDiagramHtml(sec, blockIdx, chipIdx, chip, mini = false) {
   const frets = chip.voicing && chip.voicing.frets;
   if (!frets) return '<p class="empty-line small">No diagram yet.</p>';
-  return chordDiagramSvg(fretsToDiagram(chip.name, frets, chip.voicing.barres), mini);
+  return chordDiagramSvg(fretsToDiagram(chip.name, frets, chip.voicing.barres, !!chip.voicing.custom), mini);
 }
 
 function voicingArrows(sec, blockIdx, chipIdx, chip) {

@@ -242,8 +242,10 @@ function lickEditorView() {
 
 export function chordEditorSvg(d) {
   const CELL = 36; const HEAD = 48; const LABEL = 18; const NUM_F = 5; // v189 taller head
-  // v209: equal padding both sides so the fretboard itself is centered.
-  const ox = CELL * 1.5; const oy = HEAD;
+  // v210: wide left gutter holds a distinct barre pill per fret row,
+  // clear of the first string's dots (they used to cover the fret
+  // numbers). Equal padding both sides keeps the board centered.
+  const ox = CELL * 2; const oy = HEAD;
   const w = ox + 5 * CELL + ox; const h = HEAD + NUM_F * CELL + LABEL;
   const names = ['E', 'A', 'D', 'G', 'B', 'e'];
   let s = `<svg class="v188-chord-grid" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
@@ -260,8 +262,10 @@ export function chordEditorSvg(d) {
   for (let f = 0; f < NUM_F; f++) {
     const cy = oy + f * CELL + CELL / 2;
     const barred = (d.barres || []).some((b) => Number(b.fret) === f + 1);
-    s += `<text x="${ox - 8}" y="${cy + 4}" text-anchor="end" font-size="11" fill="${barred ? '#c9a0ff' : '#666'}"${barred ? ' font-weight="bold"' : ''}>${normalizeStartFret(d.startFret) + f}</text>`;
-    s += `<rect class="v188-hit" x="0" y="${oy + f * CELL + 2}" width="${ox - 6}" height="${CELL - 4}" fill="transparent" data-action="chord-barre" data-fret="${f + 1}"/>`;
+    // Barre pill: obvious tap target, number inside, filled when on.
+    s += `<rect x="6" y="${cy - 13}" width="42" height="26" rx="13" fill="${barred ? '#9060cc' : 'none'}" stroke="${barred ? '#c9a0ff' : '#3a3a4a'}" stroke-width="1.5"/>`;
+    s += `<text x="27" y="${cy + 4}" text-anchor="middle" font-size="12" fill="${barred ? '#fff' : '#999'}"${barred ? ' font-weight="bold"' : ''}>${normalizeStartFret(d.startFret) + f}</text>`;
+    s += `<rect class="v188-hit" x="0" y="${oy + f * CELL + 1}" width="${ox - CELL / 2 - 4}" height="${CELL - 2}" fill="transparent" data-action="chord-barre" data-fret="${f + 1}"/>`;
   }
   for (let st = 0; st < 6; st++) {
     const val = d.strings[st]; const cx = ox + st * CELL; const cy = oy - HEAD / 2;
@@ -309,7 +313,7 @@ export function openChordEditor(song, t) {
   const block = sec && ensureBlocks(sec)[t.blockIndex];
   const chip = block && t.chipIndex !== null ? block.chips[t.chipIndex] : null;
   const draft = chip && chip.voicing && chip.voicing.frets
-    ? { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets, chip.voicing.barres) }
+    ? { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets, chip.voicing.barres, !!chip.voicing.custom) }
     : emptyChord();
   if (chip) draft.name = chip.name;
   ui.chordEdit = { ...t, draft };
@@ -367,7 +371,7 @@ export function chordEditorView(song) {
       <label class="v188-dim">Start fret:</label>
       <input class="text-input v188-start-fret" type="text" inputmode="numeric"
         data-chord-field="startFret" value="${normalizeStartFret(d.startFret)}" maxlength="2" autocomplete="off">
-      <span class="v188-dim">tap fret № for barre · tap above string for ○/×</span>
+      <span class="v188-dim">tap № pill for barre · tap above string for ○/×</span>
     </div>
     <div class="v188-chord-grid-wrap">${chordEditorSvg(d)}</div>
     <div class="v188-editor-actions">
@@ -720,7 +724,7 @@ export function handleChordEditorAction(song, action, el, rerender) {
       const sec = song.sections.find((x) => x.id === ui.chordEdit.secId);
       if (sec) syncSecFromBlocks(sec);
       save();
-      ui.chordEdit.draft = { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets, chip.voicing.barres), name: chip.name };
+      ui.chordEdit.draft = { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets, chip.voicing.barres, !!chip.voicing.custom), name: chip.name };
     }
     rerender();
   } else if (action === 'chord-close') {
@@ -778,7 +782,7 @@ export function handleChordEditorAction(song, action, el, rerender) {
         block.chips.push(chip);
       }
       if (!Array.isArray(state.chordLibrary)) state.chordLibrary = [];
-      const libEntry = { ...fretsToDiagram(name, frets, barres), name };
+      const libEntry = { ...fretsToDiagram(name, frets, barres, true), name };
       const libIdx = state.chordLibrary.findIndex((c) => c.name === name);
       if (libIdx >= 0) state.chordLibrary[libIdx] = libEntry;
       else state.chordLibrary.push(libEntry);

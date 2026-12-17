@@ -52,12 +52,18 @@ const f = (s) => [...s].map((c) => (c === 'x' ? null : Number(c)));
 
 // Curated open-position shapes, keyed `${rootPc}:${suffix}`.
 const OPEN_SHAPES = {};
-function open(root, suffix, shape) { OPEN_SHAPES[`${PC[root]}:${suffix}`] = f(shape); }
+// v210: barre is NEVER inferred from a fingering. Preset voicings
+// carry their barre explicitly (here / MOVEABLE barre families);
+// custom fingerings render a barre only if Andrew activated it.
+function open(root, suffix, shape, barre) {
+  OPEN_SHAPES[`${PC[root]}:${suffix}`] = { frets: f(shape), ...(barre ? { barres: [barre] } : {}) };
+}
 open('C', '', 'x32010'); open('A', '', 'x02220'); open('G', '', '320003');
-open('E', '', '022100'); open('D', '', 'xx0232'); open('F', '', '133211');
-open('B', '', 'x24442');
+open('E', '', '022100'); open('D', '', 'xx0232'); open('F', '', '133211', { fret: 1, fromStr: 0, toStr: 5 });
+open('B', '', 'x24442', { fret: 2, fromStr: 1, toStr: 5 });
 open('A', 'm', 'x02210'); open('E', 'm', '022000'); open('D', 'm', 'xx0231');
-open('B', 'm', 'x24432'); open('F#', 'm', '244222');
+open('B', 'm', 'x24432', { fret: 2, fromStr: 1, toStr: 5 });
+open('F#', 'm', '244222', { fret: 2, fromStr: 0, toStr: 5 });
 open('A', '7', 'x02020'); open('E', '7', '020100'); open('D', '7', 'xx0212');
 open('G', '7', '320001'); open('B', '7', 'x21202'); open('C', '7', 'x32310');
 open('C', 'maj7', 'x32000'); open('A', 'maj7', 'x02120');
@@ -120,14 +126,23 @@ const SHAPE_ROOT_STRING = {
   sus2: [1, 2], dim: [1, 2],
 };
 
-function transpose(shape, rootString, rootPc) {
+// Classic E/A-shape barre families: shape 0 barres strings 0-5,
+// shape 1 barres 1-5, D-shape (2) never. Other grips (dim/aug/
+// jazz alterations, power chords, sus2) carry no preset barre.
+const BARRE_FAMILIES = new Set(['', 'm', '6', 'm6', '7', 'maj7', 'm7',
+  'mMaj7', 'sus4', '7sus4', 'add9', 'madd9', '9', 'maj9', 'm9',
+  '11', 'm11', '13']);
+
+function transpose(shape, rootString, rootPc, suffix, shapeIdx) {
   const rootFret = (rootPc - OPEN_PC[rootString] + 12) % 12;
   const frets = shape.map((off) => (off === null ? null : rootFret + off));
   const sounded = frets.filter((x) => x !== null);
   if (Math.max(...sounded) > 15) return null;
   const pos = sounded.filter((x) => x > 0);
   if (pos.length && Math.max(...pos) - Math.min(...pos) > 5) return null;
-  return frets;
+  const barres = BARRE_FAMILIES.has(suffix) && rootFret >= 1 && shapeIdx <= 1
+    ? [{ fret: rootFret, fromStr: shapeIdx, toStr: 5 }] : undefined;
+  return { frets, ...(barres ? { barres } : {}) };
 }
 
 const bassPcOf = (frets) => {
@@ -142,39 +157,40 @@ export function voicingsFor(parsed) {
   if (!parsed) return [];
   const out = [];
   const seen = new Set();
-  const push = (frets, kind) => {
-    if (!frets) return;
+  const push = (voicing, kind) => {
+    if (!voicing) return;
+    const { frets, barres } = voicing;
     const key = frets.map((x) => (x === null ? 'x' : x)).join(',');
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ frets, kind });
+    out.push({ frets, kind, ...(barres ? { barres } : {}) });
   };
   push(OPEN_SHAPES[`${parsed.rootPc}:${parsed.suffix}`], 'open');
   const shapes = MOVEABLE[parsed.suffix] || [];
   const rootStrings = SHAPE_ROOT_STRING[parsed.suffix]
     || shapes.map((_, i) => ROOT_STRING[i] ?? 0);
   const moveable = shapes
-    .map((shape, i) => transpose(shape, rootStrings[i], parsed.rootPc))
+    .map((shape, i) => transpose(shape, rootStrings[i], parsed.rootPc, parsed.suffix, i))
     .filter(Boolean)
-    .sort((a, b) => Math.max(...a.filter((x) => x !== null))
-      - Math.max(...b.filter((x) => x !== null)));
-  moveable.forEach((frets) => push(frets, 'moveable'));
+    .sort((a, b) => Math.max(...a.frets.filter((x) => x !== null))
+      - Math.max(...b.frets.filter((x) => x !== null)));
+  moveable.forEach((voicing) => push(voicing, 'moveable'));
 
   if (parsed.bassPc === null || parsed.bassPc === parsed.rootPc) return out;
   // Slash chord: keep voicings already bassed right, else re-bass a
   // base voicing by putting the bass note on a low string (0..5).
   const slashed = [];
   const seenSlash = new Set();
-  const pushSlash = (frets, kind) => {
+  const pushSlash = (frets, kind, barres) => {
     const key = frets.map((x) => (x === null ? 'x' : x)).join(',');
     if (seenSlash.has(key) || bassPcOf(frets) !== parsed.bassPc) return;
     seenSlash.add(key);
-    slashed.push({ frets, kind });
+    slashed.push({ frets, kind, ...(barres && barres.length ? { barres } : {}) });
   };
-  out.forEach(({ frets, kind }) => {
-    if (bassPcOf(frets) === parsed.bassPc) pushSlash(frets, kind);
+  out.forEach(({ frets, kind, barres }) => {
+    if (bassPcOf(frets) === parsed.bassPc) pushSlash(frets, kind, barres);
   });
-  out.forEach(({ frets, kind }) => {
+  out.forEach(({ frets, kind, barres }) => {
     for (let s = 0; s <= 2; s++) {
       const fret = (parsed.bassPc - OPEN_PC[s] + 12) % 12;
       if (fret > 5) continue;
@@ -182,7 +198,10 @@ export function voicingsFor(parsed) {
       // Keep the grip playable: no sounded fret far from the bass.
       const pos = variant.filter((x) => x !== null && x > 0);
       if (pos.length && (Math.max(...pos) - Math.min(...pos) > 5 || Math.max(...pos) > fret + 5)) continue;
-      pushSlash(variant, kind);
+      // Re-bassing mutes strings before s: shrink/drop the barre.
+      const adj = (barres || []).map((b) => ({ ...b, fromStr: Math.max(b.fromStr, s) }))
+        .filter((b) => b.toStr - b.fromStr >= 1);
+      pushSlash(variant, kind, adj);
       break;
     }
   });
@@ -191,7 +210,8 @@ export function voicingsFor(parsed) {
 
 export function defaultVoicing(parsed) {
   const [first] = voicingsFor(parsed);
-  return first ? { frets: [...first.frets] } : null;
+  return first ? { frets: [...first.frets],
+    ...(first.barres ? { barres: first.barres.map((b) => ({ ...b })) } : {}) } : null;
 }
 
 export function makeChip(name) {
@@ -222,7 +242,7 @@ export function parseChordText(text) {
 // then curated voicings that differ from it.
 export function chipVoicings(chip) {
   const parsed = parseChordName(chip.name);
-  const curated = voicingsFor(parsed).map((v) => ({ frets: v.frets, kind: v.kind }));
+  const curated = voicingsFor(parsed).map((v) => ({ frets: v.frets, kind: v.kind, ...(v.barres ? { barres: v.barres } : {}) }));
   const cur = chip.voicing && chip.voicing.frets;
   if (cur && chip.voicing.custom) {
     const key = cur.join(',');
