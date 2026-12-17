@@ -77,3 +77,30 @@ assert.equal(handleChordAction(song, 'chord-create-chip',
   el({ sec: 's1', block: '0' }), () => {}, () => {}), 'create');
 
 console.log(`chord-chips: ${voicings} voicings analyzer-confirmed, migration/render/actions OK`);
+
+// v203 NOW PLAYING bottom half: strip default, single on chip tap,
+// tap again back to strip, no ▦ / voicing info / ✕ there.
+chipUi.openKey = null; chipUi.previewKeys.clear();
+const dispHtml = sectionBlocksHtml(sec, { displayOnly: true, only: ['chords'] });
+assert(dispHtml.includes('v203-strip'), 'strip renders by default');
+assert.equal((dispHtml.match(/v203-cell"/g) || []).length, 3, 'strip cell per chip in order');
+assert(!dispHtml.includes('▦'), 'no preview-all button in NOW PLAYING');
+assert(!dispHtml.includes('voicing '), 'no voicing info in NOW PLAYING');
+assert(!dispHtml.includes('chord-chip-close'), 'no close x in NOW PLAYING');
+assert.equal(handleChordAction(song, 'chord-chip',
+  el({ sec: 's1', block: '0', chip: '1' }), () => {}, () => {}), true);
+const singleHtml = sectionBlocksHtml(sec, { displayOnly: true, only: ['chords'] });
+assert(singleHtml.includes('v202-bottom') && !singleHtml.includes('v203-strip'),
+  'single chord state replaces strip');
+assert(singleHtml.includes('data-action="chord-chip-edit"'),
+  'single diagram opens chord editor');
+assert(!singleHtml.includes('voicing ') && !singleHtml.includes('chord-chip-close'),
+  'single state: no voicing info, no x');
+assert.equal(handleChordAction(song, 'chord-chip-edit',
+  el({ sec: 's1', block: '0', chip: '1' }), () => {}, () => {}), 'edit');
+assert.equal(chipUi.createTarget.chipIndex, 1);
+assert.equal(handleChordAction(song, 'chord-chip',
+  el({ sec: 's1', block: '0', chip: '1' }), () => {}, () => {}), true);
+assert(sectionBlocksHtml(sec, { displayOnly: true, only: ['chords'] }).includes('v203-strip'),
+  'tap same chip again returns to strip');
+console.log('v203 strip/single/editor-tap OK');

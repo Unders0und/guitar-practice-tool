@@ -12,6 +12,7 @@ import {
   ensureBlocks, syncSecFromBlocks, sectionBlocksHtml, chordsBlock,
 } from './section-blocks.js';
 import { parseChordText } from './chord-chips.js';
+import { chordEditorOpen, chordEditorView } from './song-card.js';
 import {
   getTime, effectiveSpeed, setupPlayer, drawWave, syncUI, bindSeekSurface, el,
 } from './practice-engine.js';
@@ -214,6 +215,7 @@ function sectionsHtml(song) {
     ${ui.sourceOpen ? `<div class="source-panel">${sourceRowHtml(song)}</div>` : ''}
     ${curHtml}
     ${sectionNotesOverlayHtml(song)}
+    ${chordEditorOpen() ? `<div class="v203-chord-editor">${chordEditorView(song)}</div>` : ''}
   </div>`;
 }
 

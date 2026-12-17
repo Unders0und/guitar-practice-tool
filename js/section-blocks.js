@@ -211,13 +211,6 @@ function voicingArrows(sec, blockIdx, chipIdx, chip) {
   </span>`;
 }
 
-function voicingLabel(chip) {
-  const list = chipVoicings(chip);
-  if (!list.length) return '';
-  const idx = chipVoicingIndex(chip);
-  return `voicing ${idx + 1}/${list.length}${list[idx] && list[idx].kind === 'custom' ? ' · yours' : ''}`;
-}
-
 function chordsBlockHtml(sec, b, i, opts) {
   const chips = b.chips || [];
   const key = blockKey(sec, i);
@@ -227,18 +220,34 @@ function chordsBlockHtml(sec, b, i, opts) {
   const chipBtns = chips.map((chip, ci) => `<button class="v198-chip${ci === openIdx ? ' sel' : ''}"
       data-action="chord-chip" data-sec="${sec.id}" data-block="${i}" data-chip="${ci}">${esc(chip.name)}</button>`).join('');
   let popup = '';
-  if (openIdx !== null && chips[openIdx]) {
+  if (opts.displayOnly && chips.length && openIdx === null) {
+    // v203 NOW PLAYING bottom half, default state: strip of small
+    // diagrams in chip order (duplicates kept), tiny name above
+    // each, ~5 visible, sideways scroll for more. This replaces
+    // the ▦ preview-all in NOW PLAYING. Tap a diagram (or chip)
+    // to show only that chord.
+    popup = `<div class="v203-strip">${chips.map((chip, ci) => `
+      <button class="v203-cell" data-action="chord-chip" data-sec="${sec.id}"
+          data-block="${i}" data-chip="${ci}" title="Show ${esc(chip.name)}">
+        <span class="v203-cell-name">${esc(chip.name)}</span>
+        ${chipDiagramHtml(sec, i, ci, chip, 'tiny')}
+      </button>`).join('')}
+    </div>`;
+  } else if (openIdx !== null && chips[openIdx]) {
     const chip = chips[openIdx];
     if (opts.displayOnly) {
-      // v202 NOW PLAYING bottom half: small diagram + info beside it.
-      // Display only — NO voicing switching here (card/fullscreen only).
+      // v203 NOW PLAYING bottom half, single-chord state: only
+      // this chord — diagram + name + notes, no voicing info, no
+      // ✕ (tap the chip again to go back to the strip). Tapping
+      // the diagram opens the chord editor (fingering + voicing).
       popup = `<div class="v202-bottom">
-        <div class="v202-bottom-diagram">${chipDiagramHtml(sec, i, openIdx, chip, 'tiny')}</div>
+        <button class="v202-bottom-diagram v203-diagram-btn" data-action="chord-chip-edit"
+            data-sec="${sec.id}" data-block="${i}" data-chip="${openIdx}"
+            title="Tap diagram to edit fingering / voicing"
+            aria-label="Edit ${esc(chip.name)} fingering and voicing">${chipDiagramHtml(sec, i, openIdx, chip, 'tiny')}</button>
         <div class="v202-bottom-info">
           <div><b>${esc(chip.name)}</b> <span class="v188-dim">${esc(chipNotes(chip))}</span></div>
-          <div class="v188-dim">${esc(voicingLabel(chip))}</div>
-          <button class="v202-close" data-action="chord-chip-close" data-sec="${sec.id}"
-            data-block="${i}" data-chip="${openIdx}" aria-label="Close">✕</button>
+          <div class="v188-dim v203-edit-hint">tap diagram to edit</div>
         </div>
       </div>`;
     } else {
@@ -255,22 +264,17 @@ function chordsBlockHtml(sec, b, i, opts) {
       </div>`;
     }
   }
+  // v203: ▦ preview-all only outside NOW PLAYING — the strip
+  // replaces it there.
   let all = '';
-  if (previewAll && chips.length) {
+  if (!opts.displayOnly && previewAll && chips.length) {
     const seen = new Set();
     const cells = chips.map((chip, ci) => ({ chip, ci })).filter(({ chip }) => {
       const k = `${chip.name}|${chip.voicing && chip.voicing.frets}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
-    }).map(({ chip, ci }) => opts.displayOnly
-      ? `<div class="v198-all-cell">
-          <b>${esc(chip.name)}</b>
-          <button class="v198-all-diagram" data-action="chord-chip"
-            data-sec="${sec.id}" data-block="${i}" data-chip="${ci}"
-            title="Show chord">${chipDiagramHtml(sec, i, ci, chip, true)}</button>
-        </div>`
-      : `<div class="v198-all-cell">
+    }).map(({ chip, ci }) => `<div class="v198-all-cell">
           <b>${esc(chip.name)}</b>
           <button class="v198-all-diagram" data-action="chord-voicing" data-dir="1"
             data-sec="${sec.id}" data-block="${i}" data-chip="${ci}"
@@ -278,16 +282,14 @@ function chordsBlockHtml(sec, b, i, opts) {
           ${voicingArrows(sec, i, ci, chip)}
         </div>`).join('');
     all = `<div class="v198-all">${cells}</div>
-      <p class="v188-dim v198-all-hint">${opts.displayOnly
-        ? 'tap outside to close'
-        : 'tap a diagram to change its voicing · tap outside to close'}</p>`;
+      <p class="v188-dim v198-all-hint">tap a diagram to change its voicing · tap outside to close</p>`;
   }
   return `<div class="v184-block v198-chords">
     ${opts.displayOnly ? '' : '<div class="v184-block-label">Chords</div>'}
-    <div class="v198-chip-row" data-action="chord-preview-all" data-sec="${sec.id}" data-block="${i}"
-        title="Tap row to preview all chords">
+    <div class="v198-chip-row"${opts.displayOnly ? '' : ` data-action="chord-preview-all" data-sec="${sec.id}" data-block="${i}"
+        title="Tap row to preview all chords"`}>
       ${chipBtns || '<span class="v188-dim">No chords yet</span>'}
-      ${chips.length ? `<button class="v198-preview-btn${previewAll ? ' v198-preview-open' : ''}"
+      ${!opts.displayOnly && chips.length ? `<button class="v198-preview-btn${previewAll ? ' v198-preview-open' : ''}"
         data-action="chord-preview-all" data-sec="${sec.id}" data-block="${i}"
         title="Preview all chords" aria-label="Preview all chords">▦</button>` : ''}
     </div>

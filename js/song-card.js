@@ -14,6 +14,7 @@ import {
   handleChordAction, handleChordAddForm, chipUi, fretsToDiagram, chordsBlock,
 } from './section-blocks.js';
 import { analyzeChord } from './chord-analyzer.js';
+import { chipVoicings, chipVoicingIndex } from './chord-chips.js';
 
 // --- Song card ---
 
@@ -364,8 +365,43 @@ function draftFrets(d) {
   return frets;
 }
 
-function chordEditorView(song) {
+// v203: chord editor shared with Practice (tap single diagram in
+// NOW PLAYING opens it as an overlay there). One editor, two places.
+export function chordEditorOpen() { return !!ui.chordEdit; }
+export function closeChordEditor() { ui.chordEdit = null; }
+
+export function openChordEditor(song, t) {
+  const sec = song.sections.find((x) => x.id === t.secId);
+  const block = sec && ensureBlocks(sec)[t.blockIndex];
+  const chip = block && t.chipIndex !== null ? block.chips[t.chipIndex] : null;
+  const draft = chip && chip.voicing && chip.voicing.frets
+    ? { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets) }
+    : emptyChord();
+  if (chip) draft.name = chip.name;
+  ui.chordEdit = { ...t, draft };
+}
+
+function editorChip(song) {
+  const edit = ui.chordEdit;
+  if (!edit || edit.chipIndex === null || edit.chipIndex === undefined) return null;
+  const sec = song.sections.find((x) => x.id === edit.secId);
+  const block = sec && ensureBlocks(sec)[edit.blockIndex];
+  return (block && block.chips[edit.chipIndex]) || null;
+}
+
+export function chordEditorView(song) {
   const d = ui.chordEdit.draft;
+  // v203: voicing switching inside the editor too (fingering grid
+  // follows the chosen voicing; Save keeps it).
+  const chip = editorChip(song);
+  const voicings = chip ? chipVoicings(chip) : [];
+  const vIdx = chip ? chipVoicingIndex(chip) : 0;
+  const voicingHtml = voicings.length > 1 ? `<div class="v198-candidates">
+      <span class="v188-dim">voicing</span>
+      <button class="v198-arrow" data-action="chord-editor-voicing" data-dir="-1" aria-label="Previous voicing">‹</button>
+      <span class="v188-dim">${vIdx + 1}/${voicings.length}${voicings[vIdx] && voicings[vIdx].kind === 'custom' ? ' · yours' : ''}</span>
+      <button class="v198-arrow" data-action="chord-editor-voicing" data-dir="1" aria-label="Next voicing">›</button>
+    </div>` : '';
   // Oolimo-style: analyzer names the fingering, Andrew picks.
   const analysis = analyzeChord(draftFrets(d), effectiveTuning(song));
   const candidates = analysis.candidates.slice(0, 4);
@@ -383,6 +419,7 @@ function chordEditorView(song) {
       <button class="v184-book-close" data-action="chord-close" aria-label="Close chord editor">✕</button>
     </div>
     ${candidateHtml}
+    ${voicingHtml}
     <div class="v188-editor-row">
       <label class="v188-dim">Start fret:</label>
       <input class="text-input v188-start-fret" type="text" inputmode="numeric"
@@ -695,6 +732,112 @@ export function wireLibraryPointer(root, rerender) {
 }
 
 
+// v203: chord editor actions, shared by song card + Practice
+// overlay. Returns true when handled.
+export function handleChordEditorAction(song, action, el, rerender) {
+  if (!ui.chordEdit) return false;
+  if (action === 'chord-name-pick') {
+    ui.chordEdit.draft.name = el.dataset.name;
+    buzz(10);
+    rerender();
+  } else if (action === 'chord-editor-voicing') {
+    const chip = editorChip(song);
+    const list = chip ? chipVoicings(chip) : [];
+    if (chip && list.length > 1) {
+      const next = list[(chipVoicingIndex(chip) + Number(el.dataset.dir) + list.length) % list.length];
+      chip.voicing = { frets: [...next.frets], ...(next.kind === 'custom' ? { custom: true } : {}) };
+      const sec = song.sections.find((x) => x.id === ui.chordEdit.secId);
+      if (sec) syncSecFromBlocks(sec);
+      save();
+      ui.chordEdit.draft = { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets), name: chip.name };
+    }
+    rerender();
+  } else if (action === 'chord-close') {
+    ui.chordEdit = null;
+    rerender();
+  } else if (action === 'chord-dot') {
+    if (ui.chordEdit) {
+      const d = ui.chordEdit.draft;
+      const st = Number(el.dataset.string); const fret = Number(el.dataset.fret);
+      d.frets[st] = d.frets[st] === fret ? null : fret;
+      if (d.frets[st] !== null) d.strings[st] = null;
+      rerender();
+    }
+  } else if (action === 'chord-head') {
+    if (ui.chordEdit) {
+      const d = ui.chordEdit.draft;
+      const st = Number(el.dataset.string);
+      const cur = d.strings[st] ?? null;
+      d.strings[st] = cur === null ? 'o' : cur === 'o' ? 'x' : null;
+      if (d.strings[st] !== null) d.frets[st] = null;
+      rerender();
+    }
+  } else if (action === 'chord-barre') {
+    if (ui.chordEdit) {
+      const d = ui.chordEdit.draft;
+      const fret = Number(el.dataset.fret);
+      if (!Array.isArray(d.barres)) d.barres = [];
+      const idx = d.barres.findIndex((b) => b.fret === fret);
+      if (idx >= 0) d.barres.splice(idx, 1);
+      else {
+        const dots = d.frets.map((v, i) => (v === fret ? i : null)).filter((i) => i !== null);
+        if (dots.length >= 2) d.barres.push({ fret, fromStr: dots[0], toStr: dots[dots.length - 1] });
+        else if (dots.length === 1) d.barres.push({ fret, fromStr: dots[0], toStr: 5 });
+        else d.barres.push({ fret, fromStr: 0, toStr: 5 });
+      }
+      rerender();
+    }
+  } else if (action === 'chord-save') {
+    const edit = ui.chordEdit;
+    const sec = edit && song.sections.find((x) => x.id === edit.secId);
+    const block = sec && ensureBlocks(sec)[edit.blockIndex];
+    if (sec && block && edit) {
+      const d = edit.draft;
+      const frets = draftFrets(d);
+      const top = analyzeChord(frets, effectiveTuning(song)).candidates[0];
+      const name = (d.name || '').trim() || (top && top.name) || '?';
+      const chip = { name, voicing: { frets, custom: true } };
+      if (edit.chipIndex !== null && edit.chipIndex !== undefined) {
+        block.chips[edit.chipIndex] = chip;
+      } else {
+        block.chips.push(chip);
+      }
+      if (!Array.isArray(state.chordLibrary)) state.chordLibrary = [];
+      const libEntry = { ...fretsToDiagram(name, frets), name };
+      const libIdx = state.chordLibrary.findIndex((c) => c.name === name);
+      if (libIdx >= 0) state.chordLibrary[libIdx] = libEntry;
+      else state.chordLibrary.push(libEntry);
+      syncSecFromBlocks(sec);
+      save(); buzz(10);
+    }
+    ui.chordEdit = null;
+    rerender();
+  } else if (action === 'chord-delete') {
+    if (!confirm('Remove this chord?')) return true;
+    const edit = ui.chordEdit;
+    const sec = edit && song.sections.find((x) => x.id === edit.secId);
+    const block = sec && ensureBlocks(sec)[edit.blockIndex];
+    if (sec && block && edit.chipIndex !== null && edit.chipIndex !== undefined) {
+      block.chips.splice(edit.chipIndex, 1);
+      syncSecFromBlocks(sec);
+      save();
+    }
+    ui.chordEdit = null;
+    rerender();
+  } else {
+    return false;
+  }
+  return true;
+}
+
+export function handleChordEditorInput(el) {
+  if (el.dataset && el.dataset.chordField && ui.chordEdit) {
+    ui.chordEdit.draft[el.dataset.chordField] = el.value;
+    return true;
+  }
+  return false;
+}
+
 export function handleCardAction(action, el, rerender) {
   const v = ui.view;
   const song = songById(v.songId);
@@ -702,23 +845,12 @@ export function handleCardAction(action, el, rerender) {
   const chordResult = handleChordAction(song, action, el, save, rerender);
   if (chordResult === true) return;
   if (chordResult === 'create' || chordResult === 'edit') {
-    const t = chipUi.createTarget;
-    const sec = song.sections.find((x) => x.id === t.secId);
-    const block = sec && ensureBlocks(sec)[t.blockIndex];
-    const chip = block && t.chipIndex !== null ? block.chips[t.chipIndex] : null;
-    const draft = chip && chip.voicing && chip.voicing.frets
-      ? { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets) }
-      : emptyChord();
-    if (chip) draft.name = chip.name;
-    ui.chordEdit = { ...t, draft };
+    openChordEditor(song, chipUi.createTarget);
     rerender();
     return;
   }
-  if (action === 'chord-name-pick' && ui.chordEdit) {
-    ui.chordEdit.draft.name = el.dataset.name;
-    buzz(10);
-    rerender();
-  } else if (action === 'set-earcopy') {
+  if (handleChordEditorAction(song, action, el, rerender)) return;
+  if (action === 'set-earcopy') {
     updateSong(song.id, { earCopy: el.dataset.value });
     buzz(10);
     rerender();
@@ -889,78 +1021,6 @@ export function handleCardAction(action, el, rerender) {
       ui.lickEdit.draft.beats.splice(Number(el.dataset.beat), 1);
       rerender();
     }
-  } else if (action === 'chord-close') {
-    ui.chordEdit = null;
-    rerender();
-  } else if (action === 'chord-dot') {
-    if (ui.chordEdit) {
-      const d = ui.chordEdit.draft;
-      const st = Number(el.dataset.string); const fret = Number(el.dataset.fret);
-      d.frets[st] = d.frets[st] === fret ? null : fret;
-      if (d.frets[st] !== null) d.strings[st] = null;
-      rerender();
-    }
-  } else if (action === 'chord-head') {
-    if (ui.chordEdit) {
-      const d = ui.chordEdit.draft;
-      const st = Number(el.dataset.string);
-      const cur = d.strings[st] ?? null;
-      d.strings[st] = cur === null ? 'o' : cur === 'o' ? 'x' : null;
-      if (d.strings[st] !== null) d.frets[st] = null;
-      rerender();
-    }
-  } else if (action === 'chord-barre') {
-    if (ui.chordEdit) {
-      const d = ui.chordEdit.draft;
-      const fret = Number(el.dataset.fret);
-      if (!Array.isArray(d.barres)) d.barres = [];
-      const idx = d.barres.findIndex((b) => b.fret === fret);
-      if (idx >= 0) d.barres.splice(idx, 1);
-      else {
-        const dots = d.frets.map((v, i) => (v === fret ? i : null)).filter((i) => i !== null);
-        if (dots.length >= 2) d.barres.push({ fret, fromStr: dots[0], toStr: dots[dots.length - 1] });
-        else if (dots.length === 1) d.barres.push({ fret, fromStr: dots[0], toStr: 5 });
-        else d.barres.push({ fret, fromStr: 0, toStr: 5 });
-      }
-      rerender();
-    }
-  } else if (action === 'chord-save') {
-    const edit = ui.chordEdit;
-    const sec = edit && song.sections.find((x) => x.id === edit.secId);
-    const block = sec && ensureBlocks(sec)[edit.blockIndex];
-    if (sec && block && edit) {
-      const d = edit.draft;
-      const frets = draftFrets(d);
-      const top = analyzeChord(frets, effectiveTuning(song)).candidates[0];
-      const name = (d.name || '').trim() || (top && top.name) || '?';
-      const chip = { name, voicing: { frets, custom: true } };
-      if (edit.chipIndex !== null && edit.chipIndex !== undefined) {
-        block.chips[edit.chipIndex] = chip;
-      } else {
-        block.chips.push(chip);
-      }
-      if (!Array.isArray(state.chordLibrary)) state.chordLibrary = [];
-      const libEntry = { ...fretsToDiagram(name, frets), name };
-      const libIdx = state.chordLibrary.findIndex((c) => c.name === name);
-      if (libIdx >= 0) state.chordLibrary[libIdx] = libEntry;
-      else state.chordLibrary.push(libEntry);
-      syncSecFromBlocks(sec);
-      save(); buzz(10);
-    }
-    ui.chordEdit = null;
-    rerender();
-  } else if (action === 'chord-delete') {
-    if (!confirm('Remove this chord?')) return;
-    const edit = ui.chordEdit;
-    const sec = edit && song.sections.find((x) => x.id === edit.secId);
-    const block = sec && ensureBlocks(sec)[edit.blockIndex];
-    if (sec && block && edit.chipIndex !== null && edit.chipIndex !== undefined) {
-      block.chips.splice(edit.chipIndex, 1);
-      syncSecFromBlocks(sec);
-      save();
-    }
-    ui.chordEdit = null;
-    rerender();
   } else if (action === 'add-section') {
     song.sections.push({ id: uid(), name: '', start: '', end: '' });
     ui.sectionEdit = true;

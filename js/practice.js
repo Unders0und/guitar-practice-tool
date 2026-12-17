@@ -13,8 +13,11 @@ import {
 } from './practice-state.js';
 import {
   ensureBlocks, syncSecFromBlocks, handleBlockInput,
-  handleChordAction, handleChordAddForm, chordsBlock, emptyLick,
+  handleChordAction, handleChordAddForm, chordsBlock, emptyLick, chipUi,
 } from './section-blocks.js';
+import {
+  openChordEditor, closeChordEditor, handleChordEditorAction, handleChordEditorInput,
+} from './song-card.js';
 import {
   getTime, seek, play, pause, applySpeed, effectiveSpeed, el, syncUI, syncTimeUI,
 } from './practice-engine.js';
@@ -38,6 +41,7 @@ export function loadPracticeSong(songId, handoff = {}) {
   ui.attachOpen = false;
   ui.addSectionOpen = false;
   ui.sectionNotesSecId = null;
+  closeChordEditor();
   ui.error = '';
   ui.finder = { status: 'idle', results: [], songId: null };
   // Full setup happens in renderPractice -> setupPlayer.
@@ -110,9 +114,17 @@ export function handlePracticeAction(action, elBtn) {
   if (!song) return;
   const p = practiceOf(song);
 
-  if (handleChordAction(song, action, elBtn, save, () => refreshSections(song)) === true) {
+  const chordResult = handleChordAction(song, action, elBtn, save, () => refreshSections(song));
+  if (chordResult === true) return;
+  // v203: tapping the single chord diagram in NOW PLAYING opens
+  // the chord editor overlay (fingering + voicing), same editor
+  // as the song card.
+  if (chordResult === 'create' || chordResult === 'edit') {
+    openChordEditor(song, chipUi.createTarget);
+    refreshSections(song);
     return;
   }
+  if (handleChordEditorAction(song, action, elBtn, () => refreshSections(song))) return;
   if (action === 'practice-section-notes-open') {
     const sec = currentSection(song);
     if (sec) { ui.sectionNotesSecId = sec.id; refreshSections(song); }
@@ -467,6 +479,7 @@ export function getPracticePlayback() {
 }
 
 export function handlePracticeInput(target) {
+  if (handleChordEditorInput(target)) return;
   if (target.dataset && target.dataset.blockSection) {
     handleBlockInput(currentSong(), target, save);
     return;
