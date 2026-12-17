@@ -10,7 +10,8 @@ import {
 } from './practice-state.js';
 import {
   ensureBlocks, syncSecFromBlocks, sectionBlocksHtml, chordsBlock,
-  sectionsProgressHtml, sectionsListHtml,
+  sectionsProgressHtml, sectionsListHtml, sectionAtTime, effectiveEndSec,
+  normalizeSmartSections, fmtClock, reorderSectionsChronological,
 } from './section-blocks.js';
 import { parseChordText } from './chord-chips.js';
 import { chordEditorOpen, chordEditorView } from './song-card.js';
@@ -112,27 +113,28 @@ function attachHtml(song) {
 }
 
 export function currentSection(song) {
-  const t = getTime();
-  return song.sections.find((sec) => {
-    const start = parseTime(sec.start);
-    const end = parseTime(sec.end);
-    return start != null && t >= start && (end == null || t < end);
-  }) || null;
+  return sectionAtTime(song, getTime()).sec;
+}
+export function currentSectionInfo(song) {
+  return sectionAtTime(song, getTime());
 }
 
 function sectionsOverlayHtml(song) {
-  const cur = currentSection(song);
+  const info = currentSectionInfo(song); const cur = info.sec;
   // v206: same sections layout as the song card (shared component);
   // row tap jumps/loops instead of opening the book page.
   // v207: full controls here too — drag reorder + delete, same as card.
   return ui.sectionsOpen ? `<div class="sections-overlay"><div class="sections-overlay-head"><span>Sections</span><span class="sections-head-actions"><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></span></div>
       ${sectionsProgressHtml(song)}
-      ${sectionsListHtml(song, { rowAction: 'practice-section', activeId: cur && cur.id, controls: true,
+      ${sectionsListHtml(song, { rowAction: 'practice-section', activeId: cur && cur.id, activeLoopId: info.loop && info.loop.id, controls: true,
         empty: 'No sections yet — set A/B, then save it as a section.' })}
       ${ui.addSectionOpen
         ? `<form class="attach-form practice-add-section-form">
             <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
               autocomplete="off" autofocus>
+            <input class="text-input" type="text" name="start" placeholder="Start 0:00"
+              value="${fmtClock(getTime())}" autocomplete="off" inputmode="numeric"
+              aria-label="Section start">
             <button class="accent-btn" type="submit">Save</button>
             <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
           </form>`
@@ -149,7 +151,7 @@ function sectionsHtml(song) {
     syncSecFromBlocks(song.sections[0]);
     updateSong(song.id, { sections: song.sections, chords: '' });
   }
-  const cur = currentSection(song);
+  const info = currentSectionInfo(song); const cur = info.sec;
   if (cur && (cur.blocks || []).some((b) => b.type === 'chord'
     || (b.type === 'chords' && !Array.isArray(b.chips)))) {
     ensureBlocks(cur);
@@ -201,8 +203,8 @@ function sectionsHtml(song) {
   const curHtml = `<div class="current-section" ${cur ? `data-action="open-section-note" data-id="${song.id}" data-sec="${cur.id}"` : ''}
       title="Tap to open section notes">
       <div class="current-section-head">
-        <span class="current-section-name">${cur ? `${esc(cur.name || 'Section')} <span class="v202-type">(${typeLabel})</span>` : 'Now playing'}</span>
-        <span class="current-section-time">${cur ? `${esc(cur.start || '--:--')} – ${esc(cur.end || '--:--')} ↻` : ''}</span>
+        <span class="current-section-name">${cur ? `${info.loop ? '↳ ' : ''}${esc((info.loop && info.loop.name) || cur.name || 'Section')} <span class="v202-type">(${info.upcoming ? 'upcoming' : typeLabel})</span>` : 'Now playing'}</span>
+        <span class="current-section-time">${cur ? (info.upcoming ? `starts ${esc(cur.start)}` : `${esc((info.loop && info.loop.start) || cur.start)} – ${info.loop ? esc(info.loop.end) : fmtClock(effectiveEndSec(song, cur))} ↻`) : ''}</span>
       </div>
       ${layerHtml}
     </div>`;
@@ -376,7 +378,7 @@ function wirePracticeSectionDrag(root) {
     const handle = e.target.closest && e.target.closest('.sections-overlay .v186-drag-handle');
     if (!handle) return;
     const row = handle.closest('.v184-sec-row');
-    const rows = [...root.querySelectorAll('.sections-overlay .v184-sec-row:not(.editing)')];
+    const rows = [...root.querySelectorAll('.sections-overlay .v184-sec-row:not(.editing):not(.v213-loop-row)')];
     const startIdx = rows.indexOf(row);
     if (startIdx < 0 || rows.length < 2) return;
     e.preventDefault();
@@ -424,8 +426,7 @@ function wirePracticeSectionDrag(root) {
     if (targetIdx === startIdx) return;
     const song = currentSong();
     if (!song) return;
-    const [moved] = song.sections.splice(startIdx, 1);
-    song.sections.splice(targetIdx, 0, moved);
+    reorderSectionsChronological(song, startIdx, targetIdx);
     save();
     buzz(10);
     refreshSections(song);

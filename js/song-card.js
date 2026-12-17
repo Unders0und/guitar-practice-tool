@@ -14,6 +14,7 @@ import {
   handleChordAction, handleChordAddForm, chipUi, fretsToDiagram, chordsBlock,
   chordMemory, chordSuggestions,
   parseClock, sectionsProgressHtml, sectionsListHtml, normalizeStartFret,
+  normalizeSmartSections, reorderSectionsChronological,
 } from './section-blocks.js';
 import { analyzeChord } from './chord-analyzer.js';
 import { chipVoicings, chipVoicingIndex } from './chord-chips.js';
@@ -657,8 +658,7 @@ export function wireLibraryPointer(root, rerender) {
       onDrop = (from, to) => {
         const song = songById(ui.view.songId);
         if (!song) return;
-        const [moved] = song.sections.splice(from, 1);
-        song.sections.splice(to, 0, moved);
+        reorderSectionsChronological(song, from, to);
         save();
       };
     } else if (songHandle && ui.view.type === 'main' && ui.folderOpen) {
@@ -1068,12 +1068,20 @@ export function handleCardAction(action, el, rerender) {
       rerender();
     }
   } else if (action === 'add-section') {
-    song.sections.push({ id: uid(), name: '', start: '', end: '' });
+    normalizeSmartSections(song);
+    song.sections.push({ id: uid(), name: '', start: '0:00', end: '', loops: [] });
+    normalizeSmartSections(song);
     ui.sectionEdit = true;
     save();
     rerender();
     const inputs = document.querySelectorAll('.section-name');
     if (inputs.length) inputs[inputs.length - 1].focus();
+  } else if (action === 'delete-loop') {
+    const sec = song.sections.find((x) => x.id === el.dataset.id);
+    const loop = sec && (sec.loops || []).find((l) => l.id === el.dataset.loop);
+    if (!confirm(`Delete loop "${(loop && loop.name) || 'this loop'}"?`)) return;
+    sec.loops = sec.loops.filter((l) => l.id !== el.dataset.loop);
+    save(); rerender();
   } else if (action === 'delete-section') {
     const sec = song.sections.find((x) => x.id === el.dataset.id);
     if (!confirm(`Delete "${(sec && sec.name) || 'this section'}"?`)) return;
@@ -1175,7 +1183,14 @@ export function handleCardChange(el, rerender) {
     const sec = song.sections.find((s) => s.id === el.dataset.section);
     if (sec) {
       sec[el.dataset.sectionField] = el.value.trim();
+      normalizeSmartSections(song); // re-sort, ends recompute
+      if (el.dataset.sectionField === 'start'
+        && song.sections.some((x) => x.id !== sec.id
+          && Math.abs(parseClock(x.start) - parseClock(sec.start)) < 0.5)) {
+        alert('Another section already starts at this time — both are kept, adjust one start.');
+      }
       save();
+      if (rerender) rerender();
     }
     return;
   }

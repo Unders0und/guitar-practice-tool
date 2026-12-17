@@ -1049,3 +1049,5 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .v198-all-cell { touch-action: pan-y; }
 .v203-cell.v211-dragging, .v198-all-cell.v211-dragging { position: relative; z-index: 3; opacity: .92; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
 .v203-cell.v211-drop, .v198-all-cell.v211-drop { outline: 2px dashed #9060cc; outline-offset: -2px; border-radius: 10px; }
+
+.v213-loop-row{margin-left:22px;opacity:.92}.v213-dup{color:#ffb020;font-size:.75em}

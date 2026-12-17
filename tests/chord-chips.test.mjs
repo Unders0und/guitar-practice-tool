@@ -139,7 +139,7 @@ console.log('v204 tap-to-section-note OK');
   const fs = await import('node:fs');
   const pv = fs.readFileSync(new URL('../js/practice-view.js', import.meta.url), 'utf8');
   const pr = fs.readFileSync(new URL('../js/practice.js', import.meta.url), 'utf8');
-  assert(pv.includes("rowAction: 'practice-section', activeId: cur && cur.id, controls: true"),
+  assert(pv.includes("rowAction: 'practice-section', activeId: cur && cur.id, activeLoopId:"),
     'v207: picker renders drag/delete controls');
   assert(pr.includes("action === 'delete-section'"), 'v207: delete works in Practice');
   assert(pv.includes('wirePracticeSectionDrag'), 'v207: drag wired in Practice');

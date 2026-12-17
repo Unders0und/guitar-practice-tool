@@ -537,6 +537,109 @@ export function parseClock(v) {
   return null;
 }
 
+// --- v213 smart sections ---
+// Chronological spine, A-point only: effective end = explicit override
+// (stored end differing from next start), else next section's start,
+// else song duration, else open. Nested = named loop points inside a
+// section sharing ALL its content (no separate blocks).
+export function fmtClock(sec) {
+  if (sec == null || !Number.isFinite(sec)) return '--:--';
+  const t = Math.max(0, Math.round(sec));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+export function songDurationSec(song) {
+  return song.durationMs ? song.durationMs / 1000 : parseClock(song.duration);
+}
+export function normalizeSmartSections(song) {
+  if (!song) return [];
+  song.sections = song.sections || [];
+  // Legacy nested sections (parentId) -> loop points on the parent.
+  const tops = song.sections.filter((x) => !x.parentId);
+  const kids = song.sections.filter((x) => x.parentId);
+  for (const kid of kids) {
+    const parent = tops.find((x) => x.id === kid.parentId);
+    if (!parent) { tops.push(kid); delete kid.parentId; continue; }
+    parent.loops = parent.loops || [];
+    if (!parent.loops.some((l) => l.id === kid.id)) {
+      parent.loops.push({ id: kid.id, name: kid.name || 'Loop',
+        start: kid.start, end: kid.end });
+    }
+    // Preserve any distinct child content on the parent (shared now).
+    if (Array.isArray(kid.blocks) && kid.blocks.length) {
+      parent.blocks = [...(parent.blocks || []), ...kid.blocks];
+    }
+  }
+  song.sections = tops;
+  for (const sec of song.sections) {
+    if (parseClock(sec.start) == null) sec.start = '0:00';
+    sec.loops = (sec.loops || []).filter((l) =>
+      parseClock(l.start) != null && parseClock(l.end) != null
+      && parseClock(l.end) > parseClock(l.start))
+      .sort((a, b) => parseClock(a.start) - parseClock(b.start));
+  }
+  song.sections.sort((a, b) => parseClock(a.start) - parseClock(b.start));
+  song.sections.forEach((sec, i) => {
+    const end = parseClock(sec.end);
+    const next = song.sections[i + 1];
+    const nextStart = next ? parseClock(next.start) : null;
+    // Stored end equal to next start (or invalid) is computed, not override.
+    if (end == null || end <= parseClock(sec.start)
+      || (nextStart != null && Math.abs(end - nextStart) < 0.5)) sec.end = '';
+  });
+  return song.sections;
+}
+export function effectiveEndSec(song, sec) {
+  const secs = song.sections || [];
+  const i = secs.indexOf(sec);
+  const override = parseClock(sec.end);
+  if (override != null && override > parseClock(sec.start)) return override;
+  const next = i >= 0 ? secs[i + 1] : null;
+  if (next) return parseClock(next.start);
+  return songDurationSec(song);
+}
+export function duplicateStartIds(song) {
+  const seen = new Map(); const dup = new Set();
+  for (const sec of song.sections || []) {
+    const st = parseClock(sec.start);
+    if (seen.has(st)) { dup.add(sec.id); dup.add(seen.get(st)); }
+    else seen.set(st, sec.id);
+  }
+  return dup;
+}
+// Drag reorder under chronological rule: sections take the start-time
+// slots in their new order, so the list stays chronological.
+export function reorderSectionsChronological(song, from, to) {
+  normalizeSmartSections(song);
+  const starts = song.sections.map((x) => x.start);
+  const [moved] = song.sections.splice(from, 1);
+  if (!moved) return;
+  song.sections.splice(to, 0, moved);
+  song.sections.forEach((sec, i) => { sec.start = starts[i]; });
+  normalizeSmartSections(song);
+}
+// Deepest containing section/loop at time t; upcoming before the first.
+export function sectionAtTime(song, t) {
+  normalizeSmartSections(song);
+  const secs = song.sections;
+  if (!secs.length) return { sec: null, loop: null, upcoming: false };
+  if (t < parseClock(secs[0].start)) {
+    return { sec: secs[0], loop: null, upcoming: true };
+  }
+  let cur = null;
+  for (const sec of secs) {
+    const st = parseClock(sec.start); const en = effectiveEndSec(song, sec);
+    if (t >= st && (en == null || t < en)) cur = sec;
+  }
+  if (!cur) { // gap from an end override: show next upcoming
+    const next = secs.find((sec) => parseClock(sec.start) > t);
+    return next ? { sec: next, loop: null, upcoming: true }
+      : { sec: secs[secs.length - 1], loop: null, upcoming: false };
+  }
+  const loop = (cur.loops || []).find((l) =>
+    t >= parseClock(l.start) && t < parseClock(l.end)) || null;
+  return { sec: cur, loop, upcoming: false };
+}
+
 export function sectionHasContent(sec) {
   if (Array.isArray(sec.blocks)) return sec.blocks.some((b) => (b.text || '').trim()
     || (b.type === 'lick' && b.lick && (b.lick.beats || []).some((row) => row.some((v) => v !== null && v !== '')))
@@ -547,14 +650,14 @@ export function sectionHasContent(sec) {
 // Segment width = section length / song duration (equal widths
 // without a duration), learned green, rest gray.
 export function sectionsProgressHtml(song) {
-  const secs = song.sections || [];
+  const secs = normalizeSmartSections(song);
   if (!secs.length) return '<div class="v184-progress"><div class="v184-seg" style="flex:1"></div></div>';
   const total = song.durationMs ? song.durationMs / 1000 : parseClock(song.duration);
   let segs = '';
   if (total) {
     segs = secs.map((sec) => {
       const from = parseClock(sec.start) || 0;
-      const to = parseClock(sec.end);
+      const to = effectiveEndSec(song, sec);
       if (to == null) return '';
       const width = ((to - from) / total) * 100;
       if (width <= 0) return '';
@@ -589,13 +692,26 @@ export function sectionRowHtml(sec, idx, opts = {}) {
       aria-label="Drag to reorder" title="Drag to reorder">≡</button>` : '';
   return `<div class="v184-sec-row${opts.activeId === sec.id ? ' active' : ''}" data-action="${opts.rowAction || 'open-book'}" data-id="${sec.id}">
     ${drag}
-    <span class="v184-sec-name">${sec.parentId && opts.rowAction === 'practice-section' ? '↳ ' : ''}${esc(sec.name || `Section ${idx + 1}`)}${sectionHasContent(sec) ? ' <span class="v184-page-mark">📄</span>' : ''}</span>
-    <span class="v184-sec-time">${esc(sec.start || '--:--')}–${esc(sec.end || '--:--')}</span>
+    <span class="v184-sec-name">${esc(sec.name || `Section ${idx + 1}`)}${sectionHasContent(sec) ? ' <span class="v184-page-mark">📄</span>' : ''}${opts.duplicate ? ' <span class="v213-dup" title="Another section starts at the same time">⚠ same start</span>' : ''}</span>
+    <span class="v184-sec-time">${esc(sec.start || '0:00')}–${opts.song ? fmtClock(effectiveEndSec(opts.song, sec)) : esc(sec.end || '--:--')}</span>
     ${check}${opts.controls ? del : ''}
   </div>`;
 }
 
 export function sectionsListHtml(song, opts = {}) {
-  return (song.sections || []).map((sec, i) => sectionRowHtml(sec, i, opts)).join('')
+  const secs = normalizeSmartSections(song);
+  const dup = duplicateStartIds(song);
+  const rows = secs.map((sec, i) => {
+    const main = sectionRowHtml(sec, i, { ...opts, song, duplicate: dup.has(sec.id) });
+    const loops = (sec.loops || []).map((l) => `<div class="v184-sec-row v213-loop-row${opts.activeLoopId === l.id ? ' active' : ''}"
+        data-action="${opts.rowAction === 'practice-section' ? 'practice-loop' : 'open-book'}"
+        data-id="${sec.id}" data-loop="${l.id}">
+        <span class="v184-sec-name">↳ ${esc(l.name || 'Loop')}</span>
+        <span class="v184-sec-time">${esc(l.start)}–${esc(l.end)} ↻</span>
+        ${opts.controls ? `<button class="v184-sec-del" data-action="delete-loop" data-id="${sec.id}" data-loop="${l.id}" aria-label="Delete loop">✕</button>` : ''}
+      </div>`).join('');
+    return main + loops;
+  }).join('');
+  return rows
     || `<p class="empty-line small">${opts.empty || 'No sections yet — mark the riff, the solo…'}</p>`;
 }

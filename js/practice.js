@@ -14,6 +14,7 @@ import {
 import {
   ensureBlocks, syncSecFromBlocks, handleBlockInput,
   handleChordAction, handleChordAddForm, chordsBlock, emptyLick, chipUi,
+  normalizeSmartSections, effectiveEndSec, parseClock, fmtClock,
 } from './section-blocks.js';
 import {
   openChordEditor, closeChordEditor, handleChordEditorAction, handleChordEditorInput, handleChordEditorChange,
@@ -239,11 +240,29 @@ export function handlePracticeAction(action, elBtn) {
     refreshSections(song);
   } else if (action === 'section-drag-handle') {
     // Drag is pointer-driven (wirePracticeSectionDrag); click does nothing.
+  } else if (action === 'delete-loop') {
+    const sec = song.sections.find((x) => x.id === elBtn.dataset.id);
+    const loop = sec && (sec.loops || []).find((l) => l.id === elBtn.dataset.loop);
+    if (!confirm(`Delete loop "${(loop && loop.name) || 'this loop'}"?`)) return;
+    sec.loops = sec.loops.filter((l) => l.id !== elBtn.dataset.loop);
+    save(); buzz(10); refreshSections(song);
+  } else if (action === 'practice-loop') {
+    const sec = song.sections.find((x) => x.id === elBtn.dataset.id);
+    const loop = sec && (sec.loops || []).find((l) => l.id === elBtn.dataset.loop);
+    if (!loop) return;
+    const start = parseTime(loop.start); const end = parseTime(loop.end);
+    persistPractice(song, { ...p, a: start, b: end, loop: true });
+    buzz(15); ui.sectionsOpen = false;
+    const wasPlaying = player.playing;
+    seek(start);
+    if (wasPlaying) play(); else setTimeout(() => { if (!player.playing) pause(); }, 350);
+    syncUI(); refreshSections(song);
   } else if (action === 'practice-section') {
+    normalizeSmartSections(song);
     const sec = song.sections.find((s) => s.id === elBtn.dataset.id);
     if (!sec) return;
     const start = parseTime(sec.start);
-    const end = parseTime(sec.end);
+    const end = effectiveEndSec(song, sec);
     if (start == null) return;
     persistPractice(song, {
       ...p, a: start, b: end != null && end > start ? end : null, loop: true,
@@ -258,24 +277,25 @@ export function handlePracticeAction(action, elBtn) {
     refreshSections(song);
   } else if (action === 'practice-save-section') {
     if (p.a == null || p.b == null) return;
+    normalizeSmartSections(song);
     const parent = song.sections.find((sec) => {
-      const st = parseTime(sec.start); const en = parseTime(sec.end);
-      return st != null && en != null && p.a >= st && p.b <= en
-        && !(Math.abs(p.a - st) < 0.5 && Math.abs(p.b - en) < 0.5);
+      const st = parseTime(sec.start); const en = effectiveEndSec(song, sec);
+      return st != null && p.a >= st && (en == null || p.b <= en)
+        && !(Math.abs(p.a - st) < 0.5 && en != null && Math.abs(p.b - en) < 0.5);
     });
-    let name;
     if (parent) {
-      const siblings = song.sections.filter((sec) => sec.parentId === parent.id).length;
-      name = `${parent.name}.${siblings + 1}`;
+      // Nested = named loop point; shares ALL parent content.
+      parent.loops = parent.loops || [];
+      parent.loops.push({ id: uid(), name: `${parent.name || 'Section'}.${parent.loops.length + 1}`,
+        start: formatTime(p.a), end: formatTime(p.b) });
     } else {
-      const top = song.sections.filter((sec) => !sec.parentId).length;
-      name = String(top + 1).padStart(2, '0');
+      if (song.sections.some((sec) => Math.abs(parseTime(sec.start) - p.a) < 0.5)
+        && !confirm('Another section already starts at this time. Add anyway?')) return;
+      const top = song.sections.length;
+      song.sections.push({ id: uid(), name: String(top + 1).padStart(2, '0'),
+        start: formatTime(p.a), end: formatTime(p.b), loops: [] });
     }
-    song.sections.push({
-      id: uid(), name, start: formatTime(p.a), end: formatTime(p.b),
-      parentId: parent ? parent.id : null,
-    });
-    song.sections.sort((x, y) => (parseTime(x.start) || 0) - (parseTime(y.start) || 0));
+    normalizeSmartSections(song);
     save();
     persistPractice(song, { ...p, a: p.b, b: null });
     buzz(15);
@@ -452,12 +472,14 @@ export function handlePracticeSubmit(form) {
     }
     attachAudio(song, { kind: 'youtube', url: null, youtubeId: id, fileName: null });
   } else if (form.classList.contains('practice-add-section-form')) {
-    const p = practiceOf(song);
-    if (p.a == null || p.b == null) return;
     const name = form.elements.name.value.trim() || 'Section';
-    song.sections.push({
-      id: uid(), name, start: formatTime(p.a), end: formatTime(p.b),
-    });
+    const startSec = parseClock(form.elements.start && form.elements.start.value);
+    const start = startSec != null ? startSec : getTime();
+    normalizeSmartSections(song);
+    if (song.sections.some((sec) => Math.abs(parseTime(sec.start) - start) < 0.5)
+      && !confirm('Another section already starts at this time. Add anyway?')) return;
+    song.sections.push({ id: uid(), name, start: formatTime(start), end: '', loops: [] });
+    normalizeSmartSections(song);
     save();
     ui.addSectionOpen = false;
     buzz(15);
