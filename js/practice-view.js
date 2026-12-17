@@ -5,18 +5,20 @@
 import { state, songById, updateSong, effectiveTuning, save } from './store.js';
 import { formatDuration } from './search.js';
 import {
-  ui, player, hooks, esc, buzz, currentSong, practiceOf, defaultAudio,
-  parseTime, formatTime, youtubeIdFromUrl,
+  ui, player, hooks, esc, buzz, currentSong, practiceOf, persistPractice,
+  defaultAudio, parseTime, formatTime, youtubeIdFromUrl,
 } from './practice-state.js';
 import {
   ensureBlocks, syncSecFromBlocks, sectionBlocksHtml, chordsBlock,
   sectionsProgressHtml, sectionsListHtml, sectionAtTime, effectiveEndSec,
   normalizeSmartSections, fmtClock, reorderSectionsChronological,
+  timelineEntries,
 } from './section-blocks.js';
 import { parseChordText } from './chord-chips.js';
 import { chordEditorOpen, chordEditorView } from './song-card.js';
 import {
-  getTime, effectiveSpeed, setupPlayer, drawWave, syncUI, bindSeekSurface, el,
+  getTime, getDuration, seek, play, pause, effectiveSpeed, setupPlayer,
+  drawWave, syncUI, bindSeekSurface, el,
 } from './practice-engine.js';
 
 // --- Rendering ---
@@ -116,7 +118,8 @@ export function currentSection(song) {
   return sectionAtTime(song, getTime()).sec;
 }
 export function currentSectionInfo(song) {
-  return sectionAtTime(song, getTime());
+  // v219: player's real duration bounds the after-last gap.
+  return sectionAtTime(song, getTime(), getDuration() || undefined);
 }
 
 function sectionsOverlayHtml(song) {
@@ -125,8 +128,9 @@ function sectionsOverlayHtml(song) {
   // row tap jumps/loops instead of opening the book page.
   // v207: full controls here too — drag reorder + delete, same as card.
   return ui.sectionsOpen ? `<div class="sections-overlay"><div class="sections-overlay-head"><span>Sections</span><span class="sections-head-actions"><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></span></div>
-      ${sectionsProgressHtml(song)}
+      ${sectionsProgressHtml(song, getDuration() || undefined)}
       ${sectionsListHtml(song, { rowAction: 'practice-section', activeId: cur && cur.id, activeLoopId: info.loop && info.loop.id, controls: true,
+        durationSec: getDuration() || undefined, activeGapId: info.gap && info.gap.id,
         empty: 'No sections yet — set A/B, then save it as a section.' })}
       ${ui.addSectionOpen
         ? `<form class="attach-form practice-add-section-form">
@@ -152,6 +156,7 @@ function sectionsHtml(song) {
     updateSong(song.id, { sections: song.sections, chords: '' });
   }
   const info = currentSectionInfo(song); const cur = info.sec;
+  const gap = info.gap || null;
   if (cur && (cur.blocks || []).some((b) => b.type === 'chord'
     || (b.type === 'chords' && !Array.isArray(b.chips)))) {
     ensureBlocks(cur);
@@ -195,6 +200,16 @@ function sectionsHtml(song) {
     layerHtml = cur ? sectionBlocksHtml(cur, { ...disp, only: ['chords', 'notes'],
       empty: 'No chords yet — tap to add the first chord.' }) : noSec;
   }
+  // v219: in an unmapped span NOW PLAYING says so, with one-tap
+  // conversion; Song layer keeps showing song info.
+  if (gap && layer !== 'song') {
+    layerHtml = `<div class="v219-gap-panel">
+      <p class="empty-line small">Nothing mapped here yet — swipe or open sections to navigate, or make it a section for notes/chords.</p>
+      <button class="v184-add-block v219-gap-make" data-action="gap-convert"
+        data-id="${gap.id}" data-start="${gap.startSec}"
+        data-end="${gap.endSec == null ? '' : gap.endSec}">＋ Make section ${gap.start}–${gap.end || '--:--'}</button>
+    </div>`;
+  }
   // v201: whole small box taps through to fullscreen section notes;
   // inner chips/buttons keep their own actions (closest data-action).
   // v202 top half: type beside the section name, e.g. "Test (chords)".
@@ -208,11 +223,11 @@ function sectionsHtml(song) {
       : layer === 'notes'
         ? (!blocks.some((b) => b.type === 'notes' && (b.text || '').trim()) ? 'notes' : '')
         : '';
-  const curHtml = `<div class="current-section" ${cur ? `data-action="open-section-note" data-id="${song.id}" data-sec="${cur.id}" data-layer="${layer}" data-create="${layerEmpty}"` : ''}
-      title="Tap to open section notes">
+  const curHtml = `<div class="current-section${gap ? ' v219-gap-now' : ''}" ${cur ? `data-action="open-section-note" data-id="${song.id}" data-sec="${cur.id}" data-layer="${layer}" data-create="${layerEmpty}"` : ''}
+      title="${gap ? 'Swipe for previous/next section' : 'Tap to open section notes'}">
       <div class="current-section-head">
-        <span class="current-section-name">${cur ? `${info.loop ? '↳ ' : ''}${esc((info.loop && info.loop.name) || cur.name || 'Section')} <span class="v202-type">(${info.upcoming ? 'upcoming' : typeLabel})</span>` : 'Now playing'}</span>
-        <span class="current-section-time">${cur ? (info.upcoming ? `starts ${esc(cur.start)}` : `${esc((info.loop && info.loop.start) || cur.start)} – ${info.loop ? esc(info.loop.end) : fmtClock(effectiveEndSec(song, cur))} ↻`) : ''}</span>
+        <span class="current-section-name">${cur ? `${info.loop ? '↳ ' : ''}${esc((info.loop && info.loop.name) || cur.name || 'Section')} <span class="v202-type">(${info.upcoming ? 'upcoming' : typeLabel})</span>` : gap ? `Unmapped <span class="v202-type">(unmapped)</span>` : 'Now playing'}</span>
+        <span class="current-section-time">${cur ? (info.upcoming ? `starts ${esc(cur.start)}` : `${esc((info.loop && info.loop.start) || cur.start)} – ${info.loop ? esc(info.loop.end) : fmtClock(effectiveEndSec(song, cur))} ↻`) : gap ? `${gap.start} – ${gap.end || '--:--'} ↻` : ''}</span>
       </div>
       ${layerHtml}
     </div>`;
@@ -376,6 +391,7 @@ export function sizeSectionsOverlay() {
 
 let secDrag = null;
 let secDragSuppressUntil = 0;
+let swipeSuppressUntil = 0;
 // v207: drag reorder in the Practice picker, same pointer mechanics
 // as the song card rows.
 function wirePracticeSectionDrag(root) {
@@ -386,7 +402,7 @@ function wirePracticeSectionDrag(root) {
     const handle = e.target.closest && e.target.closest('.sections-overlay .v186-drag-handle');
     if (!handle) return;
     const row = handle.closest('.v184-sec-row');
-    const rows = [...root.querySelectorAll('.sections-overlay .v184-sec-row:not(.editing):not(.v213-loop-row)')];
+    const rows = [...root.querySelectorAll('.sections-overlay .v184-sec-row:not(.editing):not(.v213-loop-row):not(.v219-gap-row)')];
     const startIdx = rows.indexOf(row);
     if (startIdx < 0 || rows.length < 2) return;
     e.preventDefault();
@@ -448,7 +464,50 @@ function wirePracticeSectionDrag(root) {
       e.stopPropagation();
       e.preventDefault();
     }
+    if (Date.now() < swipeSuppressUntil
+      && e.target.closest && e.target.closest('.current-section')) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
   }, true);
+  // v219: swipe NOW PLAYING left/right = next/previous timeline
+  // entry, unmapped gaps included in the order. Horizontal only;
+  // chord strip/buttons/inputs keep their own gestures.
+  let swipe = null;
+  root.addEventListener('pointerdown', (e) => {
+    const box = e.target.closest && e.target.closest('.current-section');
+    if (!box || e.target.closest('button, input, textarea, select, a, .v203-strip, .v198-chip-row')) return;
+    swipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  });
+  root.addEventListener('pointerup', (e) => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const dx = e.clientX - swipe.x; const dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    const song = currentSong();
+    if (!song) return;
+    const entries = timelineEntries(song, getDuration() || undefined);
+    if (entries.length < 2) return;
+    const t = getTime();
+    let idx = entries.findIndex((en) =>
+      t >= en.startSec && (en.endSec == null || t < en.endSec));
+    if (idx < 0) idx = entries.filter((en) => en.startSec <= t).length - 1;
+    const target = entries[idx + (dx < 0 ? 1 : -1)];
+    if (!target) return;
+    swipeSuppressUntil = Date.now() + 600;
+    const p = practiceOf(song);
+    persistPractice(song, { ...p, a: target.startSec,
+      b: target.endSec != null && target.endSec > target.startSec ? target.endSec : null,
+      loop: true });
+    buzz(12);
+    const wasPlaying = player.playing;
+    seek(target.startSec);
+    if (wasPlaying) play();
+    else setTimeout(() => { if (!player.playing) pause(); }, 350);
+    syncUI();
+    refreshSections(song);
+  });
+  root.addEventListener('pointercancel', () => { swipe = null; });
 }
 
 export function renderPractice(root) {
@@ -549,3 +608,4 @@ export function refreshSections(song) {
 hooks.renderPractice = renderPractice;
 hooks.refreshSections = refreshSections;
 hooks.currentSection = currentSection;
+hooks.currentSectionInfo = currentSectionInfo;

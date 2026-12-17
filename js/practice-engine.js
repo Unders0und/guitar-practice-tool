@@ -269,9 +269,11 @@ export function syncTimeUI() {
   const cur = el('.time-current');
   if (cur) cur.textContent = formatTime(t);
   const songNow = currentSong();
-  if (songNow && songNow.sections && songNow.sections.length) {
-    const cur = hooks.currentSection(songNow);
-    const curId = cur ? cur.id : null;
+  if (songNow && hooks.currentSectionInfo) {
+    // v219: gap ids count too, so entering/leaving an unmapped
+    // span refreshes NOW PLAYING like a section change.
+    const info = hooks.currentSectionInfo(songNow);
+    const curId = info.sec ? info.sec.id : info.gap ? info.gap.id : null;
     const typing = document.activeElement
       && document.activeElement.dataset
       && document.activeElement.dataset.blockSection;

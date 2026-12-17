@@ -1057,3 +1057,15 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .v215-voicing-side { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 54px; flex: none; }
 .v215-voicing-side.dim { opacity: .45; }
 .v215-voicing-side .v198-arrow:disabled { cursor: default; }
+
+/* v219: unmapped gaps as sections */
+.v219-gap-row { background: transparent; border-style: dashed; opacity: .75; }
+.v219-gap-row.active { opacity: 1; border-color: var(--accent-2, var(--accent)); }
+.v219-gap-name { color: var(--muted); font-style: italic; }
+.v219-gap-row .v184-sec-time { margin-left: auto; }
+.v219-gap-add { background: none; border: 1px dashed #33334d; border-radius: 999px; color: var(--muted); width: 30px; height: 30px; flex: none; cursor: pointer; line-height: 1; }
+.v219-gap-seg { background: repeating-linear-gradient(45deg, #26263a 0 3px, #15151f 3px 6px); }
+.v219-gap-now { border-style: dashed !important; }
+.v219-gap-panel { display: grid; gap: 8px; }
+.v219-gap-make { flex: none; }
+.current-section { touch-action: pan-y; }

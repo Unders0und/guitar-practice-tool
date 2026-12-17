@@ -26,8 +26,9 @@ assert.equal(info.sec.id, 'b'); assert.equal(info.loop.name, 'Verse.1');
 info = sectionAtTime(song, 45);
 assert.equal(info.sec.id, 'b'); assert.equal(info.loop, null);
 const song2 = { sections:[{id:'x',name:'Later',start:'0:42',end:''}] };
-info = sectionAtTime(song2, 10);
-assert.equal(info.upcoming, true); assert.equal(info.sec.id, 'x');
+info = sectionAtTime(song2, 10); // v219: before-first is an unmapped gap
+assert.equal(info.sec, null); assert.equal(info.gap.startSec, 0);
+assert.equal(info.gap.endSec, 42);
 assert.equal(effectiveEndSec(song2, song2.sections[0]), null); // open end
 // No unscheduled: missing start -> 0:00; duplicate surfaced
 const song3 = { sections:[{id:'p',name:'P',start:'',end:''},{id:'q',name:'Q',start:'0:00',end:''}] };

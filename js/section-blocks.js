@@ -572,6 +572,60 @@ export function effectiveEndSec(song, sec) {
   if (next) return parseClock(next.start);
   return songDurationSec(song);
 }
+// --- v219 unmapped gaps ---
+// Auto-derived timeline entries for the uncovered spans (before the
+// first section, between an end-override and the next start, after
+// the last section's end). Never stored: converting one materializes
+// a real section (materializeGap). durationSec overrides the song's
+// stored duration (Practice knows the player's real duration).
+const GAP_EPS = 0.5;
+export function unmappedGaps(song, durationSec) {
+  const secs = normalizeSmartSections(song);
+  const total = durationSec != null && durationSec > 0
+    ? durationSec : songDurationSec(song);
+  const gaps = [];
+  const add = (from, to) => {
+    if (from == null || (to != null && to - from < GAP_EPS)) return;
+    gaps.push({ id: `gap:${Math.round(from * 10)}-${to == null ? 'end' : Math.round(to * 10)}`,
+      gap: true, name: 'Unmapped', startSec: from, endSec: to,
+      start: fmtClock(from), end: to == null ? '' : fmtClock(to) });
+  };
+  if (!secs.length) { add(0, total); return gaps; }
+  add(0, parseClock(secs[0].start));
+  secs.forEach((sec, i) => {
+    const end = effectiveEndSec(song, sec);
+    const next = secs[i + 1];
+    if (next) add(end, parseClock(next.start));
+    else if (end != null) add(end, total);
+  });
+  return gaps;
+}
+// Chronological spine incl. gaps: [{kind:'gap',gap}|{kind:'section',sec}]
+export function timelineEntries(song, durationSec) {
+  const secs = normalizeSmartSections(song);
+  const gaps = unmappedGaps(song, durationSec);
+  const entries = [
+    ...secs.map((sec) => ({ kind: 'section', sec, startSec: parseClock(sec.start),
+      endSec: effectiveEndSec(song, sec) })),
+    ...gaps.map((gap) => ({ kind: 'gap', gap, startSec: gap.startSec, endSec: gap.endSec })),
+  ].sort((a, b) => a.startSec - b.startSec);
+  return entries;
+}
+// One tap converts a gap into a real section (placeholder name).
+// End == next section's start is computed by normalize (boundary
+// kept); after-last stores the duration as its end.
+export function materializeGap(song, gap, id) {
+  normalizeSmartSections(song);
+  const used = new Set(song.sections.map((x) => x.name));
+  let n = song.sections.length + 1;
+  while (used.has(String(n).padStart(2, '0'))) n += 1;
+  const sec = { id, name: String(n).padStart(2, '0'),
+    start: fmtClock(gap.startSec),
+    end: gap.endSec == null ? '' : fmtClock(gap.endSec), loops: [] };
+  song.sections.push(sec);
+  normalizeSmartSections(song);
+  return sec;
+}
 export function duplicateStartIds(song) {
   const seen = new Map(); const dup = new Set();
   for (const sec of song.sections || []) {
@@ -592,27 +646,30 @@ export function reorderSectionsChronological(song, from, to) {
   song.sections.forEach((sec, i) => { sec.start = starts[i]; });
   normalizeSmartSections(song);
 }
-// Deepest containing section/loop at time t; upcoming before the first.
-export function sectionAtTime(song, t) {
+// Deepest containing section/loop at time t. In an unmapped span
+// (v219) sec is null and gap carries the derived entry; upcoming
+// only when a section starts later but no gap covers t (overlap
+// edge), kept for callers that predate gaps.
+export function sectionAtTime(song, t, durationSec) {
   normalizeSmartSections(song);
   const secs = song.sections;
-  if (!secs.length) return { sec: null, loop: null, upcoming: false };
-  if (t < parseClock(secs[0].start)) {
-    return { sec: secs[0], loop: null, upcoming: true };
-  }
+  const gap = unmappedGaps(song, durationSec).find((g) =>
+    t >= g.startSec && (g.endSec == null || t < g.endSec)) || null;
+  if (gap) return { sec: null, loop: null, upcoming: false, gap };
+  if (!secs.length) return { sec: null, loop: null, upcoming: false, gap: null };
   let cur = null;
   for (const sec of secs) {
     const st = parseClock(sec.start); const en = effectiveEndSec(song, sec);
     if (t >= st && (en == null || t < en)) cur = sec;
   }
-  if (!cur) { // gap from an end override: show next upcoming
+  if (!cur) {
     const next = secs.find((sec) => parseClock(sec.start) > t);
-    return next ? { sec: next, loop: null, upcoming: true }
-      : { sec: secs[secs.length - 1], loop: null, upcoming: false };
+    return next ? { sec: next, loop: null, upcoming: true, gap: null }
+      : { sec: secs[secs.length - 1], loop: null, upcoming: false, gap: null };
   }
   const loop = (cur.loops || []).find((l) =>
     t >= parseClock(l.start) && t < parseClock(l.end)) || null;
-  return { sec: cur, loop, upcoming: false };
+  return { sec: cur, loop, upcoming: false, gap: null };
 }
 
 export function sectionHasContent(sec) {
@@ -624,25 +681,42 @@ export function sectionHasContent(sec) {
 
 // Segment width = section length / song duration (equal widths
 // without a duration), learned green, rest gray.
-export function sectionsProgressHtml(song) {
-  const secs = normalizeSmartSections(song);
-  if (!secs.length) return '<div class="v184-progress"><div class="v184-seg" style="flex:1"></div></div>';
-  const total = song.durationMs ? song.durationMs / 1000 : parseClock(song.duration);
+export function sectionsProgressHtml(song, durationSec) {
+  const entries = timelineEntries(song, durationSec);
+  if (!entries.length) return '<div class="v184-progress"><div class="v184-seg" style="flex:1"></div></div>';
+  const total = durationSec != null && durationSec > 0
+    ? durationSec : songDurationSec(song);
   let segs = '';
   if (total) {
-    segs = secs.map((sec) => {
-      const from = parseClock(sec.start) || 0;
-      const to = effectiveEndSec(song, sec);
-      if (to == null) return '';
-      const width = ((to - from) / total) * 100;
+    segs = entries.map((e) => {
+      const to = e.endSec == null ? total : e.endSec;
+      const width = ((to - e.startSec) / total) * 100;
       if (width <= 0) return '';
-      return `<div class="v184-seg${sec.learned ? ' learned' : ''}" style="width:${width}%"></div>`;
+      const cls = e.kind === 'gap' ? 'v184-seg v219-gap-seg'
+        : `v184-seg${e.sec.learned ? ' learned' : ''}`;
+      return `<div class="${cls}" style="width:${width}%"></div>`;
     }).join('');
   }
   if (!segs) {
-    segs = secs.map((sec) => `<div class="v184-seg${sec.learned ? ' learned' : ''}" style="flex:1"></div>`).join('');
+    segs = entries.map((e) => `<div class="v184-seg${e.kind === 'gap' ? ' v219-gap-seg' : e.sec.learned ? ' learned' : ''}" style="flex:1"></div>`).join('');
   }
   return `<div class="v184-progress">${segs}</div>`;
+}
+
+export function gapRowHtml(gap, opts = {}) {
+  const range = `${gap.start}–${gap.end || '--:--'}`;
+  const action = opts.rowAction === 'practice-section'
+    ? 'practice-gap' : 'gap-convert';
+  return `<div class="v184-sec-row v219-gap-row${opts.activeGapId === gap.id ? ' active' : ''}"
+      data-action="${action}" data-id="${gap.id}"
+      data-start="${gap.startSec}" data-end="${gap.endSec == null ? '' : gap.endSec}"
+      title="${opts.rowAction === 'practice-section' ? 'Jump to unmapped span' : 'Make this a section'}">
+    <span class="v184-sec-name v219-gap-name">Unmapped</span>
+    <span class="v184-sec-time">${range}</span>
+    <button class="v219-gap-add" data-action="gap-convert" data-id="${gap.id}"
+      data-start="${gap.startSec}" data-end="${gap.endSec == null ? '' : gap.endSec}"
+      aria-label="Make ${range} a section" title="Make this a section">＋</button>
+  </div>`;
 }
 
 export function sectionRowHtml(sec, idx, opts = {}) {
@@ -676,17 +750,21 @@ export function sectionRowHtml(sec, idx, opts = {}) {
 export function sectionsListHtml(song, opts = {}) {
   const secs = normalizeSmartSections(song);
   const dup = duplicateStartIds(song);
-  const rows = secs.map((sec, i) => {
-    const main = sectionRowHtml(sec, i, { ...opts, song, duplicate: dup.has(sec.id) });
-    const loops = (sec.loops || []).map((l) => `<div class="v184-sec-row v213-loop-row${opts.activeLoopId === l.id ? ' active' : ''}"
-        data-action="${opts.rowAction === 'practice-section' ? 'practice-loop' : 'open-book'}"
-        data-id="${sec.id}" data-loop="${l.id}">
-        <span class="v184-sec-name">↳ ${esc(l.name || 'Loop')}</span>
-        <span class="v184-sec-time">${esc(l.start)}–${esc(l.end)} ↻</span>
-        ${opts.controls ? `<button class="v184-sec-del" data-action="delete-loop" data-id="${sec.id}" data-loop="${l.id}" aria-label="Delete loop">✕</button>` : ''}
-      </div>`).join('');
-    return main + loops;
-  }).join('');
-  return rows
+  const gaps = unmappedGaps(song, opts.durationSec);
+  const items = [
+    ...secs.map((sec, i) => ({ at: parseClock(sec.start), html: (() => {
+      const main = sectionRowHtml(sec, i, { ...opts, song, duplicate: dup.has(sec.id) });
+      const loops = (sec.loops || []).map((l) => `<div class="v184-sec-row v213-loop-row${opts.activeLoopId === l.id ? ' active' : ''}"
+          data-action="${opts.rowAction === 'practice-section' ? 'practice-loop' : 'open-book'}"
+          data-id="${sec.id}" data-loop="${l.id}">
+          <span class="v184-sec-name">↳ ${esc(l.name || 'Loop')}</span>
+          <span class="v184-sec-time">${esc(l.start)}–${esc(l.end)} ↻</span>
+          ${opts.controls ? `<button class="v184-sec-del" data-action="delete-loop" data-id="${sec.id}" data-loop="${l.id}" aria-label="Delete loop">✕</button>` : ''}
+        </div>`).join('');
+      return main + loops;
+    })() })),
+    ...gaps.map((gap) => ({ at: gap.startSec, html: gapRowHtml(gap, opts) })),
+  ].sort((a, b) => a.at - b.at);
+  return items.map((x) => x.html).join('')
     || `<p class="empty-line small">${opts.empty || 'No sections yet — mark the riff, the solo…'}</p>`;
 }

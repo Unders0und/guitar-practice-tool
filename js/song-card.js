@@ -15,6 +15,7 @@ import {
   chordMemory, chordSuggestions,
   parseClock, sectionsProgressHtml, sectionsListHtml, normalizeStartFret,
   normalizeSmartSections, reorderSectionsChronological,
+  unmappedGaps, materializeGap,
 } from './section-blocks.js';
 import { analyzeChord } from './chord-analyzer.js';
 import { parseChordName, defaultVoicing, curatedChordNames, voicingsFor } from './chord-chips.js';
@@ -709,7 +710,7 @@ export function wireLibraryPointer(root, rerender) {
     let row; let rows; let onDrop;
     if (secHandle && ui.view.type === 'song') {
       row = secHandle.closest('.v184-sec-row');
-      rows = [...root.querySelectorAll('.v184-sec-row:not(.editing)')];
+      rows = [...root.querySelectorAll('.v184-sec-row:not(.editing):not(.v213-loop-row):not(.v219-gap-row)')];
       onDrop = (from, to) => {
         const song = songById(ui.view.songId);
         if (!song) return;
@@ -1150,6 +1151,20 @@ export function handleCardAction(action, el, rerender) {
       ui.lickEdit.draft.beats.splice(Number(el.dataset.beat), 1);
       rerender();
     }
+  } else if (action === 'gap-convert') {
+    // v219: one tap materializes the unmapped span as a section,
+    // then opens its book page for notes/chords.
+    const gap = unmappedGaps(song).find((g) => g.id === el.dataset.id)
+      || { startSec: Number(el.dataset.start),
+           endSec: el.dataset.end === '' ? null : Number(el.dataset.end) };
+    if (!Number.isFinite(gap.startSec)) return;
+    const sec = materializeGap(song, gap, uid());
+    ensureBlocks(sec);
+    save();
+    buzz(15);
+    ui.bookPage = song.sections.indexOf(sec) + 1;
+    rerender();
+    window.scrollTo(0, 0);
   } else if (action === 'add-section') {
     normalizeSmartSections(song);
     song.sections.push({ id: uid(), name: '', start: '0:00', end: '', loops: [] });

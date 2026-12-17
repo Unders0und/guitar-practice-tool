@@ -15,12 +15,13 @@ import {
   ensureBlocks, syncSecFromBlocks, handleBlockInput,
   handleChordAction, chordsBlock, emptyLick, chipUi,
   normalizeSmartSections, effectiveEndSec, parseClock, fmtClock,
+  unmappedGaps, materializeGap,
 } from './section-blocks.js';
 import {
   openChordEditor, closeChordEditor, handleChordEditorAction, handleChordEditorInput, handleChordEditorChange,
 } from './song-card.js';
 import {
-  getTime, seek, play, pause, applySpeed, effectiveSpeed, el, syncUI, syncTimeUI,
+  getTime, getDuration, seek, play, pause, applySpeed, effectiveSpeed, el, syncUI, syncTimeUI,
 } from './practice-engine.js';
 import {
   renderPractice, refreshSections, pickerListHtml, currentSection,
@@ -274,6 +275,32 @@ export function handlePracticeAction(action, elBtn) {
     if (wasPlaying) play();
     else setTimeout(() => { if (!player.playing) pause(); }, 350);
     syncUI();
+    refreshSections(song);
+  } else if (action === 'practice-gap') {
+    // v219: tap an unmapped row = jump there + loop the span.
+    const start = Number(elBtn.dataset.start);
+    const end = elBtn.dataset.end === '' ? null : Number(elBtn.dataset.end);
+    if (!Number.isFinite(start)) return;
+    persistPractice(song, { ...p, a: start,
+      b: end != null && end > start ? end : null, loop: true });
+    buzz(15);
+    ui.sectionsOpen = false;
+    const wasPlaying = player.playing;
+    seek(start);
+    if (wasPlaying) play();
+    else setTimeout(() => { if (!player.playing) pause(); }, 350);
+    syncUI();
+    refreshSections(song);
+  } else if (action === 'gap-convert') {
+    // v219: one tap materializes the gap as a real section.
+    const gap = unmappedGaps(song, getDuration() || undefined)
+      .find((g) => g.id === elBtn.dataset.id)
+      || { startSec: Number(elBtn.dataset.start),
+           endSec: elBtn.dataset.end === '' ? null : Number(elBtn.dataset.end) };
+    if (!Number.isFinite(gap.startSec)) return;
+    materializeGap(song, gap, uid());
+    save();
+    buzz(15);
     refreshSections(song);
   } else if (action === 'practice-save-section') {
     if (p.a == null || p.b == null) return;
