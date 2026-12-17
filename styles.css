@@ -148,6 +148,11 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .week-date { font-size: 1rem; font-weight: 600; }
 .week-dots { display: flex; gap: 4px; margin-top: 3px; }
 .week-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+/* v222: checked-track dots take the track color (classes were
+   emitted with no rules, so dots never lit up after checking) */
+.week-dot.on-weekly { background: #fcee0a; box-shadow: 0 0 6px #fcee0a88; }
+.week-dot.on-jam { background: #ff2a6d; box-shadow: 0 0 6px #ff2a6d88; }
+.week-dot.on-freedom { background: #05d9e8; box-shadow: 0 0 6px #05d9e888; }
 /* 9. Day notes */
 .day-notes { flex-direction: column; }
 .day-note-text { font-size: .98rem; white-space: pre-wrap; }

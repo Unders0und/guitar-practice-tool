@@ -689,9 +689,12 @@ export function transportTarget(song, t, dir, durationSec, practice) {
   if (!Number.isFinite(t) || t < 0) t = 0;
   if (total && t > total) t = total;
   const points = transportPoints(song, durationSec, practice);
-  const time = dir > 0
+  let time = dir > 0
     ? points.find((x) => x > t + POINT_EPS)
     : [...points].reverse().find((x) => x < t - POINT_EPS);
+  // v222: ⏭ at/after the last point wraps to the first point
+  // (beginning). ⏮ at the beginning still stays.
+  if (time == null && dir > 0 && points.length > 1) time = points[0];
   if (time == null) return null;
   const entry = transportEntryAt(song, time, durationSec);
   const current = transportEntryAt(song, t, durationSec);

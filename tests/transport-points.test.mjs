@@ -17,11 +17,14 @@ const seq = (t, dir, n) => { const out=[]; let cur=t;
   for (let i=0;i<n;i++){ const r=transportTarget(song,cur,dir,240);
     if(!r) break; out.push(r.time); cur=r.time; } return out; };
 // beginning -> A -> loop A -> loop B -> B -> next A -> B -> end
-assert.deepEqual(seq(0,1,10), [30,40,50,60,90,120,240]);
+assert.deepEqual(seq(0,1,7), [30,40,50,60,90,120,240]);
 // reverse from the end; at beginning stays (null)
 assert.deepEqual(seq(240,-1,10), [120,90,60,50,40,30,0]);
 assert.equal(transportTarget(song,0,-1,240), null);
-assert.equal(transportTarget(song,240,1,240), null);
+// v222: forward at last point wraps to beginning
+assert.equal(transportTarget(song,240,1,240).time, 0);
+assert.equal(transportTarget(song,240,1,240).entry.kind, 'gap');
+assert.equal(transportTarget(song,300,1,240).time, 0); // past end wraps too
 // Epsilon: exactly at A, next is B-side point; exactly at B, prev is A-side.
 assert.equal(transportTarget(song,30,1,240).time, 40);
 assert.equal(transportTarget(song,60,-1,240).time, 50);
