@@ -112,7 +112,7 @@ const pv = readFileSync(new URL('../js/practice-view.js', import.meta.url), 'utf
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 assert(pv.includes('data-action="open-section-note"'), 'box taps to section note');
 assert(!pv.includes('v201-section-notes'), 'divergent overlay gone');
-assert(app.includes('openSongSectionInLibrary'), 'app routes to card section');
+assert(/import \{[^}]*openSongSectionInLibrary[^}]*\} from '.\/library\.js'/.test(app), 'v205: openSongSectionInLibrary actually imported (v204 tap threw ReferenceError)');
 handleChordAction(song, 'chord-chip', el({ sec: 's1', block: '0', chip: '0' }), () => {}, () => {});
 const richHtml = sectionBlocksHtml(sec, { richOpen: true });
 assert(richHtml.includes('v198-edit-fingering') || richHtml.includes('chord-chip-edit'),

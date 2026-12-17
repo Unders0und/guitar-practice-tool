@@ -3,7 +3,7 @@
 import { renderToday, handleTodayAction, handleNoteSubmit, handleDayNoteSubmit, resetTodayUi } from './today.js';
 import {
   renderLibrary, handleLibraryAction, handleLibrarySubmit,
-  handleLibraryInput, handleLibraryChange, openSongInLibrary, openCollectionInLibrary, resetLibraryHome,
+  handleLibraryInput, handleLibraryChange, openSongInLibrary, openSongSectionInLibrary, openCollectionInLibrary, resetLibraryHome,
 } from './library.js';
 import {
   renderNotes, handleNotesAction, handleNotesSubmit, handleNotesInput,
@@ -209,7 +209,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=203')
+  navigator.serviceWorker.register('sw.js?v=205')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }
