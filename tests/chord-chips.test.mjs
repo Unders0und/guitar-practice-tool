@@ -43,17 +43,18 @@ const sec = { id: 's1', blocks: [
   { type: 'notes', text: 'hi' },
 ] };
 ensureBlocks(sec);
-assert.deepEqual(sec.blocks[0].chips.map((c) => c.name), ['Am', 'F']);
+assert.deepEqual(sec.blocks[0].chips.map((c) => c.name), ['Am', 'F', 'G']); // v199 duplicate chords merged
 assert.deepEqual(sec.blocks[0].leftover, ['weird']);
-assert.equal(sec.blocks[1].chips[0].name, 'G');
-assert.deepEqual(sec.blocks[1].chips[0].voicing.frets, [3, 2, 0, 0, 0, 3]);
-assert.equal(sec.blocks[1].chips[0].voicing.custom, true);
+assert.deepEqual(sec.blocks[0].chips[2].voicing.frets, [3, 2, 0, 0, 0, 3]);
+assert.equal(sec.blocks[0].chips[2].voicing.custom, true);
+assert.equal(sec.blocks.filter((b) => b.type === 'chords').length, 1);
 ensureBlocks(sec); // idempotent
-assert.equal(sec.blocks[0].chips.length, 2);
+assert.equal(sec.blocks[0].chips.length, 3);
 
 const html = sectionBlocksHtml(sec, { richOpen: true });
 assert(html.includes('v198-chip'), 'chips render');
-assert(html.includes('preview all chords'), 'preview-all button');
+assert(html.includes('▦') && !html.includes('preview all chords</button>'), 'tiny preview affordance');
+assert(!html.includes('chord-chip-remove'), 'popup has no delete');
 assert(html.includes('＋ create chord'), 'create chord button');
 assert(!html.includes('>Chords</div>\n        <textarea'), 'no plain-text chords');
 assert(html.includes('weird'), 'leftover kept');

@@ -978,3 +978,15 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .v198-add-btn { background: #15151f; border: 1px solid #33334d; border-radius: 999px; color: var(--text); font-size: .82rem; padding: 7px 14px; cursor: pointer; }
 .v198-add-btn.create { border-style: dashed; color: #c9a0ff; }
 .v198-candidates { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: .6rem; }
+
+/* ===== v199: layered NOW PLAYING ===== */
+.v199-head-row { display: flex; align-items: center; gap: 10px; }
+.v199-head-row .practice-head-title { flex: 1; min-width: 0; }
+.v199-edit-song { flex: none; background: #15151f; border: 1px solid #33334d; border-radius: 999px; color: #c9a0ff; font-size: .8rem; padding: 6px 12px; cursor: pointer; }
+.v199-layer-tabs { display: flex; gap: 5px; margin: 6px 0 4px; }
+.v199-layer-tab { flex: 1; padding: 8px 2px; border-radius: 10px; border: 1px solid #33334d; background: #15151f; color: var(--muted); font-size: .85rem; cursor: pointer; }
+.v199-layer-tab.sel { background: #9060cc; border-color: #9060cc; color: #fff; font-weight: 700; }
+.v199-song-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 4px; border-bottom: 1px solid #26263a; font-size: .9rem; }
+.v198-preview-btn { width: 30px; height: 30px; padding: 0; margin: 0; align-self: center; }
+.v198-chip { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+.v199-head-row { padding-right: 84px; }

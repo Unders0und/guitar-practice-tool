@@ -92,6 +92,7 @@ export const ui = {
   sourceOpen: false,
   videoSmall: false,
   practicePage: 0,
+  nowLayer: 'play',
   currentSectionId: null,
   error: '',
   finder: { status: 'idle', results: [], songId: null },

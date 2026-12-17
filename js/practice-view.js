@@ -155,14 +155,59 @@ function sectionsHtml(song) {
     syncSecFromBlocks(cur);
     updateSong(song.id, { sections: song.sections });
   }
-  const curHtml = cur ? `<div class="current-section">
+  const layer = ui.nowLayer || 'play';
+  const tabs = [['play', 'Play'], ['sections', 'Sections'], ['licks', 'Licks'],
+    ['notes', 'Notes'], ['song', 'Song']].map(([k, label]) =>
+    `<button class="v199-layer-tab${layer === k ? ' sel' : ''}"
+      data-action="practice-layer" data-layer="${k}">${label}</button>`).join('');
+  const noSec = '<p class="empty-line small">No section at this point in the song.</p>';
+  let layerHtml = '';
+  if (layer === 'sections') {
+    layerHtml = `${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
+        data-action="practice-section" data-id="${sec.id}">
+      <span class="section-play-name">${sec.parentId ? '↳ ' : ''}${esc(sec.name || 'Section')}</span>
+      <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
+      <span class="section-play-icon">↻</span></button>`).join('')
+      || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
+      ${ui.addSectionOpen
+        ? `<form class="attach-form practice-add-section-form">
+            <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
+              autocomplete="off" autofocus>
+            <button class="accent-btn" type="submit">Save</button>
+            <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
+          </form>`
+        : '<button class="v184-add-block" data-action="practice-add-section-open">＋ add section</button>'}`;
+  } else if (layer === 'licks') {
+    layerHtml = cur ? sectionBlocksHtml(cur, { only: ['lick'], add: ['lick'] }) : noSec;
+  } else if (layer === 'notes') {
+    layerHtml = `${cur ? sectionBlocksHtml(cur, { only: ['notes'], add: ['notes'] }) : noSec}
+      <div class="practice-notes">
+        <div class="practice-notes-head"><span class="field-label">Song notes</span></div>
+        <textarea class="song-notes practice-notes-area" data-practice-field="notes"
+          placeholder="Licks, reminders, what to work on…">${esc(song.notes || '')}</textarea>
+        <div class="practice-notes-actions">
+          ${(song.notes || '').match(/\b\d+:\d{2}\b/g)?.slice(0, 8).map((t) =>
+            `<button class="chip small" data-action="practice-note-seek" data-time="${t}">${t}</button>`).join('') || ''}
+        </div>
+      </div>`;
+  } else if (layer === 'song') {
+    const rows = [['Key', song.key], ['BPM', song.bpm],
+      ['Tuning', effectiveTuning(song)], ['Genre', song.genre], ['Tone', song.tone]]
+      .filter(([, v]) => v).map(([k, v]) =>
+        `<div class="v199-song-row"><span>${k}</span><span>${esc(v)}</span></div>`).join('');
+    layerHtml = `${rows || '<p class="empty-line small">No song info yet.</p>'}
+      <button class="v184-add-block" data-action="open-song-library" data-id="${song.id}">✎ Edit song</button>`;
+  } else {
+    layerHtml = cur ? sectionBlocksHtml(cur, { only: ['chords', 'notes'], add: ['notes', 'chords'] }) : noSec;
+  }
+  const curHtml = `<div class="current-section">
       <div class="current-section-head">
-        <span class="current-section-name">${esc(cur.name || 'Section')} ♪</span>
-        <span class="current-section-time">${esc(cur.start || '--:--')} – ${esc(cur.end || '--:--')} ↻</span>
+        <span class="current-section-name">${cur ? `${esc(cur.name || 'Section')} ♪` : 'Now playing'}</span>
+        <span class="current-section-time">${cur ? `${esc(cur.start || '--:--')} – ${esc(cur.end || '--:--')} ↻` : ''}</span>
       </div>
-      ${sectionBlocksHtml(cur, { add: ['notes', 'chords'] })}
-    </div>`
-    : '<p class="empty-line small">No section at this point in the song.</p>';
+      <div class="v199-layer-tabs">${tabs}</div>
+      ${layerHtml}
+    </div>`;
   return `<div class="practice-sections">
     <div class="sections-head">
       <span class="field-label">Now playing</span>
@@ -256,32 +301,14 @@ function playerHtml(song) {
   const speed = effectiveSpeed(song);
   return `
     <div class="practice-head">
-      <div class="practice-head-title">${esc(song.title)}</div>
+      <div class="v199-head-row"><div class="practice-head-title">${esc(song.title)}</div>
+      <button class="v199-edit-song" data-action="open-song-library" data-id="${song.id}">✎ Edit song</button></div>
       <div class="practice-head-sub">${esc(song.artist || '')}${chips ? ` <span class="practice-head-chips">${chips}</span>` : ''}</div>
     </div>
     ${audio.kind === 'youtube' ? `<div class="yt-wrap${ui.videoSmall ? ' small' : ''}"><div id="yt-mount"></div>
       <button class="video-size-btn" data-action="practice-video-size">${ui.videoSmall ? '⤢ Big' : '⤡ Small'}</button></div>` : ''}
     ${audio.kind ? sectionsOverlayHtml(song) : ''}
-    <div class="practice-pager">
-      <div class="practice-pages" style="transform: translateX(-${(ui.practicePage || 0) * 100}%)">
-        <div class="practice-page">${audio.kind ? sectionsHtml(song) : ''}</div>
-        <div class="practice-page">
-    <div class="practice-notes">
-      <div class="practice-notes-head"><span class="field-label">Notes</span></div>
-      <textarea class="song-notes practice-notes-area" data-practice-field="notes"
-        placeholder="Licks, reminders, what to work on…">${esc(song.notes || '')}</textarea>
-      <div class="practice-notes-actions">
-        ${(song.notes || '').match(/\b\d+:\d{2}\b/g)?.slice(0, 8).map((t) =>
-          `<button class="chip small" data-action="practice-note-seek" data-time="${t}">${t}</button>`).join('') || ''}
-      </div>
-    </div>
-        </div>
-      </div>
-      <div class="pager-dots">
-        <button class="pager-dot${!ui.practicePage ? ' on' : ''}" data-action="practice-page" data-page="0" aria-label="Section page"></button>
-        <button class="pager-dot${ui.practicePage ? ' on' : ''}" data-action="practice-page" data-page="1" aria-label="Notes page"></button>
-      </div>
-    </div>
+    ${audio.kind ? sectionsHtml(song) : ''}
     ${audio.kind ? `
     <div class="player-sheet">
     <div class="sheet-time-row"><span class="time-current">0:00</span> / <span class="time-duration">--:--</span></div>

@@ -56,6 +56,16 @@ export function ensureBlocks(sec) {
     if (b.type === 'chords' && !Array.isArray(b.leftover)) b.leftover = [];
     return b;
   });
+  // v199: merge duplicate chords blocks into the first (one row only).
+  const first = sec.blocks.find((b) => b.type === 'chords');
+  if (first) {
+    sec.blocks = sec.blocks.filter((b) => {
+      if (b.type !== 'chords' || b === first) return true;
+      first.chips = [...(first.chips || []), ...(b.chips || [])];
+      first.leftover = [...(first.leftover || []), ...(b.leftover || [])];
+      return false;
+    });
+  }
   return sec.blocks;
 }
 
@@ -213,8 +223,8 @@ function chordsBlockHtml(sec, b, i, opts) {
       <div class="v198-popup-head"><b>${esc(chip.name)}</b>
         <span class="v188-dim">${esc(chipNotes(chip))}</span>
         ${voicingArrows(sec, i, openIdx, chip)}
-        <button class="v198-chip-x" data-action="chord-chip-remove" data-sec="${sec.id}"
-          data-block="${i}" data-chip="${openIdx}" aria-label="Remove ${esc(chip.name)}">✕</button>
+        <button class="v198-chip-x" data-action="chord-chip-close" data-sec="${sec.id}"
+          data-block="${i}" data-chip="${openIdx}" aria-label="Close">✕ Close</button>
       </div>
       <div class="v198-popup-diagram">${chipDiagramHtml(sec, i, openIdx, chip)}</div>
       ${opts.richOpen ? `<button class="v198-edit-fingering" data-action="chord-chip-edit"
@@ -237,16 +247,17 @@ function chordsBlockHtml(sec, b, i, opts) {
         ${voicingArrows(sec, i, ci, chip)}
       </div>`).join('');
     all = `<div class="v198-all">${cells}</div>
-      <p class="v188-dim v198-all-hint">tap a diagram to change its voicing</p>`;
+      <p class="v188-dim v198-all-hint">tap a diagram to change its voicing · tap outside to close</p>`;
   }
   return `<div class="v184-block v198-chords">
     <div class="v184-block-label">Chords</div>
     <div class="v198-chip-row" data-action="chord-preview-all" data-sec="${sec.id}" data-block="${i}"
         title="Tap row to preview all chords">
       ${chipBtns || '<span class="v188-dim">No chords yet</span>'}
+      ${chips.length ? `<button class="v198-preview-btn${previewAll ? ' v198-preview-open' : ''}"
+        data-action="chord-preview-all" data-sec="${sec.id}" data-block="${i}"
+        title="Preview all chords" aria-label="Preview all chords">▦</button>` : ''}
     </div>
-    ${chips.length ? `<button class="v198-preview-btn" data-action="chord-preview-all"
-      data-sec="${sec.id}" data-block="${i}">▦ ${previewAll ? 'hide diagrams' : 'preview all chords'}</button>` : ''}
     ${popup}${all}
     ${(b.leftover || []).length ? `<p class="v198-leftover">${esc(b.leftover.join(' '))}</p>` : ''}
     <form class="v198-add-form" data-sec="${sec.id}" data-block="${i}">
@@ -296,6 +307,11 @@ export function handleChordAction(song, action, el, save, rerender) {
     rerender();
     return true;
   }
+  if (action === 'chord-chip-close') {
+    chipUi.openKey = null;
+    rerender();
+    return true;
+  }
   if (action === 'chord-chip-remove' && chip) {
     block.chips.splice(chipIdx, 1);
     chipUi.openKey = null;
@@ -340,7 +356,11 @@ export function handleChordAddForm(song, form, save, rerender) {
 export function sectionBlocksHtml(sec, opts = {}) {
   const add = opts.add || ['notes', 'lick', 'chords'];
   const blocks = ensureBlocks(sec);
+  const only = opts.only || null;
+  let chordsShown = false;
   let body = blocks.map((b, i) => {
+    if (only && !only.includes(b.type)) return '';
+    if (b.type === 'chords') { if (chordsShown) return ''; chordsShown = true; }
     if (b.type === 'lick') return opts.richOpen ? lickBlockHtml(b, i)
       : lickBlockHtml(b, i).replace(' data-action="lick-open"', '').replace(' role="button"', '');
     if (b.type === 'chords') return chordsBlockHtml(sec, b, i, opts);

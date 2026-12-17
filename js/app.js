@@ -71,7 +71,40 @@ tabs.forEach((tab) => {
   });
 });
 
+let chipLongPressedAt = 0;
+view.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('.v198-chip')) e.preventDefault();
+});
+view.addEventListener('pointerdown', (e) => {
+  const chip = e.target.closest('.v198-chip');
+  if (!chip) return;
+  const timer = setTimeout(() => {
+    chipLongPressedAt = Date.now();
+    if (!confirm(`Remove chord ${chip.textContent.trim()}?`)) return;
+    const btn = document.createElement('button');
+    btn.dataset.action = 'chord-chip-remove';
+    btn.dataset.sec = chip.dataset.sec;
+    btn.dataset.block = chip.dataset.block;
+    btn.dataset.chip = chip.dataset.chip;
+    btn.hidden = true;
+    view.appendChild(btn);
+    btn.click();
+    btn.remove();
+  }, 550);
+  const cancel = () => clearTimeout(timer);
+  chip.addEventListener('pointerup', cancel, { once: true });
+  chip.addEventListener('pointerleave', cancel, { once: true });
+  chip.addEventListener('pointercancel', cancel, { once: true });
+});
+
 view.addEventListener('click', (e) => {
+  // v199: tap outside an open preview-all grid closes it.
+  const openPreview = view.querySelector('.v198-preview-open');
+  if (openPreview && !e.target.closest('.v198-chords')) {
+    openPreview.click();
+    return;
+  }
+  if (e.target.closest('.v198-chip') && Date.now() - chipLongPressedAt < 700) return;
   const el = e.target.closest('[data-action]');
   if (!el) return;
   if (el.dataset.action === 'card-toggle' && e.target.closest('form, input, textarea')) return;

@@ -13,7 +13,7 @@ import {
 } from './practice-state.js';
 import {
   ensureBlocks, syncSecFromBlocks, handleBlockInput,
-  handleChordAction, handleChordAddForm, chordsBlock,
+  handleChordAction, handleChordAddForm, chordsBlock, emptyLick,
 } from './section-blocks.js';
 import {
   getTime, seek, play, pause, applySpeed, effectiveSpeed, el, syncUI, syncTimeUI,
@@ -133,6 +133,16 @@ export function handlePracticeAction(action, elBtn) {
       }
       const input = document.querySelector(`[data-chord-add-input^="${sec.id}-"]`);
       if (input) input.focus();
+    }
+  } else if (action === 'practice-layer') {
+    ui.nowLayer = elBtn.dataset.layer || 'play';
+    refreshSections(song);
+  } else if (action === 'book-add-lick') {
+    const sec = currentSection(song);
+    if (sec) {
+      ensureBlocks(sec).push({ type: 'lick', lick: emptyLick() });
+      save();
+      refreshSections(song);
     }
   } else if (action === 'practice-note-stamp') {
     const stamp = formatTime(getTime());
