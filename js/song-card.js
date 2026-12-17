@@ -408,10 +408,10 @@ function draftVoicings(song, d) {
   return { list, idx: Math.max(0, idx) };
 }
 
-export function chordEditorView(song) {
-  const d = ui.chordEdit.draft;
-  // v215: voicing switch on the right side of the diagram, same in
-  // add and edit; column always present so layout never shifts.
+// v216: grid + voicing column as one unit. Surgical updates
+// (rename / start fret) must re-render BOTH — replacing the grid
+// wrap with the SVG alone wiped the voicing switch after renaming.
+function chordEditorGridHtml(song, d) {
   const { list: voicings, idx: vIdx } = draftVoicings(song, d);
   const multi = voicings.length > 1;
   const voicingHtml = `<div class="v215-voicing-side${multi ? '' : ' dim'}">
@@ -420,6 +420,11 @@ export function chordEditorView(song) {
       <span class="v188-dim">${voicings.length ? `${vIdx + 1}/${voicings.length}` : '–'}${voicings[vIdx] && voicings[vIdx].kind === 'custom' ? ' · yours' : ''}</span>
       <button class="v198-arrow" data-action="chord-editor-voicing" data-dir="1" ${multi ? '' : 'disabled'} aria-label="Next voicing">›</button>
     </div>`;
+  return `${chordEditorSvg(d)}${voicingHtml}`;
+}
+
+export function chordEditorView(song) {
+  const d = ui.chordEdit.draft;
   const candidates = chordCandidates(song, d);
   return `<div class="v188-editor">
     <div class="v188-editor-head">
@@ -436,7 +441,7 @@ export function chordEditorView(song) {
         data-chord-field="startFret" value="${normalizeStartFret(d.startFret)}" maxlength="2" autocomplete="off">
       <span class="v188-dim">tap № pill for barre · tap above string for ○/×</span>
     </div>
-    <div class="v188-chord-grid-wrap v215-grid-row">${chordEditorSvg(d)}${voicingHtml}</div>
+    <div class="v188-chord-grid-wrap v215-grid-row">${chordEditorGridHtml(song, d)}</div>
     <div class="v188-editor-actions">
       ${ui.chordEdit.chipIndex !== null && ui.chordEdit.chipIndex !== undefined ? '<button class="v188-delete" data-action="chord-delete">Delete</button>' : ''}
       <button class="v188-cancel" data-action="chord-close">Cancel</button>
@@ -913,7 +918,7 @@ export function handleChordEditorInput(el, song) {
     const editor = el.closest && el.closest('.v188-editor');
     if (editor) {
       const grid = editor.querySelector('.v188-chord-grid-wrap');
-      if (grid) grid.innerHTML = chordEditorSvg(d);
+      if (grid) grid.innerHTML = song ? chordEditorGridHtml(song, d) : chordEditorSvg(d);
       if (song) {
         const cand = editor.querySelector('[data-chord-candidates]');
         if (cand) cand.innerHTML = chordCandidatesHtml(song, d);
@@ -934,7 +939,7 @@ export function handleChordEditorInput(el, song) {
     const editor = el.closest && el.closest('.v188-editor');
     if (editor) {
       const grid = editor.querySelector('.v188-chord-grid-wrap');
-      if (grid) grid.innerHTML = chordEditorSvg(nd);
+      if (grid) grid.innerHTML = chordEditorGridHtml(song, nd);
       const cand = editor.querySelector('[data-chord-candidates]');
       if (cand) cand.innerHTML = chordCandidatesHtml(song, nd);
       const search = editor.querySelector('[data-chord-search]');

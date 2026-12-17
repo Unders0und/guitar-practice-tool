@@ -467,10 +467,13 @@ export function sectionBlocksHtml(sec, opts = {}) {
   const btn = {
     notes: '<button class="v184-add-block" data-action="book-add-notes">＋ Notes</button>',
     lick: '<button class="v184-add-block lick" data-action="book-add-lick">🎸 ＋ Lick</button>',
-    chords: '<button class="v184-add-block chords" data-action="book-add-chords">＋ Chords</button>',
+    chords: '<button class="v184-add-block chords" data-action="book-add-chords">＋ add chord</button>',
   };
-  if (!opts.displayOnly && add.length) {
-    body += `<div class="v184-add-blocks">${add.map((k) => btn[k]).join('')}</div>`;
+  // v216: ONE add-chord button — when a chords block is shown it
+  // carries ＋ add chord itself, so the add row drops its duplicate.
+  const addBtns = add.filter((k) => !(k === 'chords' && chordsShown));
+  if (!opts.displayOnly && addBtns.length) {
+    body += `<div class="v184-add-blocks">${addBtns.map((k) => btn[k]).join('')}</div>`;
   }
   return body;
 }

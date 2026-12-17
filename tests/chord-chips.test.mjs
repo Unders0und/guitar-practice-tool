@@ -334,3 +334,30 @@ console.log('v204 tap-to-section-note OK');
     'v215: delete only in edit');
   console.log('v215 add/edit unified + voicing side OK');
 }
+
+// v216: ONE add-chord button; voicing switch survives rename.
+{
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const blocks = read('../js/section-blocks.js');
+  assert(!blocks.includes('＋ Chords'), 'v216: no duplicate + Chords button');
+  assert(blocks.includes("k === 'chords' && chordsShown"),
+    'v216: add row drops chords when block carries its own button');
+  const card = read('../js/song-card.js');
+  assert(card.includes('chordEditorGridHtml(song, nd)'),
+    'v216: rename re-renders grid WITH voicing column');
+  assert(!card.includes('grid.innerHTML = chordEditorSvg(nd)'),
+    'v216: rename no longer wipes voicing switch');
+  assert(card.includes('chordEditorGridHtml(song, d)'),
+    'v216: start-fret update keeps voicing column');
+  const { sectionBlocksHtml } = await import('../js/section-blocks.js');
+  const sec = { id: 's1', blocks: [{ type: 'chords', chips: [], leftover: [] }] };
+  const html = sectionBlocksHtml(sec, { richOpen: true, only: ['chords', 'notes'] });
+  assert((html.match(/＋ add chord/g) || []).length === 1,
+    'v216: exactly one add chord button rendered');
+  const sec2 = { id: 's2', blocks: [] };
+  const html2 = sectionBlocksHtml(sec2, { richOpen: true, only: ['chords', 'notes'] });
+  assert((html2.match(/＋ add chord/g) || []).length === 1,
+    'v216: one add chord button when no chords block yet');
+  console.log('v216 single button + voicing survives rename OK');
+}
