@@ -12,7 +12,7 @@ import {
   ensureBlocks, syncSecFromBlocks, emptyLick, emptyChord, lickTabText,
   chordDiagramSvg, sectionBlocksHtml, handleBlockInput,
   handleChordAction, handleChordAddForm, chipUi, fretsToDiagram, chordsBlock,
-  parseClock, sectionsProgressHtml, sectionsListHtml,
+  parseClock, sectionsProgressHtml, sectionsListHtml, normalizeStartFret,
 } from './section-blocks.js';
 import { analyzeChord } from './chord-analyzer.js';
 import { chipVoicings, chipVoicingIndex } from './chord-chips.js';
@@ -240,14 +240,14 @@ function lickEditorView() {
   </div>`;
 }
 
-function chordEditorSvg(d) {
+export function chordEditorSvg(d) {
   const CELL = 40; const HEAD = 48; const LABEL = 18; const NUM_F = 5; // v189 taller head
   const ox = CELL * 2; const oy = HEAD;
   const w = ox + 5 * CELL + 4; const h = HEAD + NUM_F * CELL + LABEL;
   const names = ['E', 'A', 'D', 'G', 'B', 'e'];
   let s = `<svg class="v188-chord-grid" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
   (d.barres || []).forEach((b) => {
-    const x1 = ox + b.fromStr * CELL; const x2 = ox + b.toStr * CELL; const cy = oy + (b.fret - 1) * CELL + CELL / 2;
+    const x1 = ox + b.fromStr * CELL; const x2 = ox + b.toStr * CELL; const cy = oy + (Number(b.fret) - 1) * CELL + CELL / 2;
     s += `<rect x="${x1 - CELL / 2 + 4}" y="${cy - CELL / 2 + 6}" width="${x2 - x1 + CELL - 8}" height="${CELL - 12}" rx="${CELL / 2}" fill="#9060cc"/>`;
   });
   for (let f = 0; f <= NUM_F; f++) {
@@ -258,8 +258,8 @@ function chordEditorSvg(d) {
   }
   for (let f = 0; f < NUM_F; f++) {
     const cy = oy + f * CELL + CELL / 2;
-    const barred = (d.barres || []).some((b) => b.fret === f + 1);
-    s += `<text x="${ox / 2}" y="${cy + 4}" text-anchor="end" font-size="11" fill="${barred ? '#c9a0ff' : '#666'}"${barred ? ' font-weight="bold"' : ''}>${(d.startFret || 1) + f}</text>`;
+    const barred = (d.barres || []).some((b) => Number(b.fret) === f + 1);
+    s += `<text x="${ox / 2}" y="${cy + 4}" text-anchor="end" font-size="11" fill="${barred ? '#c9a0ff' : '#666'}"${barred ? ' font-weight="bold"' : ''}>${normalizeStartFret(d.startFret) + f}</text>`;
     s += `<rect class="v188-hit" x="0" y="${oy + f * CELL + 2}" width="${ox - 6}" height="${CELL - 4}" fill="transparent" data-action="chord-barre" data-fret="${f + 1}"/>`;
   }
   for (let st = 0; st < 6; st++) {
@@ -275,7 +275,7 @@ function chordEditorSvg(d) {
   for (let f = 0; f < NUM_F; f++) {
     for (let st = 0; st < 6; st++) {
       const cx = ox + st * CELL; const cy = oy + f * CELL + CELL / 2;
-      if (d.frets[st] === f + 1) s += `<circle cx="${cx}" cy="${cy}" r="${CELL / 2 - 6}" fill="#c9a0ff"/>`;
+      if (Number(d.frets[st]) === f + 1) s += `<circle cx="${cx}" cy="${cy}" r="${CELL / 2 - 6}" fill="#c9a0ff"/>`;
       s += `<rect class="v188-hit" x="${cx - CELL / 2 + 1}" y="${oy + f * CELL + 1}" width="${CELL - 2}" height="${CELL - 2}" fill="transparent" data-action="chord-dot" data-string="${st}" data-fret="${f + 1}"/>`;
     }
   }
@@ -283,16 +283,16 @@ function chordEditorSvg(d) {
 }
 
 // Editor draft (strings/frets relative to startFret) -> absolute frets.
-function draftFrets(d) {
-  const start = Math.max(1, parseInt(d.startFret, 10) || 1);
+export function draftFrets(d) {
+  const start = normalizeStartFret(d.startFret);
   const frets = Array(6).fill(null);
   (d.strings || []).forEach((v, i) => { if (v === 'o') frets[i] = 0; });
   (d.frets || []).forEach((v, i) => {
-    if (v !== null && v !== undefined) frets[i] = start + v - 1;
+    if (v !== null && v !== undefined) frets[i] = start + Number(v) - 1;
   });
   (d.barres || []).forEach((b) => {
     for (let i = b.fromStr; i <= b.toStr; i++) {
-      if (frets[i] === null) frets[i] = start + b.fret - 1;
+      if (frets[i] === null) frets[i] = start + Number(b.fret) - 1;
     }
   });
   return frets;
@@ -322,6 +322,23 @@ function editorChip(song) {
   return (block && block.chips[edit.chipIndex]) || null;
 }
 
+
+// Oolimo-style: analyzer names the fingering, Andrew picks.
+function chordCandidates(song, d) {
+  return analyzeChord(draftFrets(d), effectiveTuning(song)).candidates.slice(0, 4);
+}
+function chordCandidatesHtml(song, d) {
+  const analysis = analyzeChord(draftFrets(d), effectiveTuning(song));
+  const candidates = analysis.candidates.slice(0, 4);
+  if (!candidates.length) return '';
+  return `<div class="v198-candidates">
+      <span class="v188-dim">sounds like</span>
+      ${candidates.map((c) => `<button class="v198-chip${d.name === c.name ? ' sel' : ''}"
+        data-action="chord-name-pick" data-name="${esc(c.name)}">${esc(c.name)}</button>`).join('')}
+      ${analysis.remarks.length ? `<span class="v188-dim">${esc(analysis.remarks[0])}</span>` : ''}
+    </div>`;
+}
+
 export function chordEditorView(song) {
   const d = ui.chordEdit.draft;
   // v203: voicing switching inside the editor too (fingering grid
@@ -335,15 +352,7 @@ export function chordEditorView(song) {
       <span class="v188-dim">${vIdx + 1}/${voicings.length}${voicings[vIdx] && voicings[vIdx].kind === 'custom' ? ' · yours' : ''}</span>
       <button class="v198-arrow" data-action="chord-editor-voicing" data-dir="1" aria-label="Next voicing">›</button>
     </div>` : '';
-  // Oolimo-style: analyzer names the fingering, Andrew picks.
-  const analysis = analyzeChord(draftFrets(d), effectiveTuning(song));
-  const candidates = analysis.candidates.slice(0, 4);
-  const candidateHtml = candidates.length ? `<div class="v198-candidates">
-      <span class="v188-dim">sounds like</span>
-      ${candidates.map((c) => `<button class="v198-chip${d.name === c.name ? ' sel' : ''}"
-        data-action="chord-name-pick" data-name="${esc(c.name)}">${esc(c.name)}</button>`).join('')}
-      ${analysis.remarks.length ? `<span class="v188-dim">${esc(analysis.remarks[0])}</span>` : ''}
-    </div>` : '';
+  const candidates = chordCandidates(song, d);
   return `<div class="v188-editor">
     <div class="v188-editor-head">
       <input class="text-input v188-name-input" type="text"
@@ -351,12 +360,12 @@ export function chordEditorView(song) {
         data-chord-field="name" value="${esc(d.name)}" autocomplete="off">
       <button class="v184-book-close" data-action="chord-close" aria-label="Close chord editor">✕</button>
     </div>
-    ${candidateHtml}
+    <div data-chord-candidates>${chordCandidatesHtml(song, d)}</div>
     ${voicingHtml}
     <div class="v188-editor-row">
       <label class="v188-dim">Start fret:</label>
       <input class="text-input v188-start-fret" type="text" inputmode="numeric"
-        data-chord-field="startFret" value="${esc(d.startFret || 1)}" autocomplete="off">
+        data-chord-field="startFret" value="${normalizeStartFret(d.startFret)}" maxlength="2" autocomplete="off">
       <span class="v188-dim">tap fret № for barre · tap above string for ○/×</span>
     </div>
     <div class="v188-chord-grid-wrap">${chordEditorSvg(d)}</div>
@@ -762,9 +771,39 @@ export function handleChordEditorAction(song, action, el, rerender) {
   return true;
 }
 
-export function handleChordEditorInput(el) {
-  if (el.dataset && el.dataset.chordField && ui.chordEdit) {
-    ui.chordEdit.draft[el.dataset.chordField] = el.value;
+export function handleChordEditorInput(el, song) {
+  if (!(el.dataset && el.dataset.chordField && ui.chordEdit)) return false;
+  const d = ui.chordEdit.draft;
+  if (el.dataset.chordField === 'startFret') {
+    // v208: numeric + applied immediately. Surgical DOM update of
+    // grid + analyzer candidates only, so the input keeps focus
+    // while typing (full rerender would drop it / reload player).
+    const clean = String(el.value).replace(/[^0-9]/g, '').slice(0, 2);
+    if (el.value !== clean) el.value = clean;
+    d.startFret = normalizeStartFret(clean);
+    const editor = el.closest && el.closest('.v188-editor');
+    if (editor) {
+      const grid = editor.querySelector('.v188-chord-grid-wrap');
+      if (grid) grid.innerHTML = chordEditorSvg(d);
+      if (song) {
+        const cand = editor.querySelector('[data-chord-candidates]');
+        if (cand) cand.innerHTML = chordCandidatesHtml(song, d);
+        const nameInput = editor.querySelector('[data-chord-field="name"]');
+        const top = chordCandidates(song, d)[0];
+        if (nameInput) nameInput.placeholder = top ? top.name : 'Chord name…';
+      }
+    }
+    return true;
+  }
+  d[el.dataset.chordField] = el.value;
+  return true;
+}
+
+// Blur/change: show the normalized number actually in effect.
+export function handleChordEditorChange(el) {
+  if (el.dataset && el.dataset.chordField === 'startFret' && ui.chordEdit) {
+    ui.chordEdit.draft.startFret = normalizeStartFret(el.value);
+    el.value = String(ui.chordEdit.draft.startFret);
     return true;
   }
   return false;
@@ -1005,10 +1044,7 @@ export function handleCardInput(el, rerender) {
       ui.lickEdit.draft[el.dataset.lickField] = el.value;
       return true;
     }
-    if (song && el.dataset && el.dataset.chordField && ui.chordEdit) {
-      ui.chordEdit.draft[el.dataset.chordField] = el.value;
-      return true;
-    }
+    if (song && handleChordEditorInput(el, song)) return true;
     if (handleBlockInput(song, el, save)) return true;
     if (song && el.dataset && el.dataset.section) {
       const sec = song.sections.find((x) => x.id === el.dataset.section);
@@ -1038,6 +1074,7 @@ export function handleCardChange(el, rerender) {
   if (v.type !== 'song') return;
   const song = songById(v.songId);
   if (!song) return;
+  if (handleChordEditorChange(el)) return;
 
   if (el.dataset.lickTuning !== undefined && ui.lickEdit) {
     if (el.value === 'custom') {

@@ -16,7 +16,7 @@ import {
   handleChordAction, handleChordAddForm, chordsBlock, emptyLick, chipUi,
 } from './section-blocks.js';
 import {
-  openChordEditor, closeChordEditor, handleChordEditorAction, handleChordEditorInput,
+  openChordEditor, closeChordEditor, handleChordEditorAction, handleChordEditorInput, handleChordEditorChange,
 } from './song-card.js';
 import {
   getTime, seek, play, pause, applySpeed, effectiveSpeed, el, syncUI, syncTimeUI,
@@ -474,7 +474,7 @@ export function getPracticePlayback() {
 }
 
 export function handlePracticeInput(target) {
-  if (handleChordEditorInput(target)) return;
+  if (handleChordEditorInput(target, currentSong())) return;
   if (target.dataset && target.dataset.blockSection) {
     handleBlockInput(currentSong(), target, save);
     return;
@@ -498,6 +498,7 @@ export function handlePracticeInput(target) {
 }
 
 export async function handlePracticeChange(target) {
+  if (handleChordEditorChange(target)) return;
   if (!target.classList.contains('practice-file')) return;
   const song = currentSong();
   const file = target.files && target.files[0];

@@ -156,3 +156,37 @@ console.log('v204 tap-to-section-note OK');
   assert.equal((rows.match(/delete-section/g) || []).length, 2, 'v207: delete per row');
   console.log('v207 picker drag/delete/size OK');
 }
+
+// v208: start fret numeric + immediate. "6" must label 6,7,8,9,10
+// (not 60,61,62,63), draft frets offset numerically, input handler
+// re-renders grid/candidates in place without a fingering edit.
+{
+  const { normalizeStartFret } = await import('../js/section-blocks.js');
+  const { chordEditorSvg, draftFrets, handleChordEditorInput } = await import('../js/song-card.js');
+  const { ui } = await import('../js/library-ui.js');
+  assert.equal(normalizeStartFret('6'), 6);
+  assert.equal(normalizeStartFret(''), 1);
+  assert.equal(normalizeStartFret('99'), 24);
+  const draft = { name: '', startFret: '6', strings: Array(6).fill(null),
+    frets: [1, null, null, null, null, null], barres: [{ fret: '1', fromStr: 0, toStr: 5 }] };
+  const svg = chordEditorSvg(draft);
+  for (const n of [6, 7, 8, 9, 10]) assert(svg.includes(`>${n}</text>`), `v208: label ${n}`);
+  assert(!svg.includes('>60</text>') && !svg.includes('>61</text>'), 'v208: no 60/61 concat labels');
+  assert.deepEqual(draftFrets(draft), [6, 6, 6, 6, 6, 6], 'v208: numeric offset incl. string barre fret');
+  // Immediate apply: simulate typing 6 into the field.
+  ui.chordEdit = { secId: 's1', blockIndex: 0, chipIndex: null,
+    draft: { name: '', startFret: 1, strings: Array(6).fill(null),
+      frets: [1, 3, 3, 2, 1, 1], barres: [] } };
+  const grid = { innerHTML: '' }; const cand = { innerHTML: '' };
+  const nameInput = { placeholder: '' };
+  const editor = { querySelector: (sel) => sel.includes('grid') ? grid
+    : sel.includes('candidates') ? cand : nameInput };
+  const input = { dataset: { chordField: 'startFret' }, value: '6', closest: () => editor };
+  assert.equal(handleChordEditorInput(input, { sections: [] }), true);
+  assert.equal(ui.chordEdit.draft.startFret, 6, 'v208: stored as number');
+  assert(grid.innerHTML.includes('>6</text>') && grid.innerHTML.includes('>9</text>'),
+    'v208: grid re-rendered immediately on input');
+  assert(cand.innerHTML.includes('sounds like'), 'v208: analyzer re-ran immediately');
+  ui.chordEdit = null;
+  console.log('v208 start-fret numeric/immediate OK');
+}

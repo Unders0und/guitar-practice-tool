@@ -14,20 +14,27 @@ import {
 } from './chord-chips.js';
 import { analyzeChord } from './chord-analyzer.js';
 
+// v208: start fret is always a number (clamped 1..24). Input fields
+// hand us strings; "6" + 1 === "61" was the 60/61/62 label bug.
+export function normalizeStartFret(v) {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? Math.min(24, Math.max(1, n)) : 1;
+}
+
 // Old chord-diagram block -> chip with that fingering as custom voicing.
 function chipFromDiagram(chord) {
-  const start = Math.max(1, chord.startFret || 1);
+  const start = normalizeStartFret(chord.startFret);
   const frets = Array(6).fill(null);
   (chord.strings || []).forEach((v, i) => {
     if (v === 'o') frets[i] = 0;
     else if (v === 'x') frets[i] = null;
   });
   (chord.frets || []).forEach((v, i) => {
-    if (v !== null && v !== undefined) frets[i] = start + v - 1;
+    if (v !== null && v !== undefined) frets[i] = start + Number(v) - 1;
   });
   (chord.barres || []).forEach((b) => {
     for (let i = b.fromStr; i <= b.toStr; i++) {
-      if (frets[i] === null) frets[i] = start + b.fret - 1;
+      if (frets[i] === null) frets[i] = start + Number(b.fret) - 1;
     }
   });
   return { name: chord.name || '?', voicing: { frets, custom: true } };
@@ -124,7 +131,7 @@ export function chordDiagramSvg(chord, mini = false) {
   // NOW PLAYING bottom half. Big diagram stays editing/fullscreen.
   const tiny = mini === 'tiny';
   const CELL = tiny ? 10 : mini ? 14 : 20; const HEAD = tiny ? 12 : mini ? 16 : 22;
-  const NUM_F = Math.max(5, ...(chord.frets || []).filter((v) => v != null), 5);
+  const NUM_F = Math.max(5, ...(chord.frets || []).filter((v) => v != null).map(Number), 5);
   const w = 6 * CELL + (mini ? 8 : 16); const h = HEAD + NUM_F * CELL + (tiny ? 4 : mini ? 8 : 14);
   const ox = mini ? 4 : 8; const oy = HEAD;
   let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">`;
@@ -137,16 +144,17 @@ export function chordDiagramSvg(chord, mini = false) {
     else if (v === 'x') s += `<line x1="${cx - r}" y1="${cy - r}" x2="${cx + r}" y2="${cy + r}" stroke="#666" stroke-width="1.5"/><line x1="${cx + r}" y1="${cy - r}" x2="${cx - r}" y2="${cy + r}" stroke="#666" stroke-width="1.5"/>`;
   }
   (chord.barres || []).forEach((b) => {
-    const x1 = ox + b.fromStr * CELL; const x2 = ox + b.toStr * CELL; const cy = oy + (b.fret - 1) * CELL + CELL / 2;
+    const x1 = ox + b.fromStr * CELL; const x2 = ox + b.toStr * CELL; const cy = oy + (Number(b.fret) - 1) * CELL + CELL / 2;
     s += `<rect x="${x1 - CELL / 2 + 2}" y="${cy - CELL / 2 + 3}" width="${x2 - x1 + CELL - 4}" height="${CELL - 6}" rx="${CELL / 2}" fill="#9060cc"/>`;
   });
   for (let st = 0; st < 6; st++) {
-    const f = (chord.frets || [])[st];
+    const f = Number((chord.frets || [])[st]);
     if (f !== null && f !== undefined && f >= 1 && f <= NUM_F) {
       s += `<circle cx="${ox + st * CELL}" cy="${oy + (f - 1) * CELL + CELL / 2}" r="${tiny ? 3.5 : mini ? 4 : 7}" fill="#c9a0ff"/>`;
     }
   }
-  if ((chord.startFret || 1) > 1 && !mini) s += `<text x="${ox - 4}" y="${oy + CELL / 2 + 4}" text-anchor="end" font-size="9" fill="#888">${chord.startFret}fr</text>`;
+  const startFret = normalizeStartFret(chord.startFret);
+  if (startFret > 1 && !mini) s += `<text x="${ox - 4}" y="${oy + CELL / 2 + 4}" text-anchor="end" font-size="9" fill="#888">${startFret}fr</text>`;
   return `${s}</svg>`;
 }
 
