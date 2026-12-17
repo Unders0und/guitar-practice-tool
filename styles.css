@@ -1069,3 +1069,8 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .v219-gap-panel { display: grid; gap: 8px; }
 .v219-gap-make { flex: none; }
 .current-section { touch-action: pan-y; }
+
+/* v220: whole NOW PLAYING card swipeable — every descendant lets
+   horizontal moves reach the swipe handler while vertical page
+   scroll stays native. */
+.current-section, .current-section * { touch-action: pan-y; }

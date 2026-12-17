@@ -470,20 +470,37 @@ function wirePracticeSectionDrag(root) {
       e.preventDefault();
     }
   }, true);
-  // v219: swipe NOW PLAYING left/right = next/previous timeline
-  // entry, unmapped gaps included in the order. Horizontal only;
-  // chord strip/buttons/inputs keep their own gestures.
+  // v219/v220: swipe NOW PLAYING left/right = next/previous
+  // timeline entry, unmapped gaps included. The WHOLE card is the
+  // swipe surface — chords, notes, chips, buttons included
+  // (Andrew: empty-only area was too small). Taps still work:
+  // navigation needs a quick horizontal move past the threshold,
+  // and the click after a swipe is suppressed above. Vertical
+  // moves lock out (page scroll wins, touch-action: pan-y), and a
+  // first move after a long press belongs to diagram drag-reorder.
   let swipe = null;
   root.addEventListener('pointerdown', (e) => {
     const box = e.target.closest && e.target.closest('.current-section');
-    if (!box || e.target.closest('button, input, textarea, select, a, .v203-strip, .v198-chip-row')) return;
-    swipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (!box || e.target.closest('input, textarea, select, [contenteditable]')) return;
+    swipe = { x: e.clientX, y: e.clientY, id: e.pointerId,
+      t: Date.now(), locked: null,
+      diag: !!e.target.closest('.v203-cell, .v198-all-cell') };
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!swipe || e.pointerId !== swipe.id || swipe.locked) return;
+    const dx = e.clientX - swipe.x; const dy = e.clientY - swipe.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+    if (swipe.diag && Date.now() - swipe.t > 320) { swipe = null; return; }
+    if (Math.abs(dx) > Math.abs(dy) * 1.4) swipe.locked = 'h';
+    else if (Math.abs(dy) > Math.abs(dx)) swipe = null; // vertical scroll
   });
   root.addEventListener('pointerup', (e) => {
     if (!swipe || e.pointerId !== swipe.id) return;
     const dx = e.clientX - swipe.x; const dy = e.clientY - swipe.y;
+    const locked = swipe.locked;
     swipe = null;
-    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    if (locked !== 'h' && Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    if (Math.abs(dx) < 48) return;
     const song = currentSong();
     if (!song) return;
     const entries = timelineEntries(song, getDuration() || undefined);
@@ -496,9 +513,11 @@ function wirePracticeSectionDrag(root) {
     if (!target) return;
     swipeSuppressUntil = Date.now() + 600;
     const p = practiceOf(song);
+    // v220: swipe preserves loop state — on stays on (new span
+    // loops), off stays off (plain jump, A/B ready if toggled).
     persistPractice(song, { ...p, a: target.startSec,
       b: target.endSec != null && target.endSec > target.startSec ? target.endSec : null,
-      loop: true });
+      loop: !!p.loop });
     buzz(12);
     const wasPlaying = player.playing;
     seek(target.startSec);

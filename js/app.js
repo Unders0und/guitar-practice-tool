@@ -135,9 +135,12 @@ view.addEventListener('pointermove', (e) => {
   const dy = e.clientY - diagDrag.startY;
   if (diagDrag.mode === 'pending') {
     if (Math.abs(dx) > 8 && Math.abs(dx) >= Math.abs(dy)) {
-      // Quick swipe = scroll the strip, not a reorder.
+      // Quick swipe = scroll the strip, not a reorder — except in
+      // NOW PLAYING (v220), where the whole card swipe navigates
+      // sections; long-press drag-reorder still works there.
       clearTimeout(diagDrag.timer);
-      diagDrag.mode = diagDrag.strip ? 'scroll' : 'dead';
+      diagDrag.mode = diagDrag.strip
+        && !diagDrag.strip.closest('.current-section') ? 'scroll' : 'dead';
     } else if (Math.abs(dy) > 12) {
       clearTimeout(diagDrag.timer);
       diagDrag.mode = 'dead'; // vertical page scroll
@@ -339,7 +342,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=219')
+  navigator.serviceWorker.register('sw.js?v=220')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }
