@@ -120,16 +120,19 @@ function lickBlockHtml(b, i) {
 
 // Chord diagram SVG (old renderChordDiagramHTML). strings[0]=low E.
 export function chordDiagramSvg(chord, mini = false) {
-  const CELL = mini ? 14 : 20; const HEAD = mini ? 16 : 22;
+  // v202: 'tiny' = even smaller than preview-all mini, for the
+  // NOW PLAYING bottom half. Big diagram stays editing/fullscreen.
+  const tiny = mini === 'tiny';
+  const CELL = tiny ? 10 : mini ? 14 : 20; const HEAD = tiny ? 12 : mini ? 16 : 22;
   const NUM_F = Math.max(5, ...(chord.frets || []).filter((v) => v != null), 5);
-  const w = 6 * CELL + (mini ? 8 : 16); const h = HEAD + NUM_F * CELL + (mini ? 8 : 14);
+  const w = 6 * CELL + (mini ? 8 : 16); const h = HEAD + NUM_F * CELL + (tiny ? 4 : mini ? 8 : 14);
   const ox = mini ? 4 : 8; const oy = HEAD;
   let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">`;
   s += `<line x1="${ox}" y1="${oy}" x2="${ox + 5 * CELL}" y2="${oy}" stroke="#888" stroke-width="${mini ? 2 : 3}"/>`;
   for (let f = 1; f <= NUM_F; f++) s += `<line x1="${ox}" y1="${oy + f * CELL}" x2="${ox + 5 * CELL}" y2="${oy + f * CELL}" stroke="#2a2a2a"/>`;
   for (let st = 0; st < 6; st++) s += `<line x1="${ox + st * CELL}" y1="${oy}" x2="${ox + st * CELL}" y2="${oy + NUM_F * CELL}" stroke="#333" stroke-width="1.2"/>`;
   for (let st = 0; st < 6; st++) {
-    const v = (chord.strings || [])[st]; const cx = ox + st * CELL; const cy = oy - HEAD / 2; const r = mini ? 4 : 6;
+    const v = (chord.strings || [])[st]; const cx = ox + st * CELL; const cy = oy - HEAD / 2; const r = tiny ? 3 : mini ? 4 : 6;
     if (v === 'o') s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#aaa" stroke-width="1.5"/>`;
     else if (v === 'x') s += `<line x1="${cx - r}" y1="${cy - r}" x2="${cx + r}" y2="${cy + r}" stroke="#666" stroke-width="1.5"/><line x1="${cx + r}" y1="${cy - r}" x2="${cx - r}" y2="${cy + r}" stroke="#666" stroke-width="1.5"/>`;
   }
@@ -140,7 +143,7 @@ export function chordDiagramSvg(chord, mini = false) {
   for (let st = 0; st < 6; st++) {
     const f = (chord.frets || [])[st];
     if (f !== null && f !== undefined && f >= 1 && f <= NUM_F) {
-      s += `<circle cx="${ox + st * CELL}" cy="${oy + (f - 1) * CELL + CELL / 2}" r="${mini ? 4 : 7}" fill="#c9a0ff"/>`;
+      s += `<circle cx="${ox + st * CELL}" cy="${oy + (f - 1) * CELL + CELL / 2}" r="${tiny ? 3.5 : mini ? 4 : 7}" fill="#c9a0ff"/>`;
     }
   }
   if ((chord.startFret || 1) > 1 && !mini) s += `<text x="${ox - 4}" y="${oy + CELL / 2 + 4}" text-anchor="end" font-size="9" fill="#888">${chord.startFret}fr</text>`;
@@ -208,6 +211,13 @@ function voicingArrows(sec, blockIdx, chipIdx, chip) {
   </span>`;
 }
 
+function voicingLabel(chip) {
+  const list = chipVoicings(chip);
+  if (!list.length) return '';
+  const idx = chipVoicingIndex(chip);
+  return `voicing ${idx + 1}/${list.length}${list[idx] && list[idx].kind === 'custom' ? ' · yours' : ''}`;
+}
+
 function chordsBlockHtml(sec, b, i, opts) {
   const chips = b.chips || [];
   const key = blockKey(sec, i);
@@ -219,17 +229,31 @@ function chordsBlockHtml(sec, b, i, opts) {
   let popup = '';
   if (openIdx !== null && chips[openIdx]) {
     const chip = chips[openIdx];
-    popup = `<div class="v198-popup">
-      <div class="v198-popup-head"><b>${esc(chip.name)}</b>
-        <span class="v188-dim">${esc(chipNotes(chip))}</span>
-        ${voicingArrows(sec, i, openIdx, chip)}
-        <button class="v198-chip-x" data-action="chord-chip-close" data-sec="${sec.id}"
-          data-block="${i}" data-chip="${openIdx}" aria-label="Close">✕ Close</button>
-      </div>
-      <div class="v198-popup-diagram">${chipDiagramHtml(sec, i, openIdx, chip)}</div>
-      ${opts.richOpen ? `<button class="v198-edit-fingering" data-action="chord-chip-edit"
-        data-sec="${sec.id}" data-block="${i}" data-chip="${openIdx}">✎ edit fingering</button>` : ''}
-    </div>`;
+    if (opts.displayOnly) {
+      // v202 NOW PLAYING bottom half: small diagram + info beside it.
+      // Display only — NO voicing switching here (card/fullscreen only).
+      popup = `<div class="v202-bottom">
+        <div class="v202-bottom-diagram">${chipDiagramHtml(sec, i, openIdx, chip, 'tiny')}</div>
+        <div class="v202-bottom-info">
+          <div><b>${esc(chip.name)}</b> <span class="v188-dim">${esc(chipNotes(chip))}</span></div>
+          <div class="v188-dim">${esc(voicingLabel(chip))}</div>
+          <button class="v202-close" data-action="chord-chip-close" data-sec="${sec.id}"
+            data-block="${i}" data-chip="${openIdx}" aria-label="Close">✕</button>
+        </div>
+      </div>`;
+    } else {
+      popup = `<div class="v198-popup">
+        <div class="v198-popup-head"><b>${esc(chip.name)}</b>
+          <span class="v188-dim">${esc(chipNotes(chip))}</span>
+          ${voicingArrows(sec, i, openIdx, chip)}
+          <button class="v198-chip-x" data-action="chord-chip-close" data-sec="${sec.id}"
+            data-block="${i}" data-chip="${openIdx}" aria-label="Close">✕ Close</button>
+        </div>
+        <div class="v198-popup-diagram">${chipDiagramHtml(sec, i, openIdx, chip)}</div>
+        ${opts.richOpen ? `<button class="v198-edit-fingering" data-action="chord-chip-edit"
+          data-sec="${sec.id}" data-block="${i}" data-chip="${openIdx}">✎ edit fingering</button>` : ''}
+      </div>`;
+    }
   }
   let all = '';
   if (previewAll && chips.length) {
@@ -239,18 +263,27 @@ function chordsBlockHtml(sec, b, i, opts) {
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
-    }).map(({ chip, ci }) => `<div class="v198-all-cell">
-        <b>${esc(chip.name)}</b>
-        <button class="v198-all-diagram" data-action="chord-voicing" data-dir="1"
-          data-sec="${sec.id}" data-block="${i}" data-chip="${ci}"
-          title="Tap to change voicing">${chipDiagramHtml(sec, i, ci, chip, true)}</button>
-        ${voicingArrows(sec, i, ci, chip)}
-      </div>`).join('');
+    }).map(({ chip, ci }) => opts.displayOnly
+      ? `<div class="v198-all-cell">
+          <b>${esc(chip.name)}</b>
+          <button class="v198-all-diagram" data-action="chord-chip"
+            data-sec="${sec.id}" data-block="${i}" data-chip="${ci}"
+            title="Show chord">${chipDiagramHtml(sec, i, ci, chip, true)}</button>
+        </div>`
+      : `<div class="v198-all-cell">
+          <b>${esc(chip.name)}</b>
+          <button class="v198-all-diagram" data-action="chord-voicing" data-dir="1"
+            data-sec="${sec.id}" data-block="${i}" data-chip="${ci}"
+            title="Tap to change voicing">${chipDiagramHtml(sec, i, ci, chip, true)}</button>
+          ${voicingArrows(sec, i, ci, chip)}
+        </div>`).join('');
     all = `<div class="v198-all">${cells}</div>
-      <p class="v188-dim v198-all-hint">tap a diagram to change its voicing · tap outside to close</p>`;
+      <p class="v188-dim v198-all-hint">${opts.displayOnly
+        ? 'tap outside to close'
+        : 'tap a diagram to change its voicing · tap outside to close'}</p>`;
   }
   return `<div class="v184-block v198-chords">
-    <div class="v184-block-label">Chords</div>
+    ${opts.displayOnly ? '' : '<div class="v184-block-label">Chords</div>'}
     <div class="v198-chip-row" data-action="chord-preview-all" data-sec="${sec.id}" data-block="${i}"
         title="Tap row to preview all chords">
       ${chipBtns || '<span class="v188-dim">No chords yet</span>'}
@@ -372,7 +405,6 @@ export function sectionBlocksHtml(sec, opts = {}) {
     if (opts.displayOnly) {
       if (!(b.text || '').trim()) return '';
       return `<div class="v184-block">
-        <div class="v184-block-label">Notes</div>
         <p class="v201-notes-text">${esc(b.text)}</p>
       </div>`;
     }

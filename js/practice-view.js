@@ -194,10 +194,13 @@ function sectionsHtml(song) {
   }
   // v201: whole small box taps through to fullscreen section notes;
   // inner chips/buttons keep their own actions (closest data-action).
+  // v202 top half: type beside the section name, e.g. "Test (chords)".
+  const hasChips = cur && ensureBlocks(cur).some((b) => b.type === 'chords' && (b.chips || []).length);
+  const typeLabel = { play: hasChips ? 'chords' : 'notes', licks: 'licks', notes: 'notes', song: 'song' }[layer];
   const curHtml = `<div class="current-section" data-action="practice-section-notes-open"
       title="Tap to open section notes">
       <div class="current-section-head">
-        <span class="current-section-name">${cur ? `${esc(cur.name || 'Section')} ♪` : 'Now playing'}</span>
+        <span class="current-section-name">${cur ? `${esc(cur.name || 'Section')} <span class="v202-type">(${typeLabel})</span>` : 'Now playing'}</span>
         <span class="current-section-time">${cur ? `${esc(cur.start || '--:--')} – ${esc(cur.end || '--:--')} ↻` : ''}</span>
       </div>
       ${layerHtml}
