@@ -11,7 +11,9 @@ import { ui, esc, buzz } from './library-ui.js';
 import {
   ensureBlocks, syncSecFromBlocks, emptyLick, emptyChord, lickTabText,
   chordDiagramSvg, sectionBlocksHtml, handleBlockInput,
+  handleChordAction, handleChordAddForm, chipUi, fretsToDiagram, chordsBlock,
 } from './section-blocks.js';
+import { analyzeChord } from './chord-analyzer.js';
 
 // --- Song card ---
 
@@ -206,7 +208,7 @@ function progressBar(song) {
 function sectionHasContent(sec) {
   if (Array.isArray(sec.blocks)) return sec.blocks.some((b) => (b.text || '').trim()
     || (b.type === 'lick' && b.lick && (b.lick.beats || []).some((row) => row.some((v) => v !== null && v !== '')))
-    || (b.type === 'chord' && b.chord));
+    || (b.type === 'chords' && ((b.chips || []).length || (b.leftover || []).length)));
   return Boolean((sec.note || sec.notes || '').trim() || (sec.chords || '').trim());
 }
 
@@ -304,36 +306,6 @@ function lickEditorView() {
   </div>`;
 }
 
-function songChords(song) {
-  const out = [];
-  (song.sections || []).forEach((sec) => (sec.blocks || []).forEach((b) => {
-    if (b.type === 'chord' && b.chord) out.push(b.chord);
-  }));
-  return Object.values(Object.fromEntries(out.map((c) => [c.name, c])));
-}
-
-function chordPickerView(song) {
-  if (!Array.isArray(state.chordLibrary)) state.chordLibrary = [];
-  const q = ui.chordQuery.toLowerCase();
-  const match = (c) => !q || (c.name || '').toLowerCase().includes(q);
-  const row = (chord, source) => `<div class="v188-picker-row" data-action="chord-pick"
-      data-source="${source}" data-name="${esc(chord.name)}" role="button">
-      ${chordDiagramSvg(chord, true)}<span class="v188-chord-name">${esc(chord.name || '?')}</span></div>`;
-  const used = songChords(song).filter(match);
-  const lib = state.chordLibrary.filter(match);
-  return `<div class="v188-editor">
-    <div class="v188-editor-head"><span class="v188-editor-title">𝄖 Add chord</span>
-      <button class="v184-book-close" data-action="chord-picker-close" aria-label="Close chord picker">✕</button></div>
-    <input class="text-input v188-chord-search" type="text" placeholder="Search chords…"
-      data-chord-search value="${esc(ui.chordQuery)}" autocomplete="off">
-    <div class="v188-picker-row create" data-action="chord-create" role="button">
-      <span class="v188-chord-name">＋ Create new chord…</span></div>
-    ${used.length ? `<div class="v188-picker-hdr">Used in this song</div>${used.map((c) => row(c, 'song')).join('')}` : ''}
-    ${lib.length ? `<div class="v188-picker-hdr">My Library</div>${lib.map((c) => row(c, 'library')).join('')}` : ''}
-    ${!used.length && !lib.length && q ? '<p class="empty-line small">No chords match.</p>' : ''}
-  </div>`;
-}
-
 function chordEditorSvg(d) {
   const CELL = 40; const HEAD = 48; const LABEL = 18; const NUM_F = 5; // v189 taller head
   const ox = CELL * 2; const oy = HEAD;
@@ -376,14 +348,41 @@ function chordEditorSvg(d) {
   return `${s}</svg>`;
 }
 
-function chordEditorView() {
+// Editor draft (strings/frets relative to startFret) -> absolute frets.
+function draftFrets(d) {
+  const start = Math.max(1, parseInt(d.startFret, 10) || 1);
+  const frets = Array(6).fill(null);
+  (d.strings || []).forEach((v, i) => { if (v === 'o') frets[i] = 0; });
+  (d.frets || []).forEach((v, i) => {
+    if (v !== null && v !== undefined) frets[i] = start + v - 1;
+  });
+  (d.barres || []).forEach((b) => {
+    for (let i = b.fromStr; i <= b.toStr; i++) {
+      if (frets[i] === null) frets[i] = start + b.fret - 1;
+    }
+  });
+  return frets;
+}
+
+function chordEditorView(song) {
   const d = ui.chordEdit.draft;
+  // Oolimo-style: analyzer names the fingering, Andrew picks.
+  const analysis = analyzeChord(draftFrets(d), effectiveTuning(song));
+  const candidates = analysis.candidates.slice(0, 4);
+  const candidateHtml = candidates.length ? `<div class="v198-candidates">
+      <span class="v188-dim">sounds like</span>
+      ${candidates.map((c) => `<button class="v198-chip${d.name === c.name ? ' sel' : ''}"
+        data-action="chord-name-pick" data-name="${esc(c.name)}">${esc(c.name)}</button>`).join('')}
+      ${analysis.remarks.length ? `<span class="v188-dim">${esc(analysis.remarks[0])}</span>` : ''}
+    </div>` : '';
   return `<div class="v188-editor">
     <div class="v188-editor-head">
-      <input class="text-input v188-name-input" type="text" placeholder="Chord name…"
+      <input class="text-input v188-name-input" type="text"
+        placeholder="${candidates.length ? esc(candidates[0].name) : 'Chord name…'}"
         data-chord-field="name" value="${esc(d.name)}" autocomplete="off">
       <button class="v184-book-close" data-action="chord-close" aria-label="Close chord editor">✕</button>
     </div>
+    ${candidateHtml}
     <div class="v188-editor-row">
       <label class="v188-dim">Start fret:</label>
       <input class="text-input v188-start-fret" type="text" inputmode="numeric"
@@ -392,7 +391,7 @@ function chordEditorView() {
     </div>
     <div class="v188-chord-grid-wrap">${chordEditorSvg(d)}</div>
     <div class="v188-editor-actions">
-      ${ui.chordEdit.blockIndex !== null ? '<button class="v188-delete" data-action="chord-delete">Delete</button>' : ''}
+      ${ui.chordEdit.chipIndex !== null && ui.chordEdit.chipIndex !== undefined ? '<button class="v188-delete" data-action="chord-delete">Delete</button>' : ''}
       <button class="v188-cancel" data-action="chord-close">Cancel</button>
       <button class="accent-btn v188-save" data-action="chord-save">Save</button>
     </div>
@@ -436,7 +435,7 @@ export function resetCardUi() {
   ui.sectionEdit = false;
   ui.bookPage = null;
   ui.deleteConfirm = false;
-  ui.lickEdit = null; ui.chordEdit = null; ui.chordPicker = false; ui.chordQuery = '';
+  ui.lickEdit = null; ui.chordEdit = null;
   ui.tuningsOpen = false; ui.tuningsError = '';
 }
 
@@ -468,9 +467,7 @@ export function songView(songId, from) {
   if (ui.lickEdit) {
     body = lickEditorView();
   } else if (ui.chordEdit) {
-    body = chordEditorView();
-  } else if (ui.chordPicker) {
-    body = chordPickerView(song);
+    body = chordEditorView(song);
   } else if (ui.bookPage != null) {
     body = bookView(song);
   } else {
@@ -702,7 +699,26 @@ export function handleCardAction(action, el, rerender) {
   const v = ui.view;
   const song = songById(v.songId);
   if (!song) return;
-  if (action === 'set-earcopy') {
+  const chordResult = handleChordAction(song, action, el, save, rerender);
+  if (chordResult === true) return;
+  if (chordResult === 'create' || chordResult === 'edit') {
+    const t = chipUi.createTarget;
+    const sec = song.sections.find((x) => x.id === t.secId);
+    const block = sec && ensureBlocks(sec)[t.blockIndex];
+    const chip = block && t.chipIndex !== null ? block.chips[t.chipIndex] : null;
+    const draft = chip && chip.voicing && chip.voicing.frets
+      ? { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets) }
+      : emptyChord();
+    if (chip) draft.name = chip.name;
+    ui.chordEdit = { ...t, draft };
+    rerender();
+    return;
+  }
+  if (action === 'chord-name-pick' && ui.chordEdit) {
+    ui.chordEdit.draft.name = el.dataset.name;
+    buzz(10);
+    rerender();
+  } else if (action === 'set-earcopy') {
     updateSong(song.id, { earCopy: el.dataset.value });
     buzz(10);
     rerender();
@@ -799,15 +815,26 @@ export function handleCardAction(action, el, rerender) {
       ui.bookPage += 1;
       rerender();
     }
-  } else if (action === 'book-add-notes' || action === 'book-add-chords') {
+  } else if (action === 'book-add-notes') {
     const sec = song.sections[ui.bookPage - 1];
     if (sec) {
-      ensureBlocks(sec).push({ type: action === 'book-add-chords' ? 'chords' : 'notes', text: '' });
+      ensureBlocks(sec).push({ type: 'notes', text: '' });
       syncSecFromBlocks(sec);
       save();
       rerender();
       const areas = document.querySelectorAll('.v184-block-text');
       if (areas.length) areas[areas.length - 1].focus();
+    }
+  } else if (action === 'book-add-chords') {
+    const sec = song.sections[ui.bookPage - 1];
+    if (sec) {
+      if (!chordsBlock(sec)) {
+        ensureBlocks(sec).push({ type: 'chords', chips: [], leftover: [] });
+        save();
+        rerender();
+      }
+      const input = document.querySelector(`[data-chord-add-input^="${sec.id}-"]`);
+      if (input) input.focus();
     }
   } else if (action === 'book-add-lick') {
     const sec = currentBookSection(song);
@@ -862,38 +889,6 @@ export function handleCardAction(action, el, rerender) {
       ui.lickEdit.draft.beats.splice(Number(el.dataset.beat), 1);
       rerender();
     }
-  } else if (action === 'book-add-chord') {
-    ui.chordPicker = true;
-    ui.chordQuery = '';
-    rerender();
-    const input = document.querySelector('[data-chord-search]');
-    if (input) input.focus();
-  } else if (action === 'chord-picker-close') {
-    ui.chordPicker = false;
-    rerender();
-  } else if (action === 'chord-create') {
-    ui.chordPicker = false;
-    ui.chordEdit = { blockIndex: null, draft: emptyChord() };
-    rerender();
-  } else if (action === 'chord-pick') {
-    const sec = currentBookSection(song);
-    const pool = el.dataset.source === 'library' ? (state.chordLibrary || []) : songChords(song);
-    const chord = pool.find((c) => c.name === el.dataset.name);
-    if (sec && chord) {
-      ensureBlocks(sec).push({ type: 'chord', chord: clone(chord) });
-      save(); buzz(10);
-    }
-    ui.chordPicker = false;
-    rerender();
-  } else if (action === 'chord-open') {
-    const sec = currentBookSection(song);
-    const block = sec && ensureBlocks(sec)[Number(el.dataset.index)];
-    if (block && block.type === 'chord') {
-      const draft = { ...emptyChord(), ...clone(block.chord) };
-      if (!Array.isArray(draft.barres)) draft.barres = [];
-      ui.chordEdit = { blockIndex: Number(el.dataset.index), draft };
-      rerender();
-    }
   } else if (action === 'chord-close') {
     ui.chordEdit = null;
     rerender();
@@ -930,27 +925,38 @@ export function handleCardAction(action, el, rerender) {
       rerender();
     }
   } else if (action === 'chord-save') {
-    const sec = currentBookSection(song);
-    if (sec && ui.chordEdit) {
-      const d = ui.chordEdit.draft;
-      d.name = (d.name || '').trim() || '?';
-      d.startFret = Math.max(1, parseInt(d.startFret, 10) || 1);
+    const edit = ui.chordEdit;
+    const sec = edit && song.sections.find((x) => x.id === edit.secId);
+    const block = sec && ensureBlocks(sec)[edit.blockIndex];
+    if (sec && block && edit) {
+      const d = edit.draft;
+      const frets = draftFrets(d);
+      const top = analyzeChord(frets, effectiveTuning(song)).candidates[0];
+      const name = (d.name || '').trim() || (top && top.name) || '?';
+      const chip = { name, voicing: { frets, custom: true } };
+      if (edit.chipIndex !== null && edit.chipIndex !== undefined) {
+        block.chips[edit.chipIndex] = chip;
+      } else {
+        block.chips.push(chip);
+      }
       if (!Array.isArray(state.chordLibrary)) state.chordLibrary = [];
-      const libIdx = state.chordLibrary.findIndex((c) => c.name === d.name);
-      if (libIdx >= 0) state.chordLibrary[libIdx] = clone(d);
-      else state.chordLibrary.push(clone(d));
-      const blocks = ensureBlocks(sec);
-      if (ui.chordEdit.blockIndex !== null) blocks[ui.chordEdit.blockIndex] = { type: 'chord', chord: clone(d) };
-      else blocks.push({ type: 'chord', chord: clone(d) });
+      const libEntry = { ...fretsToDiagram(name, frets), name };
+      const libIdx = state.chordLibrary.findIndex((c) => c.name === name);
+      if (libIdx >= 0) state.chordLibrary[libIdx] = libEntry;
+      else state.chordLibrary.push(libEntry);
+      syncSecFromBlocks(sec);
       save(); buzz(10);
     }
     ui.chordEdit = null;
     rerender();
   } else if (action === 'chord-delete') {
     if (!confirm('Remove this chord?')) return;
-    const sec = currentBookSection(song);
-    if (sec && ui.chordEdit && ui.chordEdit.blockIndex !== null) {
-      ensureBlocks(sec).splice(ui.chordEdit.blockIndex, 1);
+    const edit = ui.chordEdit;
+    const sec = edit && song.sections.find((x) => x.id === edit.secId);
+    const block = sec && ensureBlocks(sec)[edit.blockIndex];
+    if (sec && block && edit.chipIndex !== null && edit.chipIndex !== undefined) {
+      block.chips.splice(edit.chipIndex, 1);
+      syncSecFromBlocks(sec);
       save();
     }
     ui.chordEdit = null;
@@ -1009,16 +1015,6 @@ export function handleCardInput(el, rerender) {
     }
     if (song && el.dataset && el.dataset.chordField && ui.chordEdit) {
       ui.chordEdit.draft[el.dataset.chordField] = el.value;
-      return true;
-    }
-    if (song && el.dataset && el.dataset.chordSearch !== undefined) {
-      ui.chordQuery = el.value;
-      rerender();
-      const input = document.querySelector('[data-chord-search]');
-      if (input) {
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-      }
       return true;
     }
     if (handleBlockInput(song, el, save)) return true;
@@ -1096,4 +1092,12 @@ export function handleCardChange(el, rerender) {
     el.value = value;
   }
   updateSong(song.id, { [field]: value });
+}
+
+export function handleCardSubmit(form, rerender) {
+  const v = ui.view;
+  if (v.type !== 'song') return false;
+  const song = songById(v.songId);
+  if (!song) return false;
+  return handleChordAddForm(song, form, save, rerender);
 }

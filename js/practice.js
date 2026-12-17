@@ -13,6 +13,7 @@ import {
 } from './practice-state.js';
 import {
   ensureBlocks, syncSecFromBlocks, handleBlockInput,
+  handleChordAction, handleChordAddForm, chordsBlock,
 } from './section-blocks.js';
 import {
   getTime, seek, play, pause, applySpeed, effectiveSpeed, el, syncUI, syncTimeUI,
@@ -108,16 +109,30 @@ export function handlePracticeAction(action, elBtn) {
   if (!song) return;
   const p = practiceOf(song);
 
-  if (action === 'book-add-notes' || action === 'book-add-chords') {
+  if (handleChordAction(song, action, elBtn, save, () => refreshSections(song)) === true) {
+    return;
+  }
+  if (action === 'book-add-notes') {
     // Same add buttons as the card's blocks editor, current section.
     const sec = currentSection(song);
     if (sec) {
-      ensureBlocks(sec).push({ type: action === 'book-add-chords' ? 'chords' : 'notes', text: '' });
+      ensureBlocks(sec).push({ type: 'notes', text: '' });
       syncSecFromBlocks(sec);
       save();
       refreshSections(song);
       const areas = document.querySelectorAll('.current-section .v184-block-text');
       if (areas.length) areas[areas.length - 1].focus();
+    }
+  } else if (action === 'book-add-chords') {
+    const sec = currentSection(song);
+    if (sec) {
+      if (!chordsBlock(sec)) {
+        ensureBlocks(sec).push({ type: 'chords', chips: [], leftover: [] });
+        save();
+        refreshSections(song);
+      }
+      const input = document.querySelector(`[data-chord-add-input^="${sec.id}-"]`);
+      if (input) input.focus();
     }
   } else if (action === 'practice-note-stamp') {
     const stamp = formatTime(getTime());
@@ -405,6 +420,7 @@ export function handlePracticeAction(action, elBtn) {
 export function handlePracticeSubmit(form) {
   const song = currentSong();
   if (!song) return;
+  if (handleChordAddForm(song, form, save, () => refreshSections(song))) return;
   if (form.classList.contains('practice-url-form')) {
     const url = form.elements.url.value.trim();
     if (!url) return;

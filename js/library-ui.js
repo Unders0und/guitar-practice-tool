@@ -33,8 +33,7 @@ export const ui = {
   bookPage: null, // null closed; 0 personal notes; 1..N sections
   renameOpen: null, renameError: '', // v187 playlist rename
   lickEdit: null, // v188 {blockIndex, draft}
-  chordPicker: false, chordQuery: '', // v188 chord picker
-  chordEdit: null, // v188 {blockIndex|null, draft}
+  chordEdit: null, // v198 {secId, blockIndex, chipIndex|null, draft}
   lastCheckTap: { id: null, at: 0 },
   tuningsOpen: false, tuningsError: '', // v195 Manage Tunings modal
 };

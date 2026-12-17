@@ -1,0 +1,78 @@
+// v198 chord chips: every curated voicing must be named back by the
+// analyzer; migration + rendering + shared actions smoke tests.
+import assert from 'node:assert';
+import { parseChordName, voicingsFor, parseChordText, makeChip } from '../js/chord-chips.js';
+import { analyzeChord } from '../js/chord-analyzer.js';
+import {
+  ensureBlocks, sectionBlocksHtml, handleChordAction, chipUi,
+} from '../js/section-blocks.js';
+
+const roots = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const suffixes = ['', 'm', '5', '6', 'm6', '7', 'maj7', 'm7', 'mMaj7',
+  'sus4', 'sus2', 'add9', 'madd9', '9', 'maj9', 'm9', 'dim', 'aug',
+  'm7b5', 'dim7', '7sus4', '7b9', '7#9', '7b5', '7#5', '11', 'm11', '13'];
+let voicings = 0;
+for (const r of roots) for (const s of suffixes) {
+  const p = parseChordName(r + s);
+  assert(p, `parse ${r}${s}`);
+  const vs = voicingsFor(p);
+  assert(vs.length >= 1, `voicings for ${p.name}`);
+  for (const v of vs) {
+    voicings++;
+    const names = analyzeChord(v.frets).candidates.map((c) => c.name);
+    assert(names.includes(p.name),
+      `${p.name} ${v.frets} named ${names.join('/')}`);
+  }
+}
+// Default = open shape where one exists.
+assert.deepEqual(makeChip('Am').voicing.frets, [null, 0, 2, 2, 1, 0]);
+assert.deepEqual(makeChip('F').voicing.frets, [1, 3, 3, 2, 1, 1]);
+assert.equal(makeChip('banana'), null);
+assert.equal(parseChordName('Bb/D').name, 'Bb/D');
+
+// Text migration: parseable -> chips, rest kept as leftover.
+const parsed = parseChordText('Am – F – C – G | verse riff D/F#');
+assert.deepEqual(parsed.chips.map((c) => c.name), ['Am', 'F', 'C', 'G', 'D/F#']);
+assert.deepEqual(parsed.leftover, ['verse', 'riff']);
+
+const sec = { id: 's1', blocks: [
+  { type: 'chords', text: 'Am F weird' },
+  { type: 'chord', chord: { name: 'G', startFret: 1,
+    strings: [null, null, 'o', 'o', 'o', null],
+    frets: [3, 2, null, null, null, 3], barres: [] } },
+  { type: 'notes', text: 'hi' },
+] };
+ensureBlocks(sec);
+assert.deepEqual(sec.blocks[0].chips.map((c) => c.name), ['Am', 'F']);
+assert.deepEqual(sec.blocks[0].leftover, ['weird']);
+assert.equal(sec.blocks[1].chips[0].name, 'G');
+assert.deepEqual(sec.blocks[1].chips[0].voicing.frets, [3, 2, 0, 0, 0, 3]);
+assert.equal(sec.blocks[1].chips[0].voicing.custom, true);
+ensureBlocks(sec); // idempotent
+assert.equal(sec.blocks[0].chips.length, 2);
+
+const html = sectionBlocksHtml(sec, { richOpen: true });
+assert(html.includes('v198-chip'), 'chips render');
+assert(html.includes('preview all chords'), 'preview-all button');
+assert(html.includes('＋ create chord'), 'create chord button');
+assert(!html.includes('>Chords</div>\n        <textarea'), 'no plain-text chords');
+assert(html.includes('weird'), 'leftover kept');
+
+// Shared actions: voicing cycle is per-chip, preview-all toggles.
+const song = { sections: [sec] };
+let saved = 0;
+const el = (dataset) => ({ dataset });
+const before = [...sec.blocks[0].chips[0].voicing.frets];
+assert.equal(handleChordAction(song, 'chord-voicing',
+  el({ sec: 's1', block: '0', chip: '0', dir: '1' }), () => saved++, () => {}), true);
+assert.notDeepEqual(sec.blocks[0].chips[0].voicing.frets, before);
+assert.equal(saved, 1);
+assert.equal(handleChordAction(song, 'chord-preview-all',
+  el({ sec: 's1', block: '0' }), () => {}, () => {}), true);
+assert(chipUi.previewKeys.has('s1|0'));
+const allHtml = sectionBlocksHtml(sec, {});
+assert(allHtml.includes('v198-all'), 'preview-all grid renders');
+assert.equal(handleChordAction(song, 'chord-create-chip',
+  el({ sec: 's1', block: '0' }), () => {}, () => {}), 'create');
+
+console.log(`chord-chips: ${voicings} voicings analyzer-confirmed, migration/render/actions OK`);

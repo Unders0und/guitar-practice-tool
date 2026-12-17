@@ -9,8 +9,9 @@ import {
   parseTime, formatTime, youtubeIdFromUrl,
 } from './practice-state.js';
 import {
-  ensureBlocks, syncSecFromBlocks, sectionBlocksHtml,
+  ensureBlocks, syncSecFromBlocks, sectionBlocksHtml, chordsBlock,
 } from './section-blocks.js';
+import { parseChordText } from './chord-chips.js';
 import {
   getTime, effectiveSpeed, setupPlayer, drawWave, syncUI, bindSeekSurface, el,
 } from './practice-engine.js';
@@ -140,14 +141,20 @@ function sectionsOverlayHtml(song) {
 
 function sectionsHtml(song) {
   const p = practiceOf(song);
-  // Migrate legacy global chords into the first section's blocks once.
-  if (song.chords && song.sections.length
-    && !ensureBlocks(song.sections[0]).some((b) => b.type === 'chords')) {
-    song.sections[0].blocks.push({ type: 'chords', text: song.chords });
+  // Migrate legacy global chords into the first section's chips once.
+  if (song.chords && song.sections.length && !chordsBlock(song.sections[0])) {
+    const { chips, leftover } = parseChordText(song.chords);
+    ensureBlocks(song.sections[0]).push({ type: 'chords', chips, leftover });
     syncSecFromBlocks(song.sections[0]);
     updateSong(song.id, { sections: song.sections, chords: '' });
   }
   const cur = currentSection(song);
+  if (cur && (cur.blocks || []).some((b) => b.type === 'chord'
+    || (b.type === 'chords' && !Array.isArray(b.chips)))) {
+    ensureBlocks(cur);
+    syncSecFromBlocks(cur);
+    updateSong(song.id, { sections: song.sections });
+  }
   const curHtml = cur ? `<div class="current-section">
       <div class="current-section-head">
         <span class="current-section-name">${esc(cur.name || 'Section')} ♪</span>

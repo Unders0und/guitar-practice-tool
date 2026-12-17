@@ -20,7 +20,7 @@ import { loadQueue } from './player.js';
 import { ui, esc, buzz, plural } from './library-ui.js';
 import {
   songView, resetCardUi, genreList, allGenres, wireLibraryPointer,
-  handleCardAction, handleCardInput, handleCardChange,
+  handleCardAction, handleCardInput, handleCardChange, handleCardSubmit,
 } from './song-card.js';
 
 // --- Collections grid ---
@@ -938,6 +938,7 @@ export function handleLibraryAction(action, el, rerender) {
 }
 
 export function handleLibrarySubmit(form, rerender) {
+  if (handleCardSubmit(form, rerender)) return;
   if (form.classList.contains('spotify-client-form')) {
     saveClientId(form.elements.clientId.value);
     ui.spotify.setupOpen = false;

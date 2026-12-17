@@ -1,29 +1,76 @@
-// Shared section blocks editor (v197): ONE editor component rendered
-// in two places — the song card book page and Practice NOW PLAYING —
-// editing the same sec.blocks, the single source of truth.
-// sec.note/sec.chords are only a derived cache (syncSecFromBlocks)
-// for readers like search; they are never edited directly.
+// Shared section blocks editor (v197, chord chips v198): ONE editor
+// component rendered in two places — the song card book page and
+// Practice NOW PLAYING — editing the same sec.blocks, the single
+// source of truth. sec.note/sec.chords are only a derived cache
+// (syncSecFromBlocks) for readers like search; never edited directly.
+// Chords are chips {name, voicing:{frets, custom?}} per section
+// (per-song voicings); plain-text chords and old chord-diagram
+// blocks migrate into chips in ensureBlocks, unparseable text is
+// kept as block.leftover so nothing is lost.
 
 import { esc } from './library-ui.js';
+import {
+  parseChordText, chipVoicings, chipVoicingIndex,
+} from './chord-chips.js';
+import { analyzeChord } from './chord-analyzer.js';
 
-// Book blocks: notes/chords live inside section pages (lick + chord-diagram
-// blocks come with those editors). Migrate legacy sec.note/sec.chords once.
+// Old chord-diagram block -> chip with that fingering as custom voicing.
+function chipFromDiagram(chord) {
+  const start = Math.max(1, chord.startFret || 1);
+  const frets = Array(6).fill(null);
+  (chord.strings || []).forEach((v, i) => {
+    if (v === 'o') frets[i] = 0;
+    else if (v === 'x') frets[i] = null;
+  });
+  (chord.frets || []).forEach((v, i) => {
+    if (v !== null && v !== undefined) frets[i] = start + v - 1;
+  });
+  (chord.barres || []).forEach((b) => {
+    for (let i = b.fromStr; i <= b.toStr; i++) {
+      if (frets[i] === null) frets[i] = start + b.fret - 1;
+    }
+  });
+  return { name: chord.name || '?', voicing: { frets, custom: true } };
+}
+
 export function ensureBlocks(sec) {
-  if (Array.isArray(sec.blocks)) return sec.blocks;
-  sec.blocks = [];
-  const note = sec.note || sec.notes || '';
-  if (note.trim()) sec.blocks.push({ type: 'notes', text: note });
-  if ((sec.chords || '').trim()) sec.blocks.push({ type: 'chords', text: sec.chords });
+  if (!Array.isArray(sec.blocks)) {
+    sec.blocks = [];
+    const note = sec.note || sec.notes || '';
+    if (note.trim()) sec.blocks.push({ type: 'notes', text: note });
+    if ((sec.chords || '').trim()) {
+      const { chips, leftover } = parseChordText(sec.chords);
+      sec.blocks.push({ type: 'chords', chips, leftover });
+    }
+    return sec.blocks;
+  }
+  // v198 migration, idempotent: text chords + diagram blocks -> chips.
+  sec.blocks = sec.blocks.map((b) => {
+    if (b.type === 'chords' && !Array.isArray(b.chips)) {
+      const { chips, leftover } = parseChordText(b.text || '');
+      return { type: 'chords', chips, leftover };
+    }
+    if (b.type === 'chord' && b.chord) {
+      return { type: 'chords', chips: [chipFromDiagram(b.chord)], leftover: [] };
+    }
+    if (b.type === 'chords' && !Array.isArray(b.leftover)) b.leftover = [];
+    return b;
+  });
   return sec.blocks;
 }
 
 export function syncSecFromBlocks(sec) {
   const blocks = sec.blocks || [];
   const notes = blocks.find((b) => b.type === 'notes');
-  const chords = blocks.find((b) => b.type === 'chords');
   sec.notes = notes ? notes.text : '';
-  sec.note = sec.notes; // Practice reads sec.note / sec.chords
-  sec.chords = chords ? chords.text : '';
+  sec.note = sec.notes;
+  sec.chords = blocks.filter((b) => b.type === 'chords')
+    .flatMap((b) => [...(b.chips || []).map((c) => c.name), ...(b.leftover || [])])
+    .join(' ');
+}
+
+export function chordsBlock(sec) {
+  return ensureBlocks(sec).find((b) => b.type === 'chords') || null;
 }
 
 export const emptyLick = () => ({ name: '', tuning: 'EADGBe', beats: Array.from({ length: 4 }, () => Array(6).fill(null)), notes: '' });
@@ -63,7 +110,8 @@ function lickBlockHtml(b, i) {
 
 // Chord diagram SVG (old renderChordDiagramHTML). strings[0]=low E.
 export function chordDiagramSvg(chord, mini = false) {
-  const CELL = mini ? 14 : 20; const HEAD = mini ? 16 : 22; const NUM_F = 5;
+  const CELL = mini ? 14 : 20; const HEAD = mini ? 16 : 22;
+  const NUM_F = Math.max(5, ...(chord.frets || []).filter((v) => v != null), 5);
   const w = 6 * CELL + (mini ? 8 : 16); const h = HEAD + NUM_F * CELL + (mini ? 8 : 14);
   const ox = mini ? 4 : 8; const oy = HEAD;
   let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">`;
@@ -98,29 +146,214 @@ function chordBlockHtml(b, i) {
 }
 
 
+
+// --- Chord chips (v198) ---
+
+// Ephemeral chip UI state, shared by card + Practice rendering.
+export const chipUi = { openKey: null, previewKeys: new Set(), createTarget: null };
+const blockKey = (sec, i) => `${sec.id}|${i}`;
+
+// Chip frets -> diagram object for chordDiagramSvg.
+export function fretsToDiagram(name, frets) {
+  const pos = (frets || []).filter((x) => x !== null && x > 0);
+  const hasOpen = (frets || []).some((x) => x === 0);
+  const startFret = !pos.length || hasOpen || Math.min(...pos) <= 1
+    ? 1 : Math.min(...pos);
+  const strings = (frets || []).map((x) => (x === null ? 'x' : x === 0 ? 'o' : null));
+  const rel = (frets || []).map((x) => (x !== null && x > 0 ? x - startFret + 1 : null));
+  const barres = [];
+  if (pos.length) {
+    const min = Math.min(...pos);
+    const atMin = (frets || []).map((x, i) => (x === min ? i : null)).filter((i) => i !== null);
+    if (atMin.length >= 3 && !hasOpen) {
+      barres.push({ fret: min - startFret + 1, fromStr: atMin[0], toStr: atMin[atMin.length - 1] });
+    }
+  }
+  return { name, startFret, strings, frets: rel, barres };
+}
+
+function chipNotes(chip) {
+  const frets = chip.voicing && chip.voicing.frets;
+  if (!frets) return '';
+  const { candidates, notes } = analyzeChord(frets);
+  const match = candidates.find((c) => c.name === chip.name);
+  return (match ? match.notes : notes).join(' ');
+}
+
+function chipDiagramHtml(sec, blockIdx, chipIdx, chip, mini = false) {
+  const frets = chip.voicing && chip.voicing.frets;
+  if (!frets) return '<p class="empty-line small">No diagram yet — create this chord to set a fingering.</p>';
+  return chordDiagramSvg(fretsToDiagram(chip.name, frets), mini);
+}
+
+function voicingArrows(sec, blockIdx, chipIdx, chip) {
+  const list = chipVoicings(chip);
+  if (list.length < 2) return '';
+  const idx = chipVoicingIndex(chip);
+  const attrs = `data-sec="${sec.id}" data-block="${blockIdx}" data-chip="${chipIdx}"`;
+  return `<span class="v198-voicing-nav">
+    <button class="v198-arrow" data-action="chord-voicing" data-dir="-1" ${attrs} aria-label="Previous voicing">‹</button>
+    <span class="v188-dim">voicing ${idx + 1}/${list.length}${list[idx] && list[idx].kind === 'custom' ? ' · yours' : ''}</span>
+    <button class="v198-arrow" data-action="chord-voicing" data-dir="1" ${attrs} aria-label="Next voicing">›</button>
+  </span>`;
+}
+
+function chordsBlockHtml(sec, b, i, opts) {
+  const chips = b.chips || [];
+  const key = blockKey(sec, i);
+  const openIdx = chipUi.openKey && chipUi.openKey.startsWith(`${key}|`)
+    ? Number(chipUi.openKey.split('|')[2]) : null;
+  const previewAll = chipUi.previewKeys.has(key);
+  const chipBtns = chips.map((chip, ci) => `<button class="v198-chip${ci === openIdx ? ' sel' : ''}"
+      data-action="chord-chip" data-sec="${sec.id}" data-block="${i}" data-chip="${ci}">${esc(chip.name)}</button>`).join('');
+  let popup = '';
+  if (openIdx !== null && chips[openIdx]) {
+    const chip = chips[openIdx];
+    popup = `<div class="v198-popup">
+      <div class="v198-popup-head"><b>${esc(chip.name)}</b>
+        <span class="v188-dim">${esc(chipNotes(chip))}</span>
+        ${voicingArrows(sec, i, openIdx, chip)}
+        <button class="v198-chip-x" data-action="chord-chip-remove" data-sec="${sec.id}"
+          data-block="${i}" data-chip="${openIdx}" aria-label="Remove ${esc(chip.name)}">✕</button>
+      </div>
+      <div class="v198-popup-diagram">${chipDiagramHtml(sec, i, openIdx, chip)}</div>
+      ${opts.richOpen ? `<button class="v198-edit-fingering" data-action="chord-chip-edit"
+        data-sec="${sec.id}" data-block="${i}" data-chip="${openIdx}">✎ edit fingering</button>` : ''}
+    </div>`;
+  }
+  let all = '';
+  if (previewAll && chips.length) {
+    const seen = new Set();
+    const cells = chips.map((chip, ci) => ({ chip, ci })).filter(({ chip }) => {
+      const k = `${chip.name}|${chip.voicing && chip.voicing.frets}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }).map(({ chip, ci }) => `<div class="v198-all-cell">
+        <b>${esc(chip.name)}</b>
+        <button class="v198-all-diagram" data-action="chord-voicing" data-dir="1"
+          data-sec="${sec.id}" data-block="${i}" data-chip="${ci}"
+          title="Tap to change voicing">${chipDiagramHtml(sec, i, ci, chip, true)}</button>
+        ${voicingArrows(sec, i, ci, chip)}
+      </div>`).join('');
+    all = `<div class="v198-all">${cells}</div>
+      <p class="v188-dim v198-all-hint">tap a diagram to change its voicing</p>`;
+  }
+  return `<div class="v184-block v198-chords">
+    <div class="v184-block-label">Chords</div>
+    <div class="v198-chip-row" data-action="chord-preview-all" data-sec="${sec.id}" data-block="${i}"
+        title="Tap row to preview all chords">
+      ${chipBtns || '<span class="v188-dim">No chords yet</span>'}
+    </div>
+    ${chips.length ? `<button class="v198-preview-btn" data-action="chord-preview-all"
+      data-sec="${sec.id}" data-block="${i}">▦ ${previewAll ? 'hide diagrams' : 'preview all chords'}</button>` : ''}
+    ${popup}${all}
+    ${(b.leftover || []).length ? `<p class="v198-leftover">${esc(b.leftover.join(' '))}</p>` : ''}
+    <form class="v198-add-form" data-sec="${sec.id}" data-block="${i}">
+      <input class="text-input v198-add-input" type="text" name="chords"
+        data-chord-add-input="${sec.id}-${i}" placeholder="Am F C G"
+        autocomplete="off" enterkeyhint="done" aria-label="Add chords by name">
+      <button class="v198-add-btn" type="submit">Add</button>
+      ${opts.richOpen ? `<button class="v198-add-btn create" type="button"
+        data-action="chord-create-chip" data-sec="${sec.id}" data-block="${i}">＋ create chord</button>` : ''}
+    </form>
+  </div>`;
+}
+
+// Shared chord-chip actions for card + Practice. Returns true when
+// handled, 'create'/'edit' when the card must open the fretboard
+// editor (target in chipUi.createTarget), false otherwise.
+export function handleChordAction(song, action, el, save, rerender) {
+  if (!action.startsWith('chord-')) return false;
+  const sec = (song.sections || []).find((x) => x.id === el.dataset.sec);
+  if (!sec) return false;
+  const block = ensureBlocks(sec)[Number(el.dataset.block)];
+  if (!block || block.type !== 'chords') return false;
+  const chipIdx = Number(el.dataset.chip);
+  const chip = (block.chips || [])[chipIdx];
+  const key = blockKey(sec, Number(el.dataset.block));
+
+  if (action === 'chord-chip') {
+    const k = `${key}|${chipIdx}`;
+    chipUi.openKey = chipUi.openKey === k ? null : k;
+    rerender();
+    return true;
+  }
+  if (action === 'chord-preview-all') {
+    if (chipUi.previewKeys.has(key)) chipUi.previewKeys.delete(key);
+    else chipUi.previewKeys.add(key);
+    rerender();
+    return true;
+  }
+  if (action === 'chord-voicing' && chip) {
+    const list = chipVoicings(chip);
+    if (list.length > 1) {
+      const next = list[(chipVoicingIndex(chip) + Number(el.dataset.dir) + list.length) % list.length];
+      chip.voicing = { frets: [...next.frets], ...(next.kind === 'custom' ? { custom: true } : {}) };
+      syncSecFromBlocks(sec);
+      save();
+    }
+    rerender();
+    return true;
+  }
+  if (action === 'chord-chip-remove' && chip) {
+    block.chips.splice(chipIdx, 1);
+    chipUi.openKey = null;
+    syncSecFromBlocks(sec);
+    save();
+    rerender();
+    return true;
+  }
+  if (action === 'chord-create-chip') {
+    chipUi.createTarget = { secId: sec.id, blockIndex: Number(el.dataset.block), chipIndex: null };
+    return 'create';
+  }
+  if (action === 'chord-chip-edit' && chip) {
+    chipUi.createTarget = { secId: sec.id, blockIndex: Number(el.dataset.block), chipIndex: chipIdx };
+    return 'edit';
+  }
+  return false;
+}
+
+// Add-by-name form submit, shared by card + Practice.
+export function handleChordAddForm(song, form, save, rerender) {
+  if (!form.classList.contains('v198-add-form')) return false;
+  const sec = (song.sections || []).find((x) => x.id === form.dataset.sec);
+  const block = sec && ensureBlocks(sec)[Number(form.dataset.block)];
+  if (!block) return true;
+  const { chips, leftover } = parseChordText(form.elements.chords.value);
+  block.chips = [...(block.chips || []), ...chips];
+  block.leftover = [...(block.leftover || []), ...leftover];
+  syncSecFromBlocks(sec);
+  save();
+  rerender();
+  const input = document.querySelector(
+    `[data-chord-add-input="${sec.id}-${form.dataset.block}"]`);
+  if (input) input.focus();
+  return true;
+}
+
 // The editor itself. opts.add: which add buttons to show
-// ('notes'|'lick'|'chord'|'chords'); opts.richOpen: lick/chord
-// blocks tappable to open their editors (song card; Practice shows
-// them read-only to stay calm, same rendering).
+// ('notes'|'lick'|'chords'); opts.richOpen: lick blocks tappable +
+// create/edit chord fingering (song card; Practice stays calm with
+// the same chips, popup and preview-all).
 export function sectionBlocksHtml(sec, opts = {}) {
-  const add = opts.add || ['notes', 'lick', 'chord', 'chords'];
+  const add = opts.add || ['notes', 'lick', 'chords'];
   const blocks = ensureBlocks(sec);
   let body = blocks.map((b, i) => {
     if (b.type === 'lick') return opts.richOpen ? lickBlockHtml(b, i)
       : lickBlockHtml(b, i).replace(' data-action="lick-open"', '').replace(' role="button"', '');
-    if (b.type === 'chord') return opts.richOpen ? chordBlockHtml(b, i)
-      : chordBlockHtml(b, i).replace(' data-action="chord-open"', '').replace(' role="button"', '');
+    if (b.type === 'chords') return chordsBlockHtml(sec, b, i, opts);
     return `<div class="v184-block">
-        <div class="v184-block-label">${b.type === 'chords' ? 'Chords' : 'Notes'}</div>
+        <div class="v184-block-label">Notes</div>
         <textarea class="song-notes v184-block-text" data-block-section="${sec.id}"
-          data-block-index="${i}" placeholder="${b.type === 'chords' ? 'Am – F – C – G' : 'Notes…'}">${esc(b.text)}</textarea>
+          data-block-index="${i}" placeholder="Notes…">${esc(b.text)}</textarea>
       </div>`;
   }).join('')
     || '<p class="empty-line small">Nothing here yet.</p>';
   const btn = {
     notes: '<button class="v184-add-block" data-action="book-add-notes">＋ Notes</button>',
     lick: '<button class="v184-add-block lick" data-action="book-add-lick">🎸 ＋ Lick</button>',
-    chord: '<button class="v184-add-block chord" data-action="book-add-chord">𝄖 ＋ Chord</button>',
     chords: '<button class="v184-add-block chords" data-action="book-add-chords">＋ Chords</button>',
   };
   body += `<div class="v184-add-blocks">${add.map((k) => btn[k]).join('')}</div>`;
@@ -135,7 +368,7 @@ export function handleBlockInput(song, el, save) {
   if (sec) {
     ensureBlocks(sec);
     const block = sec.blocks[Number(el.dataset.blockIndex)];
-    if (block) { block.text = el.value; syncSecFromBlocks(sec); save(); }
+    if (block && block.type === 'notes') { block.text = el.value; syncSecFromBlocks(sec); save(); }
   }
   return true;
 }
