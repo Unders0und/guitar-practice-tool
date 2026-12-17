@@ -9,6 +9,9 @@ import {
   parseTime, formatTime, youtubeIdFromUrl,
 } from './practice-state.js';
 import {
+  ensureBlocks, syncSecFromBlocks, sectionBlocksHtml,
+} from './section-blocks.js';
+import {
   getTime, effectiveSpeed, setupPlayer, drawWave, syncUI, bindSeekSurface, el,
 } from './practice-engine.js';
 
@@ -137,9 +140,11 @@ function sectionsOverlayHtml(song) {
 
 function sectionsHtml(song) {
   const p = practiceOf(song);
-  // Migrate legacy global chords into the first section once.
-  if (song.chords && song.sections.length && !song.sections[0].chords) {
-    song.sections[0].chords = song.chords;
+  // Migrate legacy global chords into the first section's blocks once.
+  if (song.chords && song.sections.length
+    && !ensureBlocks(song.sections[0]).some((b) => b.type === 'chords')) {
+    song.sections[0].blocks.push({ type: 'chords', text: song.chords });
+    syncSecFromBlocks(song.sections[0]);
     updateSong(song.id, { sections: song.sections, chords: '' });
   }
   const cur = currentSection(song);
@@ -148,10 +153,7 @@ function sectionsHtml(song) {
         <span class="current-section-name">${esc(cur.name || 'Section')} ♪</span>
         <span class="current-section-time">${esc(cur.start || '--:--')} – ${esc(cur.end || '--:--')} ↻</span>
       </div>
-      <input class="section-chords" type="text" data-section-field="chords" data-id="${cur.id}"
-        value="${esc(cur.chords || '')}" placeholder="Chords: Am – F – C – G" autocomplete="off">
-      <textarea class="section-note" data-section-field="note" data-id="${cur.id}"
-        placeholder="Section notes…">${esc(cur.note || '')}</textarea>
+      ${sectionBlocksHtml(cur, { add: ['notes', 'chords'] })}
     </div>`
     : '<p class="empty-line small">No section at this point in the song.</p>';
   return `<div class="practice-sections">

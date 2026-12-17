@@ -946,3 +946,9 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .song-note-title { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; margin-bottom: 4px; }
 .song-note-artist { color: var(--dim); font-weight: 600; }
 .song-note-card .song-row-chips { display: flex; }
+
+/* v197: shared blocks editor inside Practice NOW PLAYING — compact */
+.current-section .v184-block { margin: 8px 0 0; }
+.current-section .v184-block-text { min-height: 44px; }
+.current-section .v184-add-blocks { margin-top: 8px; }
+.current-section .v184-add-block { padding: 6px; font-size: .78rem; }

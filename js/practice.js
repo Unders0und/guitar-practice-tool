@@ -12,9 +12,14 @@ import {
   parseTime, formatTime, youtubeIdFromUrl, applySetA, applySetB,
 } from './practice-state.js';
 import {
+  ensureBlocks, syncSecFromBlocks, handleBlockInput,
+} from './section-blocks.js';
+import {
   getTime, seek, play, pause, applySpeed, effectiveSpeed, el, syncUI, syncTimeUI,
 } from './practice-engine.js';
-import { renderPractice, refreshSections, pickerListHtml } from './practice-view.js';
+import {
+  renderPractice, refreshSections, pickerListHtml, currentSection,
+} from './practice-view.js';
 
 export {
   parseTime, formatTime, youtubeIdFromUrl, applySetA, applySetB,
@@ -103,7 +108,18 @@ export function handlePracticeAction(action, elBtn) {
   if (!song) return;
   const p = practiceOf(song);
 
-  if (action === 'practice-note-stamp') {
+  if (action === 'book-add-notes' || action === 'book-add-chords') {
+    // Same add buttons as the card's blocks editor, current section.
+    const sec = currentSection(song);
+    if (sec) {
+      ensureBlocks(sec).push({ type: action === 'book-add-chords' ? 'chords' : 'notes', text: '' });
+      syncSecFromBlocks(sec);
+      save();
+      refreshSections(song);
+      const areas = document.querySelectorAll('.current-section .v184-block-text');
+      if (areas.length) areas[areas.length - 1].focus();
+    }
+  } else if (action === 'practice-note-stamp') {
     const stamp = formatTime(getTime());
     const area = el('.practice-notes-area');
     const next = `${song.notes ? `${song.notes.replace(/\s+$/, '')}\n` : ''}${stamp} `;
@@ -434,14 +450,9 @@ export function getPracticePlayback() {
 }
 
 export function handlePracticeInput(target) {
-  if (target.dataset && target.dataset.sectionField) {
-    const song = currentSong();
-    if (!song) return;
-    const sec = song.sections.find((x) => x.id === target.dataset.id);
-    if (sec) {
-      sec[target.dataset.sectionField] = target.value;
-      updateSong(song.id, { sections: song.sections });
-    }
+  // v197: same blocks editor as the song card, same handler.
+  if (target.dataset && target.dataset.blockSection) {
+    handleBlockInput(currentSong(), target, save);
     return;
   }
   if (target.dataset && target.dataset.practiceField) {

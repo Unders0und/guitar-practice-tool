@@ -1,4 +1,4 @@
-const CACHE = 'gpt-v196';
+const CACHE = 'gpt-v197';
 const SHELL = [
   './',
   'index.html',
@@ -12,6 +12,7 @@ const SHELL = [
   'js/library.js',
   'js/library-ui.js',
   'js/song-card.js',
+  'js/section-blocks.js',
   'js/search.js',
   'js/practice.js',
   'js/practice-state.js',

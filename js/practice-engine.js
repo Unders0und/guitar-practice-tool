@@ -274,7 +274,7 @@ export function syncTimeUI() {
     const curId = cur ? cur.id : null;
     const typing = document.activeElement
       && document.activeElement.dataset
-      && document.activeElement.dataset.sectionField;
+      && document.activeElement.dataset.blockSection;
     if (curId !== ui.currentSectionId && !typing) {
       ui.currentSectionId = curId;
       hooks.refreshSections(songNow);
