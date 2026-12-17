@@ -118,3 +118,19 @@ const richHtml = sectionBlocksHtml(sec, { richOpen: true });
 assert(richHtml.includes('v198-edit-fingering') || richHtml.includes('chord-chip-edit'),
   'section note keeps edit fingering');
 console.log('v204 tap-to-section-note OK');
+
+// v206: Practice section picker = song card sections layout (shared
+// component), row tap jumps/loops, no divergent section-play rows.
+{
+  const fs = await import('node:fs');
+  const pv = fs.readFileSync(new URL('../js/practice-view.js', import.meta.url), 'utf8');
+  const card = fs.readFileSync(new URL('../js/song-card.js', import.meta.url), 'utf8');
+  const sb = fs.readFileSync(new URL('../js/section-blocks.js', import.meta.url), 'utf8');
+  const pr = fs.readFileSync(new URL('../js/practice.js', import.meta.url), 'utf8');
+  assert(sb.includes('export function sectionsListHtml'), 'v206: shared sectionsListHtml');
+  assert(pv.includes("sectionsListHtml(song, { rowAction: 'practice-section'"), 'v206: picker uses shared list');
+  assert(card.includes('sectionsListHtml(song, { editing: ui.sectionEdit, controls: true })'), 'v206: card uses shared list');
+  assert(!pv.includes('section-play'), 'v206: divergent picker rows gone');
+  assert(pr.includes("action === 'section-check'"), 'v206: learned check works in Practice');
+  console.log('v206 shared sections layout OK');
+}

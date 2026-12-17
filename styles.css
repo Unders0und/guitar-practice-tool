@@ -538,6 +538,7 @@ html:has(.view[data-tab="today"]), body:has(.view[data-tab="today"]) { overflow:
 .v184-edit-toggle { background: none; border: 1px solid #33334d; border-radius: 7px; color: var(--muted); font-size: .75rem; padding: 3px 12px; cursor: pointer; }
 .v184-sec-row { display: flex; align-items: center; gap: 8px; background: #15151f; border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px; margin-bottom: 6px; cursor: pointer; }
 .v184-sec-row.editing { cursor: default; }
+.v184-sec-row.active { border-color: var(--accent-2, var(--accent)); background: color-mix(in srgb, var(--accent-2, var(--accent)) 14%, #15151f); }
 .v184-sec-name { flex: 1; min-width: 0; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v184-page-mark { font-size: .68rem; opacity: .75; }
 .v184-sec-time { font-size: .78rem; color: var(--muted); white-space: nowrap; }

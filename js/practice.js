@@ -218,6 +218,17 @@ export function handlePracticeAction(action, elBtn) {
     applySpeed(song);
     buzz(10);
     syncUI();
+  } else if (action === 'section-check') {
+    // Same learned toggle as the song card (double-tap).
+    const now = Date.now();
+    if (ui.lastCheckTap && ui.lastCheckTap.id === elBtn.dataset.id && now - ui.lastCheckTap.at < 400) {
+      const sec = song.sections.find((x) => x.id === elBtn.dataset.id);
+      if (sec) { sec.learned = !sec.learned; save(); buzz(10); }
+      ui.lastCheckTap = { id: null, at: 0 };
+      refreshSections(song);
+    } else {
+      ui.lastCheckTap = { id: elBtn.dataset.id, at: now };
+    }
   } else if (action === 'practice-section') {
     const sec = song.sections.find((s) => s.id === elBtn.dataset.id);
     if (!sec) return;

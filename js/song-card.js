@@ -12,6 +12,7 @@ import {
   ensureBlocks, syncSecFromBlocks, emptyLick, emptyChord, lickTabText,
   chordDiagramSvg, sectionBlocksHtml, handleBlockInput,
   handleChordAction, handleChordAddForm, chipUi, fretsToDiagram, chordsBlock,
+  parseClock, sectionsProgressHtml, sectionsListHtml,
 } from './section-blocks.js';
 import { analyzeChord } from './chord-analyzer.js';
 import { chipVoicings, chipVoicingIndex } from './chord-chips.js';
@@ -161,17 +162,6 @@ function hideKeySuggestionBox(input) {
 
 // --- Song card helpers (v184: old Guitar Journal structure) ---
 
-function parseClock(v) {
-  if (v == null || v === '') return null;
-  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  const parts = String(v).trim().split(':').map(Number);
-  if (parts.some((n) => !Number.isFinite(n))) return null;
-  if (parts.length === 1) return parts[0];
-  if (parts.length === 2) return parts[0] * 60 + parts[1];
-  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  return null;
-}
-
 function fmtClock(sec) {
   if (sec == null || !Number.isFinite(sec)) return '';
   const t = Math.round(sec);
@@ -181,63 +171,6 @@ function fmtClock(sec) {
 function songDurationSec(song) {
   if (song.durationMs) return song.durationMs / 1000;
   return parseClock(song.duration);
-}
-
-// Old progress mechanics: segment width = section length / song duration
-// (equal widths without a duration), learned green, rest gray.
-function progressBar(song) {
-  const secs = song.sections || [];
-  if (!secs.length) return '<div class="v184-progress"><div class="v184-seg" style="flex:1"></div></div>';
-  const total = songDurationSec(song);
-  let segs = '';
-  if (total) {
-    segs = secs.map((sec) => {
-      const from = parseClock(sec.start) || 0;
-      const to = parseClock(sec.end);
-      if (to == null) return '';
-      const width = ((to - from) / total) * 100;
-      if (width <= 0) return '';
-      return `<div class="v184-seg${sec.learned ? ' learned' : ''}" style="width:${width}%"></div>`;
-    }).join('');
-  }
-  if (!segs) {
-    segs = secs.map((sec) => `<div class="v184-seg${sec.learned ? ' learned' : ''}" style="flex:1"></div>`).join('');
-  }
-  return `<div class="v184-progress">${segs}</div>`;
-}
-
-function sectionHasContent(sec) {
-  if (Array.isArray(sec.blocks)) return sec.blocks.some((b) => (b.text || '').trim()
-    || (b.type === 'lick' && b.lick && (b.lick.beats || []).some((row) => row.some((v) => v !== null && v !== '')))
-    || (b.type === 'chords' && ((b.chips || []).length || (b.leftover || []).length)));
-  return Boolean((sec.note || sec.notes || '').trim() || (sec.chords || '').trim());
-}
-
-function sectionRow(sec, idx) {
-  const check = `<button class="v184-check${sec.learned ? ' learned' : ''}" data-action="section-check"
-      data-id="${sec.id}" title="Double-tap to toggle learned"
-      aria-label="Learned">${sec.learned ? '☑' : '☐'}</button>`;
-  const del = `<button class="v184-sec-del" data-action="delete-section" data-id="${sec.id}"
-      aria-label="Delete section">✕</button>`;
-  if (ui.sectionEdit) {
-    return `<div class="v184-sec-row editing">
-      <input class="text-input section-name" type="text" placeholder="Section"
-        data-section="${sec.id}" data-section-field="name" value="${esc(sec.name)}" autocomplete="off">
-      <input class="text-input section-time" type="text" placeholder="00:00" inputmode="numeric"
-        data-section="${sec.id}" data-section-field="start" value="${esc(sec.start)}" autocomplete="off">
-      <span class="section-dash">–</span>
-      <input class="text-input section-time" type="text" placeholder="--:--" inputmode="numeric"
-        data-section="${sec.id}" data-section-field="end" value="${esc(sec.end)}" autocomplete="off">
-      ${check}${del}
-    </div>`;
-  }
-  return `<div class="v184-sec-row" data-action="open-book" data-id="${sec.id}">
-    <button class="v186-drag-handle" data-action="section-drag-handle" data-id="${sec.id}"
-      aria-label="Drag to reorder" title="Drag to reorder">≡</button>
-    <span class="v184-sec-name">${esc(sec.name || `Section ${idx + 1}`)}${sectionHasContent(sec) ? ' <span class="v184-page-mark">📄</span>' : ''}</span>
-    <span class="v184-sec-time">${esc(sec.start || '--:--')}–${esc(sec.end || '--:--')}</span>
-    ${check}${del}
-  </div>`;
 }
 
 function collectionsBlock(song) {
@@ -530,13 +463,12 @@ export function songView(songId, from) {
       panel = `<div class="v184-label">Personal Notes</div>
         <textarea class="song-notes" data-field="notes"
           placeholder="Chords, licks, reminders…">${esc(song.notes)}</textarea>
-        ${progressBar(song)}
+        ${sectionsProgressHtml(song)}
         <div class="v184-sections-head">
           <span>Sections</span>
           <button class="v184-edit-toggle" data-action="sections-edit-toggle">${ui.sectionEdit ? 'Done' : 'Edit'}</button>
         </div>
-        ${song.sections.map((sec, i) => sectionRow(sec, i)).join('')
-          || '<p class="empty-line small">No sections yet — mark the riff, the solo…</p>'}
+        ${sectionsListHtml(song, { editing: ui.sectionEdit, controls: true })}
         <button class="v184-add-section" data-action="add-section">＋ Add Section</button>`;
     }
     body = `
@@ -554,7 +486,7 @@ export function songView(songId, from) {
       <input class="song-artist-input" type="text" data-field="artist" value="${esc(song.artist)}"
         placeholder="Artist" autocomplete="off" aria-label="Artist">
     </div>
-    ${progressBar(song)}
+    ${sectionsProgressHtml(song)}
     ${body}
     <div class="song-foot-links">${spotifyLink}</div>
     <div class="song-bottom-bar">

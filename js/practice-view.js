@@ -10,6 +10,7 @@ import {
 } from './practice-state.js';
 import {
   ensureBlocks, syncSecFromBlocks, sectionBlocksHtml, chordsBlock,
+  sectionsProgressHtml, sectionsListHtml,
 } from './section-blocks.js';
 import { parseChordText } from './chord-chips.js';
 import { chordEditorOpen, chordEditorView } from './song-card.js';
@@ -120,15 +121,13 @@ export function currentSection(song) {
 }
 
 function sectionsOverlayHtml(song) {
-  const p = practiceOf(song);
   const cur = currentSection(song);
-  return ui.sectionsOpen ? `<div class="sections-overlay${ui.sectionsFull ? ' full' : ''}"><div class="sections-overlay-head"><span>sections</span><span class="sections-head-actions"><button class="sections-toggle" data-action="practice-sections-full">${ui.sectionsFull ? '⤡' : '⤢'}</button><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></span></div><div class="sections-list">
-      ${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
-          data-action="practice-section" data-id="${sec.id}">
-        <span class="section-play-name">${sec.parentId ? '↳ ' : ''}${esc(sec.name || 'Section')}</span>
-        <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
-        <span class="section-play-icon">↻</span></button>`).join('')
-        || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
+  // v206: same sections layout as the song card (shared component);
+  // row tap jumps/loops instead of opening the book page.
+  return ui.sectionsOpen ? `<div class="sections-overlay${ui.sectionsFull ? ' full' : ''}"><div class="sections-overlay-head"><span>Sections</span><span class="sections-head-actions"><button class="sections-toggle" data-action="practice-sections-full">${ui.sectionsFull ? '⤡' : '⤢'}</button><button class="sections-toggle" data-action="practice-sections-toggle">✕</button></span></div>
+      ${sectionsProgressHtml(song)}
+      ${sectionsListHtml(song, { rowAction: 'practice-section', activeId: cur && cur.id,
+        empty: 'No sections yet — set A/B, then save it as a section.' })}
       ${ui.addSectionOpen
         ? `<form class="attach-form practice-add-section-form">
             <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
@@ -137,7 +136,7 @@ function sectionsOverlayHtml(song) {
             <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
           </form>`
         : ''}
-    </div></div>` : '';
+    </div>` : '';
 }
 
 function sectionsHtml(song) {
