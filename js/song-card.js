@@ -17,7 +17,7 @@ import {
   normalizeSmartSections, reorderSectionsChronological,
 } from './section-blocks.js';
 import { analyzeChord } from './chord-analyzer.js';
-import { chipVoicings, chipVoicingIndex, parseChordName, defaultVoicing, curatedChordNames } from './chord-chips.js';
+import { parseChordName, defaultVoicing, curatedChordNames, voicingsFor } from './chord-chips.js';
 
 // --- Song card ---
 
@@ -321,13 +321,6 @@ export function openChordEditor(song, t) {
   ui.chordEdit = { ...t, draft };
 }
 
-function editorChip(song) {
-  const edit = ui.chordEdit;
-  if (!edit || edit.chipIndex === null || edit.chipIndex === undefined) return null;
-  const sec = song.sections.find((x) => x.id === edit.secId);
-  const block = sec && ensureBlocks(sec)[edit.blockIndex];
-  return (block && block.chips[edit.chipIndex]) || null;
-}
 
 
 // Oolimo-style: analyzer names the fingering, Andrew picks.
@@ -381,19 +374,52 @@ function renameDraftFromFingering(song) {
   if (top) ui.chordEdit.draft.name = top.name;
 }
 
+// v215: add and edit are the same page. Voicing switch lives on the
+// right side of the diagram in both, driven by the draft (not the
+// saved chip), so switching only takes effect on Save. List:
+// remembered voicing (current song first) + curated voicings; a
+// custom draft fingering not in the list is prepended as "yours".
+function draftVoicings(song, d) {
+  const parsed = parseChordName(d.name);
+  if (!parsed) return { list: [], idx: 0 };
+  const list = [];
+  const seen = new Set();
+  const push = (v) => {
+    if (!v || !v.frets) return;
+    const key = v.frets.join(',');
+    if (seen.has(key)) return;
+    seen.add(key);
+    list.push({ frets: v.frets, kind: v.kind || (v.custom ? 'custom' : 'curated'),
+      ...(v.barres ? { barres: v.barres } : {}) });
+  };
+  const remembered = chordMemory(state.songs, song).find((m) => m.name === parsed.name);
+  if (remembered) push({ ...remembered.voicing, kind: remembered.voicing.custom ? 'custom' : 'remembered' });
+  voicingsFor(parsed).forEach(push);
+  const cur = draftFrets(d);
+  const hasFingering = cur.some((f) => f !== null && f !== undefined);
+  let idx = hasFingering ? list.findIndex((v) => v.frets.join(',') === cur.join(',')) : -1;
+  if (hasFingering && idx < 0) {
+    const barres = (d.barres || []).map((b) => ({
+      fret: normalizeStartFret(d.startFret) + Number(b.fret) - 1,
+      fromStr: b.fromStr, toStr: b.toStr }));
+    list.unshift({ frets: cur, kind: 'custom', ...(barres.length ? { barres } : {}) });
+    idx = 0;
+  }
+  return { list, idx: Math.max(0, idx) };
+}
+
 export function chordEditorView(song) {
   const d = ui.chordEdit.draft;
-  // v203: voicing switching inside the editor too (fingering grid
-  // follows the chosen voicing; Save keeps it).
-  const chip = editorChip(song);
-  const voicings = chip ? chipVoicings(chip) : [];
-  const vIdx = chip ? chipVoicingIndex(chip) : 0;
-  const voicingHtml = voicings.length > 1 ? `<div class="v198-candidates">
+  // v215: voicing switch on the right side of the diagram, same in
+  // add and edit; column always present so layout never shifts.
+  const { list: voicings, idx: vIdx } = draftVoicings(song, d);
+  const multi = voicings.length > 1;
+  const voicingHtml = `<div class="v215-voicing-side${multi ? '' : ' dim'}">
       <span class="v188-dim">voicing</span>
-      <button class="v198-arrow" data-action="chord-editor-voicing" data-dir="-1" aria-label="Previous voicing">‹</button>
-      <span class="v188-dim">${vIdx + 1}/${voicings.length}${voicings[vIdx] && voicings[vIdx].kind === 'custom' ? ' · yours' : ''}</span>
-      <button class="v198-arrow" data-action="chord-editor-voicing" data-dir="1" aria-label="Next voicing">›</button>
-    </div>` : '';
+      <button class="v198-arrow" data-action="chord-editor-voicing" data-dir="-1" ${multi ? '' : 'disabled'} aria-label="Previous voicing">‹</button>
+      <span class="v188-dim">${voicings.length ? `${vIdx + 1}/${voicings.length}` : '–'}${voicings[vIdx] && voicings[vIdx].kind === 'custom' ? ' · yours' : ''}</span>
+      <button class="v198-arrow" data-action="chord-editor-voicing" data-dir="1" ${multi ? '' : 'disabled'} aria-label="Next voicing">›</button>
+    </div>`;
   const candidates = chordCandidates(song, d);
   return `<div class="v188-editor">
     <div class="v188-editor-head">
@@ -404,14 +430,13 @@ export function chordEditorView(song) {
     </div>
     <div data-chord-search>${chordSearchHtml(song, d)}</div>
     <div data-chord-candidates>${chordCandidatesHtml(song, d)}</div>
-    ${voicingHtml}
     <div class="v188-editor-row">
       <label class="v188-dim">Start fret:</label>
       <input class="text-input v188-start-fret" type="text" inputmode="numeric"
         data-chord-field="startFret" value="${normalizeStartFret(d.startFret)}" maxlength="2" autocomplete="off">
       <span class="v188-dim">tap № pill for barre · tap above string for ○/×</span>
     </div>
-    <div class="v188-chord-grid-wrap">${chordEditorSvg(d)}</div>
+    <div class="v188-chord-grid-wrap v215-grid-row">${chordEditorSvg(d)}${voicingHtml}</div>
     <div class="v188-editor-actions">
       ${ui.chordEdit.chipIndex !== null && ui.chordEdit.chipIndex !== undefined ? '<button class="v188-delete" data-action="chord-delete">Delete</button>' : ''}
       <button class="v188-cancel" data-action="chord-close">Cancel</button>
@@ -777,16 +802,16 @@ export function handleChordEditorAction(song, action, el, rerender) {
     buzz(10);
     rerender();
   } else if (action === 'chord-editor-voicing') {
-    const chip = editorChip(song);
-    const list = chip ? chipVoicings(chip) : [];
-    if (chip && list.length > 1) {
-      const next = list[(chipVoicingIndex(chip) + Number(el.dataset.dir) + list.length) % list.length];
-      chip.voicing = { frets: [...next.frets], ...(next.kind === 'custom' ? { custom: true } : {}),
-        ...(next.barres ? { barres: next.barres } : {}) };
-      const sec = song.sections.find((x) => x.id === ui.chordEdit.secId);
-      if (sec) syncSecFromBlocks(sec);
-      save();
-      ui.chordEdit.draft = { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets, chip.voicing.barres, !!chip.voicing.custom), name: chip.name };
+    // v215: draft-driven, identical in add and edit; Save persists.
+    if (ui.chordEdit) {
+      const d = ui.chordEdit.draft;
+      const { list, idx } = draftVoicings(song, d);
+      if (list.length > 1) {
+        const next = list[(idx + Number(el.dataset.dir) + list.length) % list.length];
+        ui.chordEdit.draft = { ...emptyChord(),
+          ...fretsToDiagram(d.name, next.frets, next.barres, next.kind === 'custom'),
+          name: d.name };
+      }
     }
     rerender();
   } else if (action === 'chord-close') {

@@ -319,3 +319,18 @@ console.log('v204 tap-to-section-note OK');
   assert(curatedChordNames('Am').includes('Am7'), 'v214: curated suggestions');
   console.log('v214 add-chord/context/creator OK');
 }
+
+// v215: add/edit same page; voicing switch right of diagram in both.
+{
+  const { readFileSync } = await import('node:fs');
+  const card = readFileSync(new URL('../js/song-card.js', import.meta.url), 'utf8');
+  assert(card.includes('v215-grid-row') && card.includes('v215-voicing-side'),
+    'v215: voicing switch right of diagram');
+  assert(card.includes('draftVoicings(song, d)'),
+    'v215: draft-driven voicings (add + edit)');
+  assert(!card.includes('chipVoicings(chip)'),
+    'v215: no edit-only voicing row');
+  assert(card.includes("ui.chordEdit.chipIndex !== null"),
+    'v215: delete only in edit');
+  console.log('v215 add/edit unified + voicing side OK');
+}

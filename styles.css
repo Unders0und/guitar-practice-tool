@@ -1051,3 +1051,9 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .v203-cell.v211-drop, .v198-all-cell.v211-drop { outline: 2px dashed #9060cc; outline-offset: -2px; border-radius: 10px; }
 
 .v213-loop-row{margin-left:22px;opacity:.92}.v213-dup{color:#ffb020;font-size:.75em}
+
+/* v215: voicing switch right of diagram, add/edit same page */
+.v215-grid-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.v215-voicing-side { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 54px; flex: none; }
+.v215-voicing-side.dim { opacity: .45; }
+.v215-voicing-side .v198-arrow:disabled { cursor: default; }
