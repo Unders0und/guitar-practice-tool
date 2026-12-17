@@ -9,12 +9,26 @@ import {
 import { getAudio } from './audio-store.js';
 
 export function getTime() {
-  if (player.seekTarget != null && Date.now() - player.seekAt < 1200) return player.seekTarget;
-  if (player.scrubbing && player.scrubTime != null) return player.scrubTime;
-  if (player.kind === 'youtube') {
-    return player.ytReady && player.yt.getCurrentTime ? player.yt.getCurrentTime() || 0 : 0;
+  if (player.seekTarget != null && Date.now() - player.seekAt < 1200) {
+    player.lastTime = player.seekTarget;
+    return player.seekTarget;
   }
-  return player.audio ? player.audio.currentTime || 0 : 0;
+  if (player.scrubbing && player.scrubTime != null) return player.scrubTime;
+  let raw = 0;
+  if (player.kind === 'youtube') {
+    raw = player.ytReady && player.yt.getCurrentTime ? player.yt.getCurrentTime() || 0 : 0;
+  } else {
+    raw = player.audio ? player.audio.currentTime || 0 : 0;
+  }
+  // v222: after ENDED, YouTube reports currentTime 0 — the
+  // playhead is really at the end (lastTime), so ⏮ from there
+  // goes to the previous point, not the beginning.
+  if ((player.ended || (!player.playing && raw === 0))
+      && player.lastTime > 1 && raw < player.lastTime - 1) {
+    return player.lastTime;
+  }
+  if (raw > 0 || player.playing) player.lastTime = raw;
+  return raw;
 }
 
 export function getDuration() {
@@ -28,6 +42,8 @@ export function getDuration() {
 export function seek(t) {
   const dur = getDuration();
   const target = Math.max(0, dur ? Math.min(t, dur) : t);
+  player.ended = false;
+  player.lastTime = target;
   player.seekTarget = target;
   player.seekAt = Date.now();
   if (player.kind === 'youtube') {
@@ -39,6 +55,8 @@ export function seek(t) {
 }
 
 export function play() {
+  // Playing after ENDED restarts from 0 (YouTube/audio alike).
+  if (player.ended) { player.ended = false; player.lastTime = 0; }
   if (player.kind === 'youtube') {
     if (player.ytReady && player.yt.playVideo) player.yt.playVideo();
   } else if (player.audio) {
@@ -87,6 +105,9 @@ export function teardownPractice() {
   if (player.audio) { player.audio.removeAttribute('src'); player.audio.load(); }
   player.peaks = null;
   player.duration = 0;
+  player.lastTime = 0;
+  player.ended = false;
+  player.seekTarget = null;
   player.missingFile = false;
   player.root = null;
 }
@@ -169,6 +190,8 @@ export async function setupPlayer(song) {
           const S = window.YT.PlayerState;
           player.playing = e.data === S.PLAYING;
           if (e.data === S.ENDED) {
+            player.ended = true;
+            player.lastTime = getDuration() || player.lastTime;
             const p = practiceOf(song);
             if (p.loop && p.a != null) { seek(p.a); play(); }
           }
@@ -193,6 +216,8 @@ export async function setupPlayer(song) {
     player.audio.addEventListener('ended', () => {
       const s = currentSong();
       if (!s) return;
+      player.ended = true;
+      player.lastTime = getDuration() || player.lastTime;
       const p = practiceOf(s);
       if (p.loop && p.a != null) { seek(p.a); play(); }
       else { player.playing = false; syncUI(); }

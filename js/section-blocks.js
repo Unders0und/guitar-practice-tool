@@ -681,6 +681,13 @@ function transportEntryAt(song, t, durationSec) {
 }
 const POINT_EPS = 0.05;
 export function transportTarget(song, t, dir, durationSec, practice) {
+  // v222: a playhead reported past the duration (stale/ended
+  // player) counts as AT the end, so ⏮ goes to the previous
+  // point (last section B / gap start), not the end point again.
+  const total = durationSec != null && durationSec > 0
+    ? durationSec : songDurationSec(song);
+  if (!Number.isFinite(t) || t < 0) t = 0;
+  if (total && t > total) t = total;
   const points = transportPoints(song, durationSec, practice);
   const time = dir > 0
     ? points.find((x) => x > t + POINT_EPS)

@@ -60,3 +60,19 @@ const song3 = { durationMs:180000, sections:[] };
 assert.deepEqual(transportPoints(song3), [0,180]);
 assert.equal(transportTarget(song3,0,1,180).entry.kind, 'gap');
 console.log('transport-points: all pass');
+
+// v222 regression: after-last unmapped gap / song end.
+// Chorus B=120, gap 120-240. ⏮ from gap mid, gap start, song
+// end, and past-the-end (stale playhead) -> previous point,
+// never the beginning.
+assert.equal(transportTarget(song,180,-1,240).time, 120); // gap mid -> B
+assert.equal(transportTarget(song,120,-1,240).time, 90);  // gap start -> Chorus A
+assert.equal(transportTarget(song,240,-1,240).time, 120); // song end -> B
+assert.equal(transportTarget(song,300,-1,240).time, 120); // past end clamps
+assert.equal(transportTarget(song,180,-1,240).entry.kind, 'gap'); // B owned by gap starting there
+// Unknown duration: open-ended after-last gap, same prev points.
+const songU = { sections: structuredClone(song.sections) };
+assert.equal(transportTarget(songU,180,-1,undefined).time, 120);
+assert.equal(transportTarget(songU,120,-1,undefined).time, 90);
+assert.equal(transportTarget(songU,999,-1,undefined).time, 120);
+console.log('transport-points v222 after-last-gap: pass');

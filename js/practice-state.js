@@ -118,6 +118,11 @@ export const player = {
   yt: null,
   ytReady: false,
   missingFile: false,
+  // v222: last known playhead + ended flag. YouTube resets
+  // getCurrentTime() to 0 after ENDED, which made ⏮ from the
+  // song end compute from the beginning.
+  lastTime: 0,
+  ended: false,
 };
 
 export function currentSong() {

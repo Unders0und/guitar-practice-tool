@@ -37,6 +37,9 @@ export { renderPractice } from './practice-view.js';
 export function loadPracticeSong(songId, handoff = {}) {
   player.handoff = handoff;
   player.playing = !!handoff.playing;
+  player.lastTime = handoff.time || 0;
+  player.ended = false;
+  player.seekTarget = null;
   state.lastPracticeSongId = songId;
   save();
   ui.pickerOpen = false;
