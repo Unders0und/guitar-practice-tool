@@ -93,7 +93,6 @@ export const ui = {
   videoSmall: false,
   practicePage: 0,
   nowLayer: 'play',
-  sectionNotesSecId: null, // v201 fullscreen section notes overlay
   currentSectionId: null,
   error: '',
   finder: { status: 'idle', results: [], songId: null },

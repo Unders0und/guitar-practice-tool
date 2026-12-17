@@ -104,3 +104,17 @@ assert.equal(handleChordAction(song, 'chord-chip',
 assert(sectionBlocksHtml(sec, { displayOnly: true, only: ['chords'] }).includes('v203-strip'),
   'tap same chip again returns to strip');
 console.log('v203 strip/single/editor-tap OK');
+
+// v204: tap small box -> real section note (card book page, richOpen
+// with edit fingering), no Practice-only overlay variant.
+import { readFileSync } from 'node:fs';
+const pv = readFileSync(new URL('../js/practice-view.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+assert(pv.includes('data-action="open-section-note"'), 'box taps to section note');
+assert(!pv.includes('v201-section-notes'), 'divergent overlay gone');
+assert(app.includes('openSongSectionInLibrary'), 'app routes to card section');
+handleChordAction(song, 'chord-chip', el({ sec: 's1', block: '0', chip: '0' }), () => {}, () => {});
+const richHtml = sectionBlocksHtml(sec, { richOpen: true });
+assert(richHtml.includes('v198-edit-fingering') || richHtml.includes('chord-chip-edit'),
+  'section note keeps edit fingering');
+console.log('v204 tap-to-section-note OK');

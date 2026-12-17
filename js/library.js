@@ -4,7 +4,7 @@
 
 import {
   state, save, SMART_COLLECTIONS, collectionById, songsInCollection,
-  songByYoutubeId, addCollection, deleteCollection, addSong, isSmartCollection,
+  songById, songByYoutubeId, addCollection, deleteCollection, addSong, isSmartCollection,
   effectiveTuning,
 } from './store.js';
 import { searchSongs, parseSongTitle, formatDuration, scoreSongMatch } from './search.js';
@@ -642,6 +642,16 @@ export function resetLibraryHome() {
 export function openSongInLibrary(id) {
   ui.view = { type: 'song', songId: id, from: 'all' };
   resetCardUi();
+}
+
+// v204: Practice small-box tap lands on the corresponding section
+// note itself — the song card book page for that section (richOpen:
+// edit fingering, lick editor, add buttons), not a Practice variant.
+export function openSongSectionInLibrary(id, secId) {
+  openSongInLibrary(id);
+  const song = songById(id);
+  const idx = song ? (song.sections || []).findIndex((x) => x.id === secId) : -1;
+  if (idx >= 0) ui.bookPage = idx + 1;
 }
 
 // v186 pointer wiring on the persistent #view root (wired once):

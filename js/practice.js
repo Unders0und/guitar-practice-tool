@@ -40,7 +40,6 @@ export function loadPracticeSong(songId, handoff = {}) {
   ui.pickerOpen = false;
   ui.attachOpen = false;
   ui.addSectionOpen = false;
-  ui.sectionNotesSecId = null;
   closeChordEditor();
   ui.error = '';
   ui.finder = { status: 'idle', results: [], songId: null };
@@ -125,30 +124,7 @@ export function handlePracticeAction(action, elBtn) {
     return;
   }
   if (handleChordEditorAction(song, action, elBtn, () => refreshSections(song))) return;
-  if (action === 'practice-section-notes-open') {
-    const sec = currentSection(song);
-    if (sec) { ui.sectionNotesSecId = sec.id; refreshSections(song); }
-  } else if (action === 'practice-section-notes-close') {
-    ui.sectionNotesSecId = null;
-    refreshSections(song);
-  } else if (action.startsWith('book-add-')) {
-    // Add buttons exist only in fullscreen section notes (v201).
-    const sec = song.sections.find((x) => x.id === ui.sectionNotesSecId);
-    if (sec) {
-      if (action === 'book-add-notes') ensureBlocks(sec).push({ type: 'notes', text: '' });
-      else if (action === 'book-add-lick') ensureBlocks(sec).push({ type: 'lick', lick: emptyLick() });
-      else if (action === 'book-add-chords' && !chordsBlock(sec)) {
-        ensureBlocks(sec).push({ type: 'chords', chips: [], leftover: [] });
-      }
-      syncSecFromBlocks(sec);
-      save();
-      refreshSections(song);
-      const focusSel = action === 'book-add-chords'
-        ? `[data-chord-add-input^="${sec.id}-"]` : '.v201-section-notes .v184-block-text';
-      const areas = document.querySelectorAll(focusSel);
-      if (areas.length) areas[areas.length - 1].focus();
-    }
-  } else if (action === 'practice-layer') {
+  if (action === 'practice-layer') {
     ui.nowLayer = elBtn.dataset.layer || 'play';
     refreshSections(song);
   } else if (action === 'practice-note-seek') {
@@ -291,7 +267,6 @@ export function handlePracticeAction(action, elBtn) {
     if (input) input.focus();
   } else if (action === 'practice-add-section-cancel') {
     ui.addSectionOpen = false;
-  ui.sectionNotesSecId = null;
     refreshSections(song);
   } else if (action === 'practice-attach-toggle') {
     ui.attachOpen = !ui.attachOpen;
@@ -464,7 +439,6 @@ export function handlePracticeSubmit(form) {
     });
     save();
     ui.addSectionOpen = false;
-  ui.sectionNotesSecId = null;
     buzz(15);
     refreshSections(song);
   }

@@ -198,7 +198,7 @@ function sectionsHtml(song) {
   // v202 top half: type beside the section name, e.g. "Test (chords)".
   const hasChips = cur && ensureBlocks(cur).some((b) => b.type === 'chords' && (b.chips || []).length);
   const typeLabel = { play: hasChips ? 'chords' : 'notes', licks: 'licks', notes: 'notes', song: 'song' }[layer];
-  const curHtml = `<div class="current-section" data-action="practice-section-notes-open"
+  const curHtml = `<div class="current-section" ${cur ? `data-action="open-section-note" data-id="${song.id}" data-sec="${cur.id}"` : ''}
       title="Tap to open section notes">
       <div class="current-section-head">
         <span class="current-section-name">${cur ? `${esc(cur.name || 'Section')} <span class="v202-type">(${typeLabel})</span>` : 'Now playing'}</span>
@@ -214,26 +214,11 @@ function sectionsHtml(song) {
     </div>
     ${ui.sourceOpen ? `<div class="source-panel">${sourceRowHtml(song)}</div>` : ''}
     ${curHtml}
-    ${sectionNotesOverlayHtml(song)}
     ${chordEditorOpen() ? `<div class="v203-chord-editor">${chordEditorView(song)}</div>` : ''}
   </div>`;
 }
 
 
-// v201 fullscreen section notes: where editing happens. Small box
-// only displays + navigates here; shared editor with add buttons.
-function sectionNotesOverlayHtml(song) {
-  if (!ui.sectionNotesSecId) return '';
-  const sec = song.sections.find((x) => x.id === ui.sectionNotesSecId);
-  if (!sec) return '';
-  return `<div class="v201-section-notes">
-    <div class="v201-section-notes-head">
-      <span>${esc(sec.name || 'Section')} <span class="v188-dim">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span></span>
-      <button class="sections-toggle" data-action="practice-section-notes-close" aria-label="Close section notes">✕</button>
-    </div>
-    <div class="v201-section-notes-body">${sectionBlocksHtml(sec, {})}</div>
-  </div>`;
-}
 
 function sourceRowHtml(song) {
   const audio = { ...defaultAudio(), ...(song.audio || {}) };

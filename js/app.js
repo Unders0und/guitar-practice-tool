@@ -127,6 +127,14 @@ view.addEventListener('click', (e) => {
     switchTab('library');
     return;
   }
+  // v204: NOW PLAYING box tap -> the corresponding section note
+  // itself (card book page for that section), nothing more/less.
+  if (el.dataset.action === 'open-section-note') {
+    openSongSectionInLibrary(el.dataset.id, el.dataset.sec);
+    switchTab('library');
+    window.scrollTo(0, 0);
+    return;
+  }
   // Cross-module hooks: This week / Library <-> shelves and week setup.
   if (el.dataset.action === 'open-collection-library') {
     openCollectionInLibrary(el.dataset.id);
