@@ -155,29 +155,14 @@ function sectionsHtml(song) {
     syncSecFromBlocks(cur);
     updateSong(song.id, { sections: song.sections });
   }
-  const layer = ui.nowLayer || 'play';
-  const tabs = [['play', 'Play'], ['sections', 'Sections'], ['licks', 'Licks'],
+  const layer = ['play','licks','notes','song'].includes(ui.nowLayer) ? ui.nowLayer : 'play';
+  const tabs = [['play', 'Play'], ['licks', 'Licks'],
     ['notes', 'Notes'], ['song', 'Song']].map(([k, label]) =>
     `<button class="v199-layer-tab${layer === k ? ' sel' : ''}"
       data-action="practice-layer" data-layer="${k}">${label}</button>`).join('');
   const noSec = '<p class="empty-line small">No section at this point in the song.</p>';
   let layerHtml = '';
-  if (layer === 'sections') {
-    layerHtml = `${song.sections.map((sec) => `<button class="section-play${cur && sec.id === cur.id ? ' active' : ''}"
-        data-action="practice-section" data-id="${sec.id}">
-      <span class="section-play-name">${sec.parentId ? '↳ ' : ''}${esc(sec.name || 'Section')}</span>
-      <span class="section-play-time">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span>
-      <span class="section-play-icon">↻</span></button>`).join('')
-      || '<p class="empty-line small">No sections yet — set A/B, then save it as a section.</p>'}
-      ${ui.addSectionOpen
-        ? `<form class="attach-form practice-add-section-form">
-            <input class="text-input" type="text" name="name" placeholder="Section name (riff, solo…)"
-              autocomplete="off" autofocus>
-            <button class="accent-btn" type="submit">Save</button>
-            <button class="cancel-btn" type="button" data-action="practice-add-section-cancel">Cancel</button>
-          </form>`
-        : '<button class="v184-add-block" data-action="practice-add-section-open">＋ add section</button>'}`;
-  } else if (layer === 'licks') {
+  if (layer === 'licks') {
     layerHtml = cur ? sectionBlocksHtml(cur, { only: ['lick'], add: ['lick'] }) : noSec;
   } else if (layer === 'notes') {
     layerHtml = `${cur ? sectionBlocksHtml(cur, { only: ['notes'], add: ['notes'] }) : noSec}
@@ -205,13 +190,13 @@ function sectionsHtml(song) {
         <span class="current-section-name">${cur ? `${esc(cur.name || 'Section')} ♪` : 'Now playing'}</span>
         <span class="current-section-time">${cur ? `${esc(cur.start || '--:--')} – ${esc(cur.end || '--:--')} ↻` : ''}</span>
       </div>
-      <div class="v199-layer-tabs">${tabs}</div>
       ${layerHtml}
     </div>`;
   return `<div class="practice-sections">
     <div class="sections-head">
       <span class="field-label">Now playing</span>
-      <button class="sections-toggle source-label" data-action="practice-source-toggle">${({original:'Original',backing:'🎸 Backing',cover:'Cover + tabs'})[(song.audio||{}).active||'original']} ${ui.sourceOpen ? '▴' : '›'}</button>
+      <div class="v199-layer-tabs">${tabs}</div>
+      <button class="sections-toggle source-label" data-action="practice-source-toggle">${({original:'Original',backing:'Backing',cover:'Cover'})[(song.audio||{}).active||'original']} ${ui.sourceOpen ? '▴' : '›'}</button>
     </div>
     ${ui.sourceOpen ? `<div class="source-panel">${sourceRowHtml(song)}</div>` : ''}
     ${curHtml}

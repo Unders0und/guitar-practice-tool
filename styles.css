@@ -990,3 +990,10 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .v198-preview-btn { width: 30px; height: 30px; padding: 0; margin: 0; align-self: center; }
 .v198-chip { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
 .v199-head-row { padding-right: 84px; }
+
+/* v200: filters on Now playing line */
+.sections-head { flex-wrap: nowrap; gap: 6px; }
+.sections-head .field-label { width: auto; font-size: .72rem; letter-spacing: .04em; }
+.sections-head .v199-layer-tabs { display: flex; gap: 4px; margin: 0; flex: 1; justify-content: center; min-width: 0; }
+.sections-head .v199-layer-tab { flex: none; padding: 4px 9px; border-radius: 999px; font-size: .78rem; white-space: nowrap; }
+.sections-head .source-label { flex: none; padding: 4px 8px; font-size: .78rem; white-space: nowrap; }
