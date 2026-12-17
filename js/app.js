@@ -212,8 +212,11 @@ view.addEventListener('click', (e) => {
   // v211: a chord pill is selected (single detailed diagram) —
   // tapping outside it, or on empty space in the small box, unselects
   // back to the default all-diagrams view instead of opening notes.
-  const selChip = view.querySelector('.v198-chip.sel');
-  if (selChip && !e.target.closest('.v198-chip, .v203-cell, .v198-all-cell, .v202-bottom, .v198-popup, .v199-layer-tab, form, input, textarea, select, a')
+  // v212: never intercept taps inside the chord editor — its SVG
+  // hit rects (barre № pill, dots, head) are not buttons, so the
+  // unselect rule below was swallowing them (barre toggle broke).
+  const selChip = view.querySelector('.v198-chip.sel:not(.v188-editor .v198-chip)');
+  if (selChip && !e.target.closest('.v188-editor, .v203-chord-editor, .v198-chip, .v203-cell, .v198-all-cell, .v202-bottom, .v198-popup, .v199-layer-tab, form, input, textarea, select, a')
     && !e.target.closest('button')) {
     selChip.click();
     return;
@@ -332,7 +335,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=211')
+  navigator.serviceWorker.register('sw.js?v=212')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

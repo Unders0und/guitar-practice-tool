@@ -785,7 +785,7 @@ export function handleChordEditorAction(song, action, el, rerender) {
       const d = ui.chordEdit.draft;
       const fret = Number(el.dataset.fret);
       if (!Array.isArray(d.barres)) d.barres = [];
-      const idx = d.barres.findIndex((b) => b.fret === fret);
+      const idx = d.barres.findIndex((b) => Number(b.fret) === fret);
       if (idx >= 0) d.barres.splice(idx, 1);
       else {
         const dots = d.frets.map((v, i) => (v === fret ? i : null)).filter((i) => i !== null);

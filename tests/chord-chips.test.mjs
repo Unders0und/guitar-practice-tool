@@ -291,3 +291,15 @@ console.log('v204 tap-to-section-note OK');
     'v211: diagram drag wired');
   console.log('v211 chords/default/suggest/reorder OK');
 }
+
+// v212: barre toggle — v211 tap-outside unselect must not swallow
+// editor SVG taps (№ pill/dots/head are rects, not buttons).
+{
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert(app.includes("closest('.v188-editor, .v203-chord-editor,"),
+    'v212: editor excluded from unselect intercept');
+  assert(app.includes("'.v198-chip.sel:not(.v188-editor .v198-chip)'"),
+    'v212: candidate chip in editor is not the selected pill');
+  console.log('v212 barre toggle intercept OK');
+}
