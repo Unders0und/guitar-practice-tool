@@ -241,9 +241,10 @@ function lickEditorView() {
 }
 
 export function chordEditorSvg(d) {
-  const CELL = 40; const HEAD = 48; const LABEL = 18; const NUM_F = 5; // v189 taller head
-  const ox = CELL * 2; const oy = HEAD;
-  const w = ox + 5 * CELL + 4; const h = HEAD + NUM_F * CELL + LABEL;
+  const CELL = 36; const HEAD = 48; const LABEL = 18; const NUM_F = 5; // v189 taller head
+  // v209: equal padding both sides so the fretboard itself is centered.
+  const ox = CELL * 1.5; const oy = HEAD;
+  const w = ox + 5 * CELL + ox; const h = HEAD + NUM_F * CELL + LABEL;
   const names = ['E', 'A', 'D', 'G', 'B', 'e'];
   let s = `<svg class="v188-chord-grid" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
   (d.barres || []).forEach((b) => {
@@ -259,7 +260,7 @@ export function chordEditorSvg(d) {
   for (let f = 0; f < NUM_F; f++) {
     const cy = oy + f * CELL + CELL / 2;
     const barred = (d.barres || []).some((b) => Number(b.fret) === f + 1);
-    s += `<text x="${ox / 2}" y="${cy + 4}" text-anchor="end" font-size="11" fill="${barred ? '#c9a0ff' : '#666'}"${barred ? ' font-weight="bold"' : ''}>${normalizeStartFret(d.startFret) + f}</text>`;
+    s += `<text x="${ox - 8}" y="${cy + 4}" text-anchor="end" font-size="11" fill="${barred ? '#c9a0ff' : '#666'}"${barred ? ' font-weight="bold"' : ''}>${normalizeStartFret(d.startFret) + f}</text>`;
     s += `<rect class="v188-hit" x="0" y="${oy + f * CELL + 2}" width="${ox - 6}" height="${CELL - 4}" fill="transparent" data-action="chord-barre" data-fret="${f + 1}"/>`;
   }
   for (let st = 0; st < 6; st++) {
@@ -308,7 +309,7 @@ export function openChordEditor(song, t) {
   const block = sec && ensureBlocks(sec)[t.blockIndex];
   const chip = block && t.chipIndex !== null ? block.chips[t.chipIndex] : null;
   const draft = chip && chip.voicing && chip.voicing.frets
-    ? { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets) }
+    ? { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets, chip.voicing.barres) }
     : emptyChord();
   if (chip) draft.name = chip.name;
   ui.chordEdit = { ...t, draft };
@@ -329,13 +330,13 @@ function chordCandidates(song, d) {
 }
 function chordCandidatesHtml(song, d) {
   const analysis = analyzeChord(draftFrets(d), effectiveTuning(song));
-  const candidates = analysis.candidates.slice(0, 4);
-  if (!candidates.length) return '';
+  const candidates = analysis.candidates.slice(0, 8);
+  if (!candidates.length) return '<div class="v198-candidates v209-candidates-empty"></div>';
   return `<div class="v198-candidates">
       <span class="v188-dim">sounds like</span>
       ${candidates.map((c) => `<button class="v198-chip${d.name === c.name ? ' sel' : ''}"
         data-action="chord-name-pick" data-name="${esc(c.name)}">${esc(c.name)}</button>`).join('')}
-      ${analysis.remarks.length ? `<span class="v188-dim">${esc(analysis.remarks[0])}</span>` : ''}
+      ${analysis.remarks.length ? `<span class="v188-dim v209-candidates-remark">${esc(analysis.remarks[0])}</span>` : ''}
     </div>`;
 }
 
@@ -393,7 +394,34 @@ function bookView(song) {
   } else {
     const sec = secs[page - 1];
     title = `${sec.name || `Section ${page}`}  ${page}/${total}`;
-    body = sectionBlocksHtml(sec, { richOpen: true });
+    // v209: same filters/layers as the NOW PLAYING small box
+    // (Play/Licks/Notes/Song), editing stays rich here.
+    const layer = ['play', 'licks', 'notes', 'song'].includes(ui.bookLayer) ? ui.bookLayer : 'play';
+    const tabs = [['play', 'Play'], ['licks', 'Licks'],
+      ['notes', 'Notes'], ['song', 'Song']].map(([k, label]) =>
+      `<button class="v199-layer-tab${layer === k ? ' sel' : ''}"
+        data-action="book-layer" data-layer="${k}">${label}</button>`).join('');
+    let layerBody = '';
+    if (layer === 'licks') {
+      layerBody = sectionBlocksHtml(sec, { richOpen: true, only: ['lick'], add: ['lick'],
+        empty: 'No licks in this section yet.' });
+    } else if (layer === 'notes') {
+      layerBody = `${sectionBlocksHtml(sec, { richOpen: true, only: ['notes'], add: ['notes'],
+        empty: 'No section notes yet.' })}
+        <div class="v184-label">Song notes</div>
+        <textarea class="song-notes" data-field="notes"
+          placeholder="Personal notes…">${esc(song.notes)}</textarea>`;
+    } else if (layer === 'song') {
+      const rows = [['Key', song.key], ['BPM', song.bpm],
+        ['Tuning', effectiveTuning(song)], ['Genre', song.genre], ['Tone', song.tone]]
+        .filter(([, v]) => v).map(([k, v]) =>
+          `<div class="v199-song-row"><span>${k}</span><span>${esc(v)}</span></div>`).join('');
+      layerBody = rows || '<p class="empty-line small">No song info yet.</p>';
+    } else {
+      layerBody = sectionBlocksHtml(sec, { richOpen: true, only: ['chords', 'notes'],
+        add: ['notes', 'chords'] });
+    }
+    body = `<div class="v209-book-tabs">${tabs}</div>${layerBody}`;
   }
   return `<div class="v184-book">
     <div class="v184-book-head">
@@ -611,6 +639,7 @@ export function wireLibraryPointer(root, rerender) {
     const startIdx = rows.indexOf(row);
     if (startIdx < 0 || rows.length < 2) return;
     e.preventDefault();
+    ui.suppressClickUntil = Date.now() + 600;
     const rects = rows.map((r) => r.getBoundingClientRect());
     const heights = rows.map((r, i) => rects[i].height || r.offsetHeight || 44);
     let tops = rects.map((r) => r.top);
@@ -653,7 +682,7 @@ export function wireLibraryPointer(root, rerender) {
     if (!rowDrag || (e.pointerId !== undefined && e.pointerId !== rowDrag.pointerId)) return;
     const { rows, startIdx, targetIdx, onDrop } = rowDrag;
     rowDrag = null;
-    ui.suppressClickUntil = Date.now() + 400;
+    ui.suppressClickUntil = Date.now() + 600;
     rows.forEach((r) => { r.style.transform = ''; r.classList.remove('dragging'); });
     if (targetIdx === startIdx) return;
     onDrop(startIdx, targetIdx);
@@ -686,11 +715,12 @@ export function handleChordEditorAction(song, action, el, rerender) {
     const list = chip ? chipVoicings(chip) : [];
     if (chip && list.length > 1) {
       const next = list[(chipVoicingIndex(chip) + Number(el.dataset.dir) + list.length) % list.length];
-      chip.voicing = { frets: [...next.frets], ...(next.kind === 'custom' ? { custom: true } : {}) };
+      chip.voicing = { frets: [...next.frets], ...(next.kind === 'custom' ? { custom: true } : {}),
+        ...(next.barres ? { barres: next.barres } : {}) };
       const sec = song.sections.find((x) => x.id === ui.chordEdit.secId);
       if (sec) syncSecFromBlocks(sec);
       save();
-      ui.chordEdit.draft = { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets), name: chip.name };
+      ui.chordEdit.draft = { ...emptyChord(), ...fretsToDiagram(chip.name, chip.voicing.frets, chip.voicing.barres), name: chip.name };
     }
     rerender();
   } else if (action === 'chord-close') {
@@ -737,14 +767,18 @@ export function handleChordEditorAction(song, action, el, rerender) {
       const frets = draftFrets(d);
       const top = analyzeChord(frets, effectiveTuning(song)).candidates[0];
       const name = (d.name || '').trim() || (top && top.name) || '?';
-      const chip = { name, voicing: { frets, custom: true } };
+      const barres = (d.barres || []).map((b) => ({
+        fret: normalizeStartFret(d.startFret) + Number(b.fret) - 1,
+        fromStr: b.fromStr, toStr: b.toStr,
+      }));
+      const chip = { name, voicing: { frets, custom: true, ...(barres.length ? { barres } : {}) } };
       if (edit.chipIndex !== null && edit.chipIndex !== undefined) {
         block.chips[edit.chipIndex] = chip;
       } else {
         block.chips.push(chip);
       }
       if (!Array.isArray(state.chordLibrary)) state.chordLibrary = [];
-      const libEntry = { ...fretsToDiagram(name, frets), name };
+      const libEntry = { ...fretsToDiagram(name, frets, barres), name };
       const libIdx = state.chordLibrary.findIndex((c) => c.name === name);
       if (libIdx >= 0) state.chordLibrary[libIdx] = libEntry;
       else state.chordLibrary.push(libEntry);
@@ -897,6 +931,7 @@ export function handleCardAction(action, el, rerender) {
   } else if (action === 'section-drag-handle') {
     // Drag is pointer-driven (see wireCardPointer); click alone does nothing.
   } else if (action === 'open-book') {
+    // v209: a drag (or tap on the drag handle) never opens notes.
     if (Date.now() < (ui.suppressClickUntil || 0)) return;
     const idx = song.sections.findIndex((x) => x.id === el.dataset.id);
     if (idx >= 0) {
@@ -906,6 +941,9 @@ export function handleCardAction(action, el, rerender) {
       rerender();
       window.scrollTo(0, 0);
     }
+  } else if (action === 'book-layer') {
+    ui.bookLayer = el.dataset.layer || 'play';
+    rerender();
   } else if (action === 'book-close') {
     ui.bookPage = null;
     rerender();

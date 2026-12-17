@@ -380,6 +380,7 @@ function wirePracticeSectionDrag(root) {
     const startIdx = rows.indexOf(row);
     if (startIdx < 0 || rows.length < 2) return;
     e.preventDefault();
+    secDragSuppressUntil = Date.now() + 600;
     const rects = rows.map((r) => r.getBoundingClientRect());
     secDrag = {
       rows, startIdx, targetIdx: startIdx, startY: e.clientY,
@@ -418,7 +419,7 @@ function wirePracticeSectionDrag(root) {
     if (!secDrag || (e.pointerId !== undefined && e.pointerId !== secDrag.pointerId)) return;
     const { rows, startIdx, targetIdx } = secDrag;
     secDrag = null;
-    secDragSuppressUntil = Date.now() + 400;
+    secDragSuppressUntil = Date.now() + 600;
     rows.forEach((r) => { r.style.transform = ''; r.classList.remove('dragging'); });
     if (targetIdx === startIdx) return;
     const song = currentSong();

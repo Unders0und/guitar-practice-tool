@@ -190,3 +190,40 @@ console.log('v204 tap-to-section-note OK');
   ui.chordEdit = null;
   console.log('v208 start-fret numeric/immediate OK');
 }
+
+// v209 batch
+{
+  const fs = await import('node:fs');
+  const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+  const { fretsToDiagram, chordDiagramSvg } = await import('../js/section-blocks.js');
+  // (5) barre renders outside edit for 2-at-min shapes + explicit
+  assert.equal(fretsToDiagram('Bm', [null,2,4,4,3,2]).barres.length, 1, 'v209: Bm barre inferred');
+  assert.equal(fretsToDiagram('Bb', [null,1,3,3,3,1]).barres.length, 1, 'v209: Bb barre inferred');
+  assert.equal(fretsToDiagram('F', [1,3,3,2,1,1]).barres.length, 1, 'v209: F barre');
+  assert.equal(fretsToDiagram('C', [null,3,2,0,1,0]).barres.length, 0, 'v209: C no barre');
+  assert.equal(fretsToDiagram('A', [null,0,2,2,2,0]).barres.length, 0, 'v209: A open no barre');
+  const explicit = fretsToDiagram('X', [null,0,2,2,2,0], [{fret:2,fromStr:2,toStr:4}]);
+  assert.equal(explicit.barres.length, 1, 'v209: explicit barre kept');
+  assert(chordDiagramSvg(fretsToDiagram('Bm',[null,2,4,4,3,2]), 'tiny').includes('<rect'),
+    'v209: barre rect in tiny strip diagram');
+  const app = read('../js/app.js'); const card = read('../js/song-card.js');
+  const css = read('../styles.css');
+  assert(app.includes("classList.contains('v188-start-fret')") && app.includes('.select()'),
+    'v209: start fret select-all on tap');
+  assert(card.includes("data-action=\"book-layer\"") && card.includes('v209-book-tabs'),
+    'v209: filters in section edit fullscreen');
+  assert(css.includes('.v198-candidates { flex-wrap: nowrap; overflow-x: auto'),
+    'v209: sounds-like one scrollable row');
+  assert(css.includes('height: 40px'), 'v209: fixed candidates height, no diagram shift');
+  assert(app.includes("closest('.v186-drag-handle')) return"),
+    'v209: drag handle click never opens notes');
+  assert(app.includes('sectionNoteFromPractice') && app.includes("switchTab('practice')"),
+    'v209: close returns to Practice');
+  // (3) centered: fretboard span centered in svg width
+  const { chordEditorSvg } = await import('../js/song-card.js');
+  const svg = chordEditorSvg({ name:'F', startFret:1, strings:Array(6).fill(null),
+    frets:[1,3,3,2,1,1], barres:[{fret:1,fromStr:0,toStr:5}] });
+  const w = Number(svg.match(/width="([\d.]+)"/)[1]);
+  assert.equal(w, 288, 'v209: editor svg width');
+  console.log('v209 batch OK');
+}

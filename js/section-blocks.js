@@ -175,18 +175,27 @@ export const chipUi = { openKey: null, previewKeys: new Set(), createTarget: nul
 const blockKey = (sec, i) => `${sec.id}|${i}`;
 
 // Chip frets -> diagram object for chordDiagramSvg.
-export function fretsToDiagram(name, frets) {
+// v209 barre fix: explicit barres (saved from the editor, absolute
+// frets) always render; otherwise infer a barre when >=2 strings
+// sit at the lowest fret with no open strings (Bm x24432, Bb
+// x13331 — the old >=3 rule dropped those outside edit mode).
+export function fretsToDiagram(name, frets, savedBarres) {
   const pos = (frets || []).filter((x) => x !== null && x > 0);
   const hasOpen = (frets || []).some((x) => x === 0);
   const startFret = !pos.length || hasOpen || Math.min(...pos) <= 1
     ? 1 : Math.min(...pos);
   const strings = (frets || []).map((x) => (x === null ? 'x' : x === 0 ? 'o' : null));
   const rel = (frets || []).map((x) => (x !== null && x > 0 ? x - startFret + 1 : null));
-  const barres = [];
-  if (pos.length) {
+  let barres = [];
+  if (Array.isArray(savedBarres) && savedBarres.length) {
+    barres = savedBarres.map((b) => ({
+      fret: Number(b.fret) - startFret + 1,
+      fromStr: b.fromStr, toStr: b.toStr,
+    })).filter((b) => b.fret >= 1);
+  } else if (pos.length && !hasOpen) {
     const min = Math.min(...pos);
     const atMin = (frets || []).map((x, i) => (x === min ? i : null)).filter((i) => i !== null);
-    if (atMin.length >= 3 && !hasOpen) {
+    if (atMin.length >= 2) {
       barres.push({ fret: min - startFret + 1, fromStr: atMin[0], toStr: atMin[atMin.length - 1] });
     }
   }
@@ -204,7 +213,7 @@ function chipNotes(chip) {
 function chipDiagramHtml(sec, blockIdx, chipIdx, chip, mini = false) {
   const frets = chip.voicing && chip.voicing.frets;
   if (!frets) return '<p class="empty-line small">No diagram yet.</p>';
-  return chordDiagramSvg(fretsToDiagram(chip.name, frets), mini);
+  return chordDiagramSvg(fretsToDiagram(chip.name, frets, chip.voicing.barres), mini);
 }
 
 function voicingArrows(sec, blockIdx, chipIdx, chip) {
@@ -343,7 +352,8 @@ export function handleChordAction(song, action, el, save, rerender) {
     const list = chipVoicings(chip);
     if (list.length > 1) {
       const next = list[(chipVoicingIndex(chip) + Number(el.dataset.dir) + list.length) % list.length];
-      chip.voicing = { frets: [...next.frets], ...(next.kind === 'custom' ? { custom: true } : {}) };
+      chip.voicing = { frets: [...next.frets], ...(next.kind === 'custom' ? { custom: true } : {}),
+        ...(next.barres ? { barres: next.barres } : {}) };
       syncSecFromBlocks(sec);
       save();
     }

@@ -1029,3 +1029,12 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
 .sections-overlay-head { position: sticky; top: -14px; background: #10101a; padding: 14px 0 8px; margin-top: -14px; z-index: 1; }
 .sections-overlay .v186-drag-handle { touch-action: none; cursor: grab; }
 .sections-overlay .v184-sec-row.dragging { position: relative; z-index: 2; opacity: .92; }
+
+/* v209: sounds-like chips one row, sideways swipe only the chips;
+   fixed-height slot so diagram never shifts when chips change. */
+.v198-candidates { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; height: 40px; min-height: 40px; align-items: center; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.v198-candidates::-webkit-scrollbar { display: none; }
+.v198-candidates .v198-chip, .v198-candidates .v188-dim { flex: none; white-space: nowrap; }
+.v209-book-tabs { display: flex; gap: 5px; margin: 0 0 10px; }
+.v209-book-tabs .v199-layer-tab { flex: 1; }
+.v188-chord-grid-wrap { justify-content: center; }

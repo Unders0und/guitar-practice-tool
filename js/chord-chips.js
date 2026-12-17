@@ -226,7 +226,7 @@ export function chipVoicings(chip) {
   const cur = chip.voicing && chip.voicing.frets;
   if (cur && chip.voicing.custom) {
     const key = cur.join(',');
-    return [{ frets: cur, kind: 'custom' },
+    return [{ frets: cur, kind: 'custom', barres: chip.voicing.barres },
       ...curated.filter((v) => v.frets.join(',') !== key)];
   }
   return curated;

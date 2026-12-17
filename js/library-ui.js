@@ -31,6 +31,7 @@ export const ui = {
   // Song card (v184, old Guitar Journal structure)
   cardTab: 'notes', playlistsOpen: false, sectionEdit: false,
   bookPage: null, // null closed; 0 personal notes; 1..N sections
+  bookLayer: 'play', // v209 filters in section edit fullscreen
   renameOpen: null, renameError: '', // v187 playlist rename
   lickEdit: null, // v188 {blockIndex, draft}
   chordEdit: null, // v198 {secId, blockIndex, chipIndex|null, draft}

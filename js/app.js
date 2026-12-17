@@ -11,6 +11,7 @@ import {
 import { renderWeek, handleWeekAction, handleWeekSubmit, handleWeekInput } from './week.js';
 import { handleSpotifyCallback } from './spotify.js';
 import { initPlayer, setMiniVisible, syncFromPractice } from './player.js';
+import { ui as libUi } from './library-ui.js';
 import {
   renderPractice, teardownPractice, loadPracticeSong, getPracticePlayback,
   handlePracticeAction, handlePracticeSubmit,
@@ -21,6 +22,7 @@ const view = document.getElementById('view');
 const tabs = document.querySelectorAll('.tab');
 let current = 'today';
 let practiceReturn = 'today';
+let sectionNoteFromPractice = false; // v209
 
 function render() {
   view.dataset.tab = current;
@@ -98,7 +100,20 @@ view.addEventListener('pointerdown', (e) => {
   chip.addEventListener('pointercancel', cancel, { once: true });
 });
 
+// v209: tapping Start fret selects all, ready to type replacement.
+view.addEventListener('focusin', (e) => {
+  if (e.target.classList && e.target.classList.contains('v188-start-fret')) {
+    setTimeout(() => { try { e.target.select(); } catch { /* noop */ } }, 0);
+  }
+});
 view.addEventListener('click', (e) => {
+  if (e.target.classList && e.target.classList.contains('v188-start-fret')) {
+    e.target.select();
+    return;
+  }
+  // v209: reordering must never open section notes / jump sections —
+  // clicks landing on a drag handle are drags, not taps.
+  if (e.target.closest && e.target.closest('.v186-drag-handle')) return;
   // v199: tap outside an open preview-all grid closes it.
   const openPreview = view.querySelector('.v198-preview-open');
   if (openPreview && !e.target.closest('.v198-chords')) {
@@ -123,6 +138,7 @@ view.addEventListener('click', (e) => {
   }
   // Cross-module hook: Notes song note -> Library song card.
   if (el.dataset.action === 'open-song-library') {
+    sectionNoteFromPractice = false;
     openSongInLibrary(el.dataset.id);
     switchTab('library');
     return;
@@ -130,6 +146,7 @@ view.addEventListener('click', (e) => {
   // v204: NOW PLAYING box tap -> the corresponding section note
   // itself (card book page for that section), nothing more/less.
   if (el.dataset.action === 'open-section-note') {
+    sectionNoteFromPractice = true;
     openSongSectionInLibrary(el.dataset.id, el.dataset.sec);
     switchTab('library');
     window.scrollTo(0, 0);
@@ -147,6 +164,14 @@ view.addEventListener('click', (e) => {
   }
   if (el.dataset.action === 'open-library-tab') {
     switchTab('library');
+    return;
+  }
+  // v209: closing section notes opened from Practice returns to
+  // Practice where he was, not back to song notes/Library.
+  if (el.dataset.action === 'book-close' && sectionNoteFromPractice) {
+    sectionNoteFromPractice = false;
+    libUi.bookPage = null;
+    switchTab('practice');
     return;
   }
   if (current === 'today') handleTodayAction(el.dataset.action, el, render);
@@ -209,7 +234,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=208')
+  navigator.serviceWorker.register('sw.js?v=209')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }
