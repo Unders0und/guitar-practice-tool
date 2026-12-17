@@ -312,8 +312,6 @@ function chordsBlockHtml(sec, b, i, opts) {
     </div>
     ${popup}${all}
     ${(b.leftover || []).length ? `<p class="v198-leftover">${esc(b.leftover.join(' '))}</p>` : ''}
-    ${opts.displayOnly ? '' : `<button class="v198-add-btn create v214-add-chord" type="button"
-        data-action="chord-create-chip" data-sec="${sec.id}" data-block="${i}">＋ add chord</button>`}
   </div>`;
 }
 
@@ -467,11 +465,13 @@ export function sectionBlocksHtml(sec, opts = {}) {
   const btn = {
     notes: '<button class="v184-add-block" data-action="book-add-notes">＋ Notes</button>',
     lick: '<button class="v184-add-block lick" data-action="book-add-lick">🎸 ＋ Lick</button>',
-    chords: '<button class="v184-add-block chords" data-action="book-add-chords">＋ add chord</button>',
+    chords: '<button class="v184-add-block chords" data-action="book-add-chords">＋ Chords</button>',
   };
-  // v216: ONE add-chord button — when a chords block is shown it
-  // carries ＋ add chord itself, so the add row drops its duplicate.
-  const addBtns = add.filter((k) => !(k === 'chords' && chordsShown));
+  // v217: ONE add-chord button, in the add row beside ＋ Notes
+  // (Andrew: v216 removed the wrong one). The chords block itself
+  // carries no standalone button; book-add-chords creates the
+  // block if needed and opens the unified editor.
+  const addBtns = add;
   if (!opts.displayOnly && addBtns.length) {
     body += `<div class="v184-add-blocks">${addBtns.map((k) => btn[k]).join('')}</div>`;
   }

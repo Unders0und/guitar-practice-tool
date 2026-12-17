@@ -56,7 +56,7 @@ assert(html.includes('v198-chip'), 'chips render');
 assert(!html.includes('▦'), 'v211: no preview toggle, all diagrams by default');
 assert(html.includes('v198-all'), 'v211: all diagrams grid by default');
 assert(!html.includes('chord-chip-remove'), 'popup has no delete');
-assert(html.includes('＋ add chord'), 'add chord button');
+assert(html.includes('＋ Chords'), 'add chord button in add row');
 assert(!html.includes('>Chords</div>\n        <textarea'), 'no plain-text chords');
 assert(html.includes('weird'), 'leftover kept');
 
@@ -305,7 +305,7 @@ console.log('v204 tap-to-section-note OK');
   const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
   const blocks = read('../js/section-blocks.js');
   assert(!blocks.includes('v198-add-form'), 'v214: no separate add search bar');
-  assert(blocks.includes('＋ add chord'), 'v214: one add chord button');
+  assert(blocks.includes('＋ Chords'), 'v217: one add chord button in add row');
   const card = read('../js/song-card.js');
   assert(card.includes('chord-search-pick') && card.includes('applyChordNameToDraft'),
     'v214: name search changes diagram');
@@ -340,9 +340,9 @@ console.log('v204 tap-to-section-note OK');
   const { readFileSync } = await import('node:fs');
   const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
   const blocks = read('../js/section-blocks.js');
-  assert(!blocks.includes('＋ Chords'), 'v216: no duplicate + Chords button');
-  assert(blocks.includes("k === 'chords' && chordsShown"),
-    'v216: add row drops chords when block carries its own button');
+  assert(blocks.includes('＋ Chords'), 'v217: + Chords back in add row');
+  assert(!blocks.includes('＋ add chord'),
+    'v217: standalone add chord inside block removed');
   const card = read('../js/song-card.js');
   assert(card.includes('chordEditorGridHtml(song, nd)'),
     'v216: rename re-renders grid WITH voicing column');
@@ -353,11 +353,12 @@ console.log('v204 tap-to-section-note OK');
   const { sectionBlocksHtml } = await import('../js/section-blocks.js');
   const sec = { id: 's1', blocks: [{ type: 'chords', chips: [], leftover: [] }] };
   const html = sectionBlocksHtml(sec, { richOpen: true, only: ['chords', 'notes'] });
-  assert((html.match(/＋ add chord/g) || []).length === 1,
-    'v216: exactly one add chord button rendered');
+  assert((html.match(/＋ Chords/g) || []).length === 1
+    && html.indexOf('＋ Notes') < html.indexOf('＋ Chords'),
+    'v217: exactly one, beside Notes');
   const sec2 = { id: 's2', blocks: [] };
   const html2 = sectionBlocksHtml(sec2, { richOpen: true, only: ['chords', 'notes'] });
-  assert((html2.match(/＋ add chord/g) || []).length === 1,
-    'v216: one add chord button when no chords block yet');
-  console.log('v216 single button + voicing survives rename OK');
+  assert((html2.match(/＋ Chords/g) || []).length === 1,
+    'v217: one button when no chords block yet');
+  console.log('v217 button beside Notes + voicing survives rename OK');
 }
