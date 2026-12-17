@@ -77,7 +77,8 @@ view.addEventListener('contextmenu', (e) => {
 });
 view.addEventListener('pointerdown', (e) => {
   const chip = e.target.closest('.v198-chip');
-  if (!chip) return;
+  // v201: NOW PLAYING only displays — no long-press delete there.
+  if (!chip || chip.closest('.current-section')) return;
   const timer = setTimeout(() => {
     chipLongPressedAt = Date.now();
     if (!confirm(`Remove chord ${chip.textContent.trim()}?`)) return;
@@ -200,7 +201,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js?v=200')
+  navigator.serviceWorker.register('sw.js?v=201')
     .then((reg) => reg.update())
     .catch(() => { /* offline shell is a bonus */ });
 }

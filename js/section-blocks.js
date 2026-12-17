@@ -192,7 +192,7 @@ function chipNotes(chip) {
 
 function chipDiagramHtml(sec, blockIdx, chipIdx, chip, mini = false) {
   const frets = chip.voicing && chip.voicing.frets;
-  if (!frets) return '<p class="empty-line small">No diagram yet — create this chord to set a fingering.</p>';
+  if (!frets) return '<p class="empty-line small">No diagram yet.</p>';
   return chordDiagramSvg(fretsToDiagram(chip.name, frets), mini);
 }
 
@@ -260,14 +260,14 @@ function chordsBlockHtml(sec, b, i, opts) {
     </div>
     ${popup}${all}
     ${(b.leftover || []).length ? `<p class="v198-leftover">${esc(b.leftover.join(' '))}</p>` : ''}
-    <form class="v198-add-form" data-sec="${sec.id}" data-block="${i}">
+    ${opts.displayOnly ? '' : `<form class="v198-add-form" data-sec="${sec.id}" data-block="${i}">
       <input class="text-input v198-add-input" type="text" name="chords"
         data-chord-add-input="${sec.id}-${i}" placeholder="Am F C G"
         autocomplete="off" enterkeyhint="done" aria-label="Add chords by name">
       <button class="v198-add-btn" type="submit">Add</button>
       ${opts.richOpen ? `<button class="v198-add-btn create" type="button"
         data-action="chord-create-chip" data-sec="${sec.id}" data-block="${i}">＋ create chord</button>` : ''}
-    </form>
+    </form>`}
   </div>`;
 }
 
@@ -351,8 +351,10 @@ export function handleChordAddForm(song, form, save, rerender) {
 
 // The editor itself. opts.add: which add buttons to show
 // ('notes'|'lick'|'chords'); opts.richOpen: lick blocks tappable +
-// create/edit chord fingering (song card; Practice stays calm with
-// the same chips, popup and preview-all).
+// create/edit chord fingering (song card). opts.displayOnly (v201,
+// Practice NOW PLAYING): display + tap only — no add form/buttons,
+// notes render as text; adding/editing happens on the song card.
+// opts.empty: quiet empty-state text when nothing renders.
 export function sectionBlocksHtml(sec, opts = {}) {
   const add = opts.add || ['notes', 'lick', 'chords'];
   const blocks = ensureBlocks(sec);
@@ -363,20 +365,32 @@ export function sectionBlocksHtml(sec, opts = {}) {
     if (b.type === 'chords') { if (chordsShown) return ''; chordsShown = true; }
     if (b.type === 'lick') return opts.richOpen ? lickBlockHtml(b, i)
       : lickBlockHtml(b, i).replace(' data-action="lick-open"', '').replace(' role="button"', '');
-    if (b.type === 'chords') return chordsBlockHtml(sec, b, i, opts);
+    if (b.type === 'chords') {
+      if (opts.displayOnly && !(b.chips || []).length && !(b.leftover || []).length) return '';
+      return chordsBlockHtml(sec, b, i, opts);
+    }
+    if (opts.displayOnly) {
+      if (!(b.text || '').trim()) return '';
+      return `<div class="v184-block">
+        <div class="v184-block-label">Notes</div>
+        <p class="v201-notes-text">${esc(b.text)}</p>
+      </div>`;
+    }
     return `<div class="v184-block">
         <div class="v184-block-label">Notes</div>
         <textarea class="song-notes v184-block-text" data-block-section="${sec.id}"
           data-block-index="${i}" placeholder="Notes…">${esc(b.text)}</textarea>
       </div>`;
   }).join('')
-    || '<p class="empty-line small">Nothing here yet.</p>';
+    || `<p class="empty-line small">${esc(opts.empty || 'Nothing here yet.')}</p>`;
   const btn = {
     notes: '<button class="v184-add-block" data-action="book-add-notes">＋ Notes</button>',
     lick: '<button class="v184-add-block lick" data-action="book-add-lick">🎸 ＋ Lick</button>',
     chords: '<button class="v184-add-block chords" data-action="book-add-chords">＋ Chords</button>',
   };
-  body += `<div class="v184-add-blocks">${add.map((k) => btn[k]).join('')}</div>`;
+  if (!opts.displayOnly && add.length) {
+    body += `<div class="v184-add-blocks">${add.map((k) => btn[k]).join('')}</div>`;
+  }
   return body;
 }
 

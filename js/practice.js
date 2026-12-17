@@ -37,6 +37,7 @@ export function loadPracticeSong(songId, handoff = {}) {
   ui.pickerOpen = false;
   ui.attachOpen = false;
   ui.addSectionOpen = false;
+  ui.sectionNotesSecId = null;
   ui.error = '';
   ui.finder = { status: 'idle', results: [], songId: null };
   // Full setup happens in renderPractice -> setupPlayer.
@@ -112,44 +113,32 @@ export function handlePracticeAction(action, elBtn) {
   if (handleChordAction(song, action, elBtn, save, () => refreshSections(song)) === true) {
     return;
   }
-  if (action === 'book-add-notes') {
-    // Same add buttons as the card's blocks editor, current section.
+  if (action === 'practice-section-notes-open') {
     const sec = currentSection(song);
+    if (sec) { ui.sectionNotesSecId = sec.id; refreshSections(song); }
+  } else if (action === 'practice-section-notes-close') {
+    ui.sectionNotesSecId = null;
+    refreshSections(song);
+  } else if (action.startsWith('book-add-')) {
+    // Add buttons exist only in fullscreen section notes (v201).
+    const sec = song.sections.find((x) => x.id === ui.sectionNotesSecId);
     if (sec) {
-      ensureBlocks(sec).push({ type: 'notes', text: '' });
+      if (action === 'book-add-notes') ensureBlocks(sec).push({ type: 'notes', text: '' });
+      else if (action === 'book-add-lick') ensureBlocks(sec).push({ type: 'lick', lick: emptyLick() });
+      else if (action === 'book-add-chords' && !chordsBlock(sec)) {
+        ensureBlocks(sec).push({ type: 'chords', chips: [], leftover: [] });
+      }
       syncSecFromBlocks(sec);
       save();
       refreshSections(song);
-      const areas = document.querySelectorAll('.current-section .v184-block-text');
+      const focusSel = action === 'book-add-chords'
+        ? `[data-chord-add-input^="${sec.id}-"]` : '.v201-section-notes .v184-block-text';
+      const areas = document.querySelectorAll(focusSel);
       if (areas.length) areas[areas.length - 1].focus();
-    }
-  } else if (action === 'book-add-chords') {
-    const sec = currentSection(song);
-    if (sec) {
-      if (!chordsBlock(sec)) {
-        ensureBlocks(sec).push({ type: 'chords', chips: [], leftover: [] });
-        save();
-        refreshSections(song);
-      }
-      const input = document.querySelector(`[data-chord-add-input^="${sec.id}-"]`);
-      if (input) input.focus();
     }
   } else if (action === 'practice-layer') {
     ui.nowLayer = elBtn.dataset.layer || 'play';
     refreshSections(song);
-  } else if (action === 'book-add-lick') {
-    const sec = currentSection(song);
-    if (sec) {
-      ensureBlocks(sec).push({ type: 'lick', lick: emptyLick() });
-      save();
-      refreshSections(song);
-    }
-  } else if (action === 'practice-note-stamp') {
-    const stamp = formatTime(getTime());
-    const area = el('.practice-notes-area');
-    const next = `${song.notes ? `${song.notes.replace(/\s+$/, '')}\n` : ''}${stamp} `;
-    updateSong(song.id, { notes: next });
-    if (area) { area.value = next; area.focus(); }
   } else if (action === 'practice-note-seek') {
     seek(parseTime(elBtn.dataset.time) || 0);
   } else if (action === 'practice-restart') {
@@ -290,6 +279,7 @@ export function handlePracticeAction(action, elBtn) {
     if (input) input.focus();
   } else if (action === 'practice-add-section-cancel') {
     ui.addSectionOpen = false;
+  ui.sectionNotesSecId = null;
     refreshSections(song);
   } else if (action === 'practice-attach-toggle') {
     ui.attachOpen = !ui.attachOpen;
@@ -462,6 +452,7 @@ export function handlePracticeSubmit(form) {
     });
     save();
     ui.addSectionOpen = false;
+  ui.sectionNotesSecId = null;
     buzz(15);
     refreshSections(song);
   }
@@ -476,14 +467,8 @@ export function getPracticePlayback() {
 }
 
 export function handlePracticeInput(target) {
-  // v197: same blocks editor as the song card, same handler.
   if (target.dataset && target.dataset.blockSection) {
     handleBlockInput(currentSong(), target, save);
-    return;
-  }
-  if (target.dataset && target.dataset.practiceField) {
-    const song = currentSong();
-    if (song) updateSong(song.id, { [target.dataset.practiceField]: target.value });
     return;
   }
   if (target.classList.contains('practice-search')) {

@@ -161,15 +161,21 @@ function sectionsHtml(song) {
     `<button class="v199-layer-tab${layer === k ? ' sel' : ''}"
       data-action="practice-layer" data-layer="${k}">${label}</button>`).join('');
   const noSec = '<p class="empty-line small">No section at this point in the song.</p>';
+  // v201: NOW PLAYING only displays — no add/edit affordances here.
+  // Adding/editing happens on the song card (✎ Edit song).
+  const disp = { displayOnly: true, add: [] };
   let layerHtml = '';
   if (layer === 'licks') {
-    layerHtml = cur ? sectionBlocksHtml(cur, { only: ['lick'], add: ['lick'] }) : noSec;
+    layerHtml = cur ? sectionBlocksHtml(cur, { ...disp, only: ['lick'],
+      empty: 'No licks in this section — add them via ✎ Edit song.' }) : noSec;
   } else if (layer === 'notes') {
-    layerHtml = `${cur ? sectionBlocksHtml(cur, { only: ['notes'], add: ['notes'] }) : noSec}
+    layerHtml = `${cur ? sectionBlocksHtml(cur, { ...disp, only: ['notes'],
+      empty: 'No section notes — add them via ✎ Edit song.' }) : noSec}
       <div class="practice-notes">
         <div class="practice-notes-head"><span class="field-label">Song notes</span></div>
-        <textarea class="song-notes practice-notes-area" data-practice-field="notes"
-          placeholder="Licks, reminders, what to work on…">${esc(song.notes || '')}</textarea>
+        ${(song.notes || '').trim()
+          ? `<p class="v201-notes-text">${esc(song.notes)}</p>`
+          : '<p class="empty-line small">No song notes — add them via ✎ Edit song.</p>'}
         <div class="practice-notes-actions">
           ${(song.notes || '').match(/\b\d+:\d{2}\b/g)?.slice(0, 8).map((t) =>
             `<button class="chip small" data-action="practice-note-seek" data-time="${t}">${t}</button>`).join('') || ''}
@@ -180,12 +186,16 @@ function sectionsHtml(song) {
       ['Tuning', effectiveTuning(song)], ['Genre', song.genre], ['Tone', song.tone]]
       .filter(([, v]) => v).map(([k, v]) =>
         `<div class="v199-song-row"><span>${k}</span><span>${esc(v)}</span></div>`).join('');
-    layerHtml = `${rows || '<p class="empty-line small">No song info yet.</p>'}
+    layerHtml = `${rows || '<p class="empty-line small">No song info yet — add it via ✎ Edit song.</p>'}
       <button class="v184-add-block" data-action="open-song-library" data-id="${song.id}">✎ Edit song</button>`;
   } else {
-    layerHtml = cur ? sectionBlocksHtml(cur, { only: ['chords', 'notes'], add: ['notes', 'chords'] }) : noSec;
+    layerHtml = cur ? sectionBlocksHtml(cur, { ...disp, only: ['chords', 'notes'],
+      empty: 'Nothing here yet — add chords and notes via ✎ Edit song.' }) : noSec;
   }
-  const curHtml = `<div class="current-section">
+  // v201: whole small box taps through to fullscreen section notes;
+  // inner chips/buttons keep their own actions (closest data-action).
+  const curHtml = `<div class="current-section" data-action="practice-section-notes-open"
+      title="Tap to open section notes">
       <div class="current-section-head">
         <span class="current-section-name">${cur ? `${esc(cur.name || 'Section')} ♪` : 'Now playing'}</span>
         <span class="current-section-time">${cur ? `${esc(cur.start || '--:--')} – ${esc(cur.end || '--:--')} ↻` : ''}</span>
@@ -200,9 +210,25 @@ function sectionsHtml(song) {
     </div>
     ${ui.sourceOpen ? `<div class="source-panel">${sourceRowHtml(song)}</div>` : ''}
     ${curHtml}
+    ${sectionNotesOverlayHtml(song)}
   </div>`;
 }
 
+
+// v201 fullscreen section notes: where editing happens. Small box
+// only displays + navigates here; shared editor with add buttons.
+function sectionNotesOverlayHtml(song) {
+  if (!ui.sectionNotesSecId) return '';
+  const sec = song.sections.find((x) => x.id === ui.sectionNotesSecId);
+  if (!sec) return '';
+  return `<div class="v201-section-notes">
+    <div class="v201-section-notes-head">
+      <span>${esc(sec.name || 'Section')} <span class="v188-dim">${esc(sec.start || '--:--')} – ${esc(sec.end || '--:--')}</span></span>
+      <button class="sections-toggle" data-action="practice-section-notes-close" aria-label="Close section notes">✕</button>
+    </div>
+    <div class="v201-section-notes-body">${sectionBlocksHtml(sec, {})}</div>
+  </div>`;
+}
 
 function sourceRowHtml(song) {
   const audio = { ...defaultAudio(), ...(song.audio || {}) };
