@@ -1079,3 +1079,6 @@ body:has(.player-sheet) { overflow: hidden; height: 100dvh; }
    horizontal moves reach the swipe handler while vertical page
    scroll stays native. */
 .current-section, .current-section * { touch-action: pan-y; }
+
+/* v223: just-added-from-search song, highlighted where it landed */
+.lib-song-row.just-added { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }

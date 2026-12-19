@@ -199,6 +199,27 @@ export function addSong({
   return song;
 }
 
+// v223: adding a song that is already in the library from search must
+// still put it in the chosen playlist. Before this, songFromResult
+// returned the existing song untouched, so "✓ Added" showed but the
+// song never landed in e.g. JAM Workout. Idempotent: re-adding a
+// member changes nothing (and never toggles it out).
+export function addSongToCollection(songId, collectionId) {
+  const song = songById(songId);
+  if (!song || !collectionId) return song;
+  if (collectionId === 'ear-in-progress') song.earCopy = 'in-progress';
+  else if (collectionId === 'ear-completed') song.earCopy = 'completed';
+  else if (!isSmartCollection(collectionId) && !song.collectionIds.includes(collectionId)) {
+    song.collectionIds.push(collectionId);
+    const col = state.collections.find((c) => c.id === collectionId);
+    if (col && Array.isArray(col.songOrder) && !col.songOrder.includes(songId)) {
+      col.songOrder.push(songId);
+    }
+  }
+  save();
+  return song;
+}
+
 export function updateSong(id, patch) {
   const song = songById(id);
   if (!song) return null;

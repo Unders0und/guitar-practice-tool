@@ -4,7 +4,8 @@
 
 import {
   state, save, SMART_COLLECTIONS, collectionById, songsInCollection,
-  songById, songByYoutubeId, addCollection, deleteCollection, addSong, isSmartCollection,
+  songById, songByYoutubeId, addCollection, deleteCollection, addSong, addSongToCollection,
+  isSmartCollection,
   effectiveTuning,
 } from './store.js';
 import { searchSongs, parseSongTitle, formatDuration, scoreSongMatch } from './search.js';
@@ -283,7 +284,7 @@ function songRow(song, color = '#05d9e8', draggable = false) {
     ...genreList(song).map((g) => `<span class="mini-chip">${esc(g)}</span>`),
   ].join('');
   return `<div class="song-row-wrap" data-song-row="${song.id}">
-    <div class="song-row lib-song-row slim" style="--cat:${color}">
+    <div class="song-row lib-song-row slim${ui.justAddedSongId === song.id ? ' just-added' : ''}" style="--cat:${color}">
       ${draggable ? `<button class="v187-song-drag-handle" data-action="song-drag-handle" data-id="${song.id}"
         aria-label="Drag to reorder" title="Drag to reorder">≡</button>` : ''}
       ${ui.selectMode ? `<button class="select-check${ui.selectedSongs.has(song.id) ? ' on' : ''}"
@@ -526,9 +527,15 @@ function resultRow(r) {
   const existing = songByYoutubeId(r.videoId);
   const meta = [r.channel, formatDuration(r.durationSec)].filter(Boolean).join(' · ');
   const badge = r.official ? '<span class="mini-chip official-chip">official</span>' : '';
-  const addBtn = existing
-    ? `<span class="yt-added">${ui.yt.added.has(r.videoId) ? '✓ Added' : 'In library'}</span>`
-    : `<button class="yt-add-btn" data-action="search-add" data-video-id="${r.videoId}"
+  // v223: "In library" used to hide the + even when the song was not
+  // in the playlist being added to, so there was no way to add it there.
+  const inTarget = existing && ui.yt.collectionId
+    && existing.collectionIds.includes(ui.yt.collectionId);
+  const addBtn = ui.yt.added.has(r.videoId)
+    ? '<span class="yt-added">✓ Added</span>'
+    : inTarget
+      ? '<span class="yt-added">In library</span>'
+      : `<button class="yt-add-btn" data-action="search-add" data-video-id="${r.videoId}"
         aria-label="Add to library">+</button>`;
   return `<div class="yt-row">
     <button class="yt-row-main" data-action="search-open" data-video-id="${r.videoId}">
@@ -604,9 +611,20 @@ async function runYtSearch(query, rerender) {
 }
 
 // Create (or fetch) the library song for a search result.
+// v223: remember the just-added song so its playlist can highlight it
+// and scroll to it (manual order puts it at the very bottom of a long
+// workout list), and clear any library search/filter that would hide it.
+function noteAdded(song) {
+  if (!song) return;
+  ui.justAddedSongId = song.id;
+  ui.search = '';
+  ui.filters = { artist: '', key: '', tuning: '', genre: '', bpmMin: '', bpmMax: '', state: '' };
+  ui.filterOpen = false;
+}
+
 function songFromResult(videoId) {
   const existing = songByYoutubeId(videoId);
-  if (existing) return existing;
+  if (existing) return addSongToCollection(existing.id, ui.yt.collectionId);
   const r = ui.yt.results.find((x) => x.videoId === videoId);
   if (!r) return null;
   const { title, artist } = parseSongTitle(r.title, r.channel);
@@ -621,6 +639,8 @@ function songFromResult(videoId) {
 
 
 export function openCollectionInLibrary(id) {
+  const just = ui.justAddedSongId && songById(ui.justAddedSongId);
+  if (just && just.collectionIds.includes(id)) ui.scrollToJustAdded = true;
   ui.folderOpen = true;
   ui.view = { type: 'main' };
   ui.filter = id;
@@ -673,6 +693,12 @@ export function renderLibrary(root) {
   } else if (v.type === 'search') root.innerHTML = searchView();
   else root.innerHTML = mainView();
 
+  if (ui.scrollToJustAdded && ui.folderOpen && ui.justAddedSongId) {
+    ui.scrollToJustAdded = false;
+    const row = root.querySelector(`[data-song-row="${ui.justAddedSongId}"]`);
+    if (row) row.scrollIntoView({ block: 'center' });
+  }
+
   if (ui.keepSearchFocus) {
     ui.keepSearchFocus = false;
     const input = root.querySelector('.search-input');
@@ -710,6 +736,8 @@ export function handleLibraryAction(action, el, rerender) {
   } else if (action === 'song-drag-handle') {
     // Drag is pointer-driven (see wireCardPointer); click alone does nothing.
   } else if (action === 'open-collection') {
+    const just = ui.justAddedSongId && songById(ui.justAddedSongId);
+    if (just && just.collectionIds.includes(el.dataset.id)) ui.scrollToJustAdded = true;
     ui.folderOpen = true;
     ui.view = { type: 'main' };
     ui.filter = el.dataset.id;
@@ -786,14 +814,17 @@ export function handleLibraryAction(action, el, rerender) {
     rerender();
   } else if (action === 'search-back') {
     ui.view = { type: 'main' };
-    if (ui.yt.collectionId) ui.filter = ui.yt.collectionId;
+    if (ui.yt.collectionId) {
+      ui.filter = ui.yt.collectionId;
+      if (ui.justAddedSongId) ui.scrollToJustAdded = true;
+    }
     rerender();
   } else if (action === 'search-retry') {
     runYtSearch(ui.yt.query, rerender);
   } else if (action === 'search-add') {
     if (ui.yt.collectionId) {
       const song = songFromResult(el.dataset.videoId);
-      if (song) { ui.yt.added.add(el.dataset.videoId); buzz(15); }
+      if (song) { ui.yt.added.add(el.dataset.videoId); noteAdded(song); buzz(15); }
       rerender();
     } else {
       ui.yt.pickFor = el.dataset.videoId;
@@ -802,7 +833,7 @@ export function handleLibraryAction(action, el, rerender) {
   } else if (action === 'search-add-to') {
     ui.yt.collectionId = el.dataset.id;
     const song = songFromResult(el.dataset.videoId);
-    if (song) { ui.yt.added.add(el.dataset.videoId); buzz(15); }
+    if (song) { ui.yt.added.add(el.dataset.videoId); noteAdded(song); buzz(15); }
     ui.yt.pickFor = null;
     ui.yt.collectionId = null;
     rerender();
@@ -812,6 +843,7 @@ export function handleLibraryAction(action, el, rerender) {
   } else if (action === 'search-open') {
     const song = songFromResult(el.dataset.videoId);
     if (song) {
+      if (ui.yt.collectionId) noteAdded(song);
       buzz(10);
       ui.view = { type: 'song', songId: song.id, from: 'search' };
       resetCardUi();

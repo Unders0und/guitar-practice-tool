@@ -27,6 +27,8 @@ export const ui = {
   moveOpen: false,
   deleteSelectedConfirm: false,
   filterOpen: false,
+  justAddedSongId: null, // v223: highlight + scroll to a search-added song
+  scrollToJustAdded: false,
   filters: { artist: '', key: '', tuning: '', genre: '', bpmMin: '', bpmMax: '', state: '' },
   // Song card (v184, old Guitar Journal structure)
   cardTab: 'notes', playlistsOpen: false, sectionEdit: false,
